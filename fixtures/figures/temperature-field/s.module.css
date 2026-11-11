@@ -1,0 +1,47 @@
+/* Temperature field.
+
+   The figure keeps to the width the host gives it and draws no edge and no inset, because the field
+   brings its own edge, and the canvas fills it. The holder carries the inks, which the script reads. The
+   page tokens they name (--color-bg-primary, --red, --blue, --font-serif, --scale-box-text) are supplied
+   by the host. */
+
+.figure {
+  --temp-paper: var(--color-bg-primary);
+  --temp-letter: var(--color-text-primary);
+  --temp-warm: var(--red);
+  --temp-cool: var(--blue);
+
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  cursor: crosshair;
+}
+
+.letter {
+  font-family: var(--font-serif);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+}
+
+.reading {
+  position: absolute;
+  pointer-events: none;
+  padding: 0.15em 0.35em;
+  color: var(--temp-letter);
+  font-family: var(--font-serif);
+  font-size: var(--scale-box-text);
+  font-feature-settings: "tnum" 1;
+  line-height: var(--scale-box-text-line-height);
+  text-shadow:
+    0 0 3px var(--color-bg-primary),
+    0 0 6px var(--color-bg-primary),
+    0 0 1px var(--color-text-primary);
+  white-space: nowrap;
+  z-index: 1;
+}

@@ -1,0 +1,3 @@
+- [ ] Wipe the desk surface.
+- [x] Sort the loose papers.
+- [ ] Close the left drawer.
