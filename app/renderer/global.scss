@@ -1,0 +1,26 @@
+/**
+ * The product window. The tree and the page scroll on their own.
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+:focus,
+:focus-visible {
+  outline: none;
+}
+
+/* The plugin clears an inline visibility when it means to show the handle, and
+   writes left only once the block's place is known. */
+.drag-handle:not([style*="left"]) {
+  visibility: hidden;
+}

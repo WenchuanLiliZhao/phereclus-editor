@@ -1,0 +1,103 @@
+.sidebar {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: calc(var(--contents-rest) * var(--scale-body));
+  min-width: calc(var(--contents-least) * var(--scale-body));
+  max-width: calc(var(--contents-greatest) * var(--scale-body));
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebarScroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--sp-4) var(--sp-2) var(--sp-4) calc(var(--frame-inset) - var(--sp-2));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.sidebarHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
+
+  button {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.sidebarLabel {
+  margin: var(--sp-5) 0 0;
+  padding: 0 var(--sp-2);
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+}
+
+.tree {
+  > * {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+}
+
+/* The one edge between the tree and the page, and the control that drags the pane. */
+
+.rule {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--sp-2);
+  touch-action: none;
+  cursor: col-resize;
+  user-select: none;
+  border-right: 1px dashed var(--color-border-primary);
+
+  /* Departs from the spec. A rule drawn in the red takes the second strength of the accent. This declaration paints the full accent, and the dashed hairline becomes a solid stroke. Inside the spec the hairline would keep its dash and take that second strength. */
+  &:hover,
+  &:focus-visible,
+  &[data-dragging] {
+    border-right: 1px solid var(--color-accent);
+  }
+
+  &[data-released]:hover {
+    border-right: 1px dashed var(--color-border-primary);
+  }
+}
+
+.pageRow {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-height: var(--control-height-medium);
+  overflow: hidden;
+}
+
+.pageName {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--control-height-medium);
+  overflow: hidden;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}

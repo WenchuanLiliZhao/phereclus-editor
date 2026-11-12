@@ -3,7 +3,6 @@ import { DragHandle } from "@tiptap/extension-drag-handle";
 import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
-import { blockSpecs } from "../../blocks/registry.ts";
 import { fakeIssues, issueMention } from "../../data/fake-pm.ts";
 import { bindSource, serializeBound, type SourceBinding } from "../../fidelity/bind.ts";
 import { childNodes, isEmptyParagraph } from "../pm.ts";
@@ -32,11 +31,8 @@ export function TiptapEditor({
   onMarkdownRef.current = onMarkdown;
   const bindingRef = useRef<SourceBinding<Node> | null>(null);
 
-  const [slashOpen, setSlashOpen] = useState(false);
   const [mentionOpen, setMentionOpen] = useState(false);
-  const slashRef = useRef(false);
   const mentionRef = useRef(false);
-  slashRef.current = slashOpen;
   mentionRef.current = mentionOpen;
 
   const editor = useEditor({
@@ -50,6 +46,10 @@ export function TiptapEditor({
           handle.className = "drag-handle";
           handle.dataset.testid = "drag-handle";
           handle.textContent = "⋮⋮";
+          // The plugin shows this only after a block is under the pointer, and
+          // until then the handle sits at the origin of its box.
+          handle.style.visibility = "hidden";
+          handle.style.pointerEvents = "none";
           return handle;
         },
       }),
@@ -61,14 +61,12 @@ export function TiptapEditor({
       bindingRef.current = bindSource(markdown, nodes, isEmptyParagraph);
       onMarkdownRef.current(emit(created, bindingRef.current));
       const text = created.state.selection.$from.parent.textContent;
-      setSlashOpen(text === "/");
       setMentionOpen(text.endsWith("@"));
     },
     onUpdate: ({ editor: updated }) => {
       if (!bindingRef.current) return;
       onMarkdownRef.current(emit(updated, bindingRef.current));
       const text = updated.state.selection.$from.parent.textContent;
-      setSlashOpen(text === "/");
       setMentionOpen(text.endsWith("@"));
     },
   });
@@ -77,13 +75,9 @@ export function TiptapEditor({
     if (!editor) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const used = handleEditorKey(editor, event, {
-        slash: slashRef.current,
         mention: mentionRef.current,
       });
-      if (used) {
-        setSlashOpen(false);
-        setMentionOpen(false);
-      }
+      if (used) setMentionOpen(false);
     };
     editor.view.dom.addEventListener("keydown", onKeyDown, true);
     return () => editor.view.dom.removeEventListener("keydown", onKeyDown, true);
@@ -91,20 +85,6 @@ export function TiptapEditor({
 
   return (
     <>
-      <button
-        type="button"
-        data-testid="convert-heading"
-        onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-      >
-        Heading
-      </button>
-      {slashOpen ? (
-        <ul data-testid="slash-menu" className="slash-menu">
-          {blockSpecs().map((spec) => (
-            <li key={spec.name}>{spec.name}</li>
-          ))}
-        </ul>
-      ) : null}
       {mentionOpen ? (
         <ul data-testid="mention-menu">
           {fakeIssues.map((issue) => (

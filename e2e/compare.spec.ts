@@ -42,12 +42,6 @@ test("Enter adds a paragraph and the following paragraph remains", async ({ page
   expect(next).toContain("Beta");
 });
 
-test("converts the paragraph into a heading", async ({ page }) => {
-  await setSource(page, "Alpha\n");
-  await page.getByTestId("convert-heading").click();
-  await expect.poll(() => page.getByTestId("tiptap-markdown").textContent()).toContain("## Alpha");
-});
-
 test("a typed heading marker becomes a heading", async ({ page }) => {
   await setSource(page, "\n");
   await firstParagraph(page).click();

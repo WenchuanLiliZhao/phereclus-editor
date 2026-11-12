@@ -7,7 +7,16 @@
 
 export const ENTITY_ID_LENGTH = 21;
 
-export const ENTITY_ID_SRC = `([A-Za-z0-9_-]{${ENTITY_ID_LENGTH}})`;
+/** The nanoid alphabet. The hyphen stays last so the string is a safe character class. */
+export const ENTITY_ID_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+
+export const ENTITY_ID_SRC = `([${ENTITY_ID_ALPHABET}]{${ENTITY_ID_LENGTH}})`;
+
+/** A whole directory name, and nothing else. */
+export const ENTITY_ID_PATTERN = new RegExp(
+  `^[${ENTITY_ID_ALPHABET}]{${ENTITY_ID_LENGTH}}$`,
+);
 
 export const ISSUE_REF_SEP = "::";
 

@@ -5,6 +5,7 @@ This stage makes the editor a usable Electron application. A person opens a loca
 | Command | Effect |
 | --- | --- |
 | `npm run dev` | Vite dev server, the harness |
+| `npm run app` | Electron product, opening `test-workspace/` |
 | `npm run build` | `tsc -b && vite build` |
 | `npm test` | Vitest |
 
@@ -18,11 +19,17 @@ This stage makes the editor a usable Electron application. A person opens a loca
 
 ## Where a piece goes
 
-- When the `phereclus` package can supply the piece, assemble it from that package. Depend on a published version from the npm registry, and import its public exports. Do not copy its source into this repository, and do not record a `file:` path or a link to the design-system working tree.
-- A design component the package does not provide, of the kind the package holds, goes in `src/components/`. A later decision determines whether it is added to `design-system/packages`.
+- When the `phereclus` package can supply the piece, assemble it from that package. Depend on a published version from the npm registry, and import its public exports. Do not record a `file:` path or a link to the design-system working tree.
+- A pre-change goes in `src/components/` and is entered in `src/components/CHANGES.md`. A pre-change is a component the package does not provide, of the kind the package holds; a temporary copy of a component the package exports, changed for this editor; or a value or a name of the style changed ahead of the package. A copy is the only place where the package's source may stand in this repository. Do not publish `phereclus` to try a change. Raise a pre-change into the package only when a developer asks. `src/components/AGENTS.md` states how a change is judged to be a pre-change, and the steps of raising it.
 - A function, or a design component that belongs only to this editor, is encapsulated as its own module. It stays out of `src/components/` and out of `design-system/packages`.
 
 `stage.md` states the three cases in full.
+
+## Styles
+
+- Styles are SCSS. A component's styles are `<name>.module.scss` beside it; a copy from the guide keeps `s.module.scss`. Class names in a module are camelCase.
+- The global sheets are `app/renderer/global.scss` for the product and `src/index.scss` for the harness. A global sheet holds the root of the document, the focus reset, and a class set by a library on an element React does not render, such as `.drag-handle`.
+- A color takes a name from `phereclus/style.css`, and a length follows the sources in `design-system/site/src/style/AGENTS.md`. A declaration that leaves the spec carries the comment the spec rule requires.
 
 ## Fixtures
 

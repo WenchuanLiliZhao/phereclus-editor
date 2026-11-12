@@ -35,21 +35,9 @@ function moveSelected(editor: Editor, direction: -1 | 1): boolean {
 export function handleEditorKey(
   editor: Editor,
   event: KeyboardEvent,
-  flags: { slash: boolean; mention: boolean },
+  flags: { mention: boolean },
 ): boolean {
   if (isImeKey(event)) return false;
-  if (event.key === "Enter" && flags.slash) {
-    event.preventDefault();
-    event.stopPropagation();
-    const { $from } = editor.state.selection;
-    editor
-      .chain()
-      .focus()
-      .deleteRange({ from: $from.start(), to: $from.end() })
-      .insertContent(":::callout{tone=note}\nThe drawer sticks.\n:::")
-      .run();
-    return true;
-  }
   if (event.key === "Enter" && flags.mention) {
     event.preventDefault();
     event.stopPropagation();
