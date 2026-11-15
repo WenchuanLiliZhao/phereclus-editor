@@ -5,7 +5,6 @@ test("a canvas figure renders, reads under the pointer, and selects as one block
   const figure = page.getByTestId("figure-node");
   const canvas = figure.locator("canvas");
   await expect(canvas).toBeVisible();
-  await expect(page.getByText("No difference.")).toBeVisible();
 
   const box = await canvas.boundingBox();
   if (!box) throw new Error("canvas has no box");
@@ -19,5 +18,5 @@ test("a canvas figure renders, reads under the pointer, and selects as one block
 
   await page.keyboard.press("Backspace");
   await expect(figure).toHaveCount(0);
-  await expect(page.getByTestId("figure-markdown")).not.toContainText("::figure");
+  await expect.poll(() => page.getByTestId("doc-json").textContent()).not.toContain('"type":"figure"');
 });

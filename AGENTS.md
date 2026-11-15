@@ -1,6 +1,6 @@
 # `editor/`
 
-This stage makes the editor a usable Electron application. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. The document model, the block components, and the verification harness stay, and they are how the editor is checked while the shell is built.
+This stage makes the editor a usable Electron application. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. `modules.md` states where a file lives. The lab pages check the document and the blocks while the shell is built. `doc/` records work that this stage leaves for later.
 
 | Command | Effect |
 | --- | --- |
@@ -12,25 +12,39 @@ This stage makes the editor a usable Electron application. A person opens a loca
 ## The product
 
 - The shell is Electron. The product opens a local folder through that shell.
-- A node is a directory. The directory name is the node's id, assigned as pm-all-in-one assigns a node id in `app/electron/core/identity`: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation and kept. The body is `body.md`. Opening a folder reads those names. `stage.md` states the rule in full.
+- A node is a directory at the root of that folder. The directory name is the node's id, assigned as pm-all-in-one assigns a node id in `app/electron/core/identity`: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation and kept. Each node holds `meta.json` and `body.json`. The body is a TipTap document, the JSON tree ProseMirror stores. `sidebar.json` at the root of the folder gives the order and the nesting the window shows. `stage.md` states the rule in full.
 - Do not import from the pm-all-in-one app or extension. Copy a type or constant when it is needed.
-- The harness reaches the disk through `DocStore` (`load` / `save`), backed by fixtures or the File System Access API. The product reaches the disk through the Electron shell.
+- The lab pages load handwritten JSON fixtures and check the document in the editor. The product reaches the disk through the Electron shell.
 - Dependency majors follow the pm-all-in-one app (React 19, Vite 5, TypeScript 5.6).
 
 ## Where a piece goes
 
-- When the `phereclus` package can supply the piece, assemble it from that package. Depend on a published version from the npm registry, and import its public exports. Do not record a `file:` path or a link to the design-system working tree.
-- A pre-change goes in `src/components/` and is entered in `src/components/CHANGES.md`. A pre-change is a component the package does not provide, of the kind the package holds; a temporary copy of a component the package exports, changed for this editor; or a value or a name of the style changed ahead of the package. A copy is the only place where the package's source may stand in this repository. Do not publish `phereclus` to try a change. Raise a pre-change into the package only when a developer asks. `src/components/AGENTS.md` states how a change is judged to be a pre-change, and the steps of raising it.
-- A function, or a design component that belongs only to this editor, is encapsulated as its own module. It stays out of `src/components/` and out of `design-system/packages`.
+The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Icon`, and `Pop` come from the package, together with the sizes of a control. `Callout` and `Dropdown` were taken from the guide and are not exported by the package, so they stay in this repository. `BackForward` is a component of this editor.
 
-`stage.md` states the three cases in full.
+`modules.md` is the rule. A file has one module, and it imports from a module that does not know it. Nothing under `src/` imports `app/`. The product does not import the lab or a fixture.
+
+| Directory | What lives there |
+| --- | --- |
+| `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
+| `src/style/` | Sass functions a component in this repository still compiles. The values the window reads are the stylesheet of the `phereclus` package. |
+| `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
+| `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
+| `src/blocks/` | A block of the document. It keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
+| `src/grammar/` | The grammar of an id and of a mention. |
+| `app/contract.ts` | The seam between the workspace, the shell, and the window. It uses the document shape and does not define it. |
+| `app/workspace/` | The opened folder. |
+| `app/electron/` | The shell. |
+| `app/renderer/` | The window. It does not import the workspace. |
+| `src/lab/` | The harness. `src/main.tsx`, `src/App.tsx`, and `src/index.scss` are its entry. |
+
+`src/components/AGENTS.md` states the design components. `stage.md` states the product this stage builds.
 
 ## Styles
 
-- Styles are SCSS. A component's styles are `<name>.module.scss` beside it; a copy from the guide keeps `s.module.scss`. Class names in a module are camelCase.
-- The global sheets are `app/renderer/global.scss` for the product and `src/index.scss` for the harness. A global sheet holds the root of the document, the focus reset, and a class set by a library on an element React does not render, such as `.drag-handle`.
-- A color takes a name from `phereclus/style.css`, and a length follows the sources in `design-system/site/src/style/AGENTS.md`. A declaration that leaves the spec carries the comment the spec rule requires.
+- Styles are SCSS. A component's styles are a module beside it. A component taken from the guide keeps `s.module.scss`. Class names in a module are camelCase.
+- The product loads the stylesheet of the `phereclus` package, which sets the values and the voice of the document, and `app/renderer/global.scss`. The harness loads `src/index.scss`. A global sheet holds the root of the document, the focus reset, and a class set by a library on an element React does not render, such as `.drag-handle`.
+- A color takes a name from that stylesheet, and a length follows the sources in `design-system/site/src/style/AGENTS.md`. A declaration that leaves the spec carries the comment the spec rule requires.
 
 ## Fixtures
 
-The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. Real samples are read from a path outside the repo given by an environment variable; only hand-written, non-sensitive samples are committed.
+The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. The samples committed here are handwritten JSON: the pages under `fixtures/docs`, and the workspace under `test-workspace`.

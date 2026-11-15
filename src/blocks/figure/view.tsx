@@ -29,9 +29,8 @@ export function FigureView({ node, selected, editor, getPos }: NodeViewProps) {
     const pos = getPos();
     if (typeof pos === "number") editor.chain().focus().setNodeSelection(pos).run();
   };
-  const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
-  const attrs = (node.attrs.attrs ?? {}) as Record<string, string>;
-  const src = attrs.src ?? "";
+  const caption = typeof node.attrs.caption === "string" ? node.attrs.caption : "";
+  const src = typeof node.attrs.src === "string" ? node.attrs.src : "";
   const Figure = figureComponent(src);
   const state = !Figure || failed ? "error" : selected ? "selected" : "idle";
 
@@ -52,7 +51,7 @@ export function FigureView({ node, selected, editor, getPos }: NodeViewProps) {
       ) : (
         <p>Unknown figure {src ? `"${src}"` : "(no src)"}.</p>
       )}
-      {label ? <figcaption>{label}</figcaption> : null}
+      {caption.length > 0 ? <figcaption>{caption}</figcaption> : null}
     </NodeViewWrapper>
   );
 }

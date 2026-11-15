@@ -1,18 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
-import { fakeIssues, issueMention } from "../../data/fake-pm.ts";
 
 export function isImeKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
-}
-
-function selectedBlockMarkdown(editor: Editor): string | null {
-  const selection = editor.state.selection;
-  if (!(selection instanceof NodeSelection)) return null;
-  return editor.storage.markdown.manager.serialize({
-    type: "doc",
-    content: [selection.node.toJSON()],
-  });
 }
 
 function moveSelected(editor: Editor, direction: -1 | 1): boolean {
@@ -35,14 +25,14 @@ function moveSelected(editor: Editor, direction: -1 | 1): boolean {
 export function handleEditorKey(
   editor: Editor,
   event: KeyboardEvent,
-  flags: { mention: boolean },
+  flags: { mention: boolean; mentionId?: string },
 ): boolean {
   if (isImeKey(event)) return false;
   if (event.key === "Enter" && flags.mention) {
+    const mentionId = flags.mentionId;
+    if (!mentionId) return false;
     event.preventDefault();
     event.stopPropagation();
-    const issue = fakeIssues[0];
-    if (!issue) return false;
     const { $from } = editor.state.selection;
     const text = $from.parent.textContent;
     const at = text.lastIndexOf("@");
@@ -53,7 +43,7 @@ export function handleEditorKey(
       .chain()
       .focus()
       .deleteRange({ from, to })
-      .insertContent({ type: "mention", attrs: { id: issueMention(issue) } })
+      .insertContent({ type: "mention", attrs: { id: mentionId } })
       .run();
     return true;
   }
@@ -68,12 +58,6 @@ export function handleEditorKey(
   if (!(selection instanceof NodeSelection)) return false;
   if (event.key === "Backspace") {
     editor.commands.deleteSelection();
-    event.preventDefault();
-    return true;
-  }
-  if (event.key === "c" && (event.metaKey || event.ctrlKey)) {
-    const markdown = selectedBlockMarkdown(editor);
-    if (markdown) void navigator.clipboard.writeText(markdown);
     event.preventDefault();
     return true;
   }

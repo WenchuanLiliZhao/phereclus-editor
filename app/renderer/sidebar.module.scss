@@ -51,6 +51,36 @@
   }
 }
 
+/* The bar stays put while the tree scrolls. Library is a word. Trash is the control. */
+
+.libraryBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) calc(var(--frame-inset) - var(--sp-2));
+  border-top: 1px solid var(--color-border-primary);
+
+  button {
+    width: auto;
+  }
+}
+
+.libraryName {
+  min-width: 0;
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* The one edge between the tree and the page, and the control that drags the pane. */
 
 .rule {
@@ -99,5 +129,12 @@
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pageMenu {
+  display: flex;
+  flex: none;
+  align-items: center;
 }

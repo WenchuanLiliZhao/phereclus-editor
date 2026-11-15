@@ -1,12 +1,15 @@
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { containerDirective } from "../create-directive.ts";
+import { blockNode } from "../block-node.ts";
 import { CalloutView } from "./view.tsx";
 
-const extension = containerDirective("callout");
+const extension = blockNode({
+  name: "callout",
+  content: "block+",
+  attrs: { tone: { default: "note" } },
+});
 
 export const spec = {
   name: "callout",
-  source: "containerDirective" as const,
   extension,
   editorExtension: extension.extend({
     addNodeView() {

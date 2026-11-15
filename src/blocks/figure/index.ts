@@ -1,12 +1,18 @@
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { leafDirective } from "../create-directive.ts";
+import { blockNode } from "../block-node.ts";
 import { FigureView } from "./view.tsx";
 
-const extension = leafDirective("figure");
+const extension = blockNode({
+  name: "figure",
+  atom: true,
+  attrs: {
+    src: { default: "" },
+    caption: { default: "" },
+  },
+});
 
 export const spec = {
   name: "figure",
-  source: "leafDirective" as const,
   extension,
   editorExtension: extension.extend({
     addNodeView() {

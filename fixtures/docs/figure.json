@@ -1,0 +1,12 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "figure",
+      "attrs": {
+        "src": "temperature-field",
+        "caption": ""
+      }
+    }
+  ]
+}

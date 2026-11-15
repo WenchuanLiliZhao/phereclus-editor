@@ -6,6 +6,7 @@
   --frame-inset: var(--sp-5);
   display: flex;
   flex-direction: row;
+  width: 100%;
   height: 100%;
   overflow: hidden;
   background: var(--color-bg-primary);
@@ -18,8 +19,20 @@
   }
 }
 
+/* The lectern holds the open page. Later layout around the page belongs on this box, and the page fills it. */
+
+.lectern {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .main {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;

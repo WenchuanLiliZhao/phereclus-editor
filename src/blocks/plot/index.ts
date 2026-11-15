@@ -1,12 +1,15 @@
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { fenceDirective } from "../create-directive.ts";
+import { blockNode } from "../block-node.ts";
 import { PlotView } from "./view.tsx";
 
-const extension = fenceDirective("plot");
+const extension = blockNode({
+  name: "plot",
+  atom: true,
+  attrs: { code: { default: "" } },
+});
 
 export const spec = {
   name: "plot",
-  source: "fence" as const,
   extension,
   editorExtension: extension.extend({
     addNodeView() {

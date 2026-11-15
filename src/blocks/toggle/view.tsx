@@ -3,8 +3,7 @@ import { useState } from "react";
 
 export function ToggleView({ node, selected }: NodeViewProps) {
   const [open, setOpen] = useState(true);
-  const attrs = node.attrs.attrs as Record<string, string> | undefined;
-  const title = attrs?.title || "Details";
+  const title = typeof node.attrs.title === "string" && node.attrs.title.length > 0 ? node.attrs.title : "Details";
   const state = selected ? "selected" : "idle";
   return (
     <NodeViewWrapper className={`block toggle ${state}`} data-testid="toggle-node" data-open={open}>

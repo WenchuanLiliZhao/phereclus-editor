@@ -1,0 +1,201 @@
+/* Dropdown.
+
+   The anchor the panel is measured from, and the panel itself.
+   A row is the box: the height of the size, the ground, and the inset at which the ink begins.
+   The matter inside the row may be anything. It begins at that inset, so the rows begin together. */
+
+@use "../../style/concentric";
+
+/* The anchor.
+
+   It shrinks to the trigger, so the panel meets the trigger and not a wider box. */
+
+.anchor {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+/* The panel.
+
+   It is drawn on the body, over the page, and it keeps the corner of a button.
+   Its edge is the only edge: what stands inside it meets the edge and draws none of its own,
+   so the panel keeps no inset and each group keeps its own.
+   The shade is the shade of a menu. The scrolling is on the inner element, so the corner does not clip the shade.
+   Until it has been placed it is not shown, so it does not flash at the origin. */
+
+.panel {
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(16 * var(--scale-body));
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+}
+
+/* The scroller.
+
+   The height is limited here. The corner follows the panel across its border, so a row that meets the corner
+   is cut to the panel, and the shade outside the panel is left whole. */
+
+.scroll {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  border-radius: concentric.within(1px);
+}
+
+.panel:not([data-placed="true"]) {
+  visibility: hidden;
+}
+
+/* The head.
+
+   A control of the menu's size, such as a search, standing before the rows.
+   It meets the edge of the panel and draws no edge of its own; a search here is given `edge="none"`.
+   It keeps no inset of its own: the control's inset is the rows' inset, so the ink begins together.
+   One rule parts it from the first group. */
+
+.head {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+.head > * {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+/* The sizes.
+
+   Each size takes its height, its label, its inset, and the space between an icon and its word
+   from the control mixin of the scale. */
+
+@each $size in (small, medium, large) {
+  .#{$size} {
+    --menu-height: var(--control-height-#{$size});
+    --menu-text: var(--control-text-#{$size});
+    --menu-inset: var(--control-inset-#{$size});
+    --menu-gap: var(--control-icon-gap-#{$size});
+  }
+}
+
+/* A group.
+
+   It keeps a step above and below its rows, so no row meets the edge of the panel or a rule.
+   The first draws no rule. Each one after draws the one rule that parts it from the group before. */
+
+.group {
+  padding: var(--sp-1) 0;
+}
+
+.group + .group {
+  border-top: 1px solid var(--color-border-primary);
+}
+
+/* A row.
+
+   The box of a choice, and of a group's name. The height is the size. The inset is the inset of that size,
+   and it is where the matter begins. The box does not set the type of the matter. */
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--menu-height);
+  padding: 0 var(--menu-inset);
+  color: var(--color-text-primary);
+}
+
+/* The matter.
+
+   Whatever the row holds. It begins at the inset and keeps to the box.
+   A word takes the face of the controls. A drawing the caller gives may set its own. */
+
+.matter {
+  display: flex;
+  align-items: center;
+  gap: var(--menu-gap);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--control-family);
+  font-size: var(--menu-text);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0.02857em;
+  white-space: nowrap;
+}
+
+/* A group's name.
+
+   It names the rows and is not one of them, so it is not a control and takes no control height.
+   It is set as the label of the contents: the caption step, bold, in capitals, in the tertiary ink.
+   Its ink still begins at the inset of the rows. */
+
+.groupLabel {
+  height: auto;
+  padding: var(--sp-1) var(--menu-inset);
+}
+
+.groupLabel .matter {
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+}
+
+/* A choice.
+
+   The one the keys or the pointer are on takes the secondary ground, the ground the contents give the page
+   that is open; the pale ground is too faint to be read on a panel. No row is lit when the menu opens
+   by the pointer. The one in force is marked by its check and takes no ground of its own,
+   so the ground speaks only of where the keys are.
+   A disabled choice takes the quietest ink and does not answer.
+   The ground is the box. It does not move the matter. */
+
+.item {
+  background: transparent;
+  cursor: pointer;
+}
+
+.item[data-active="true"],
+.item:hover {
+  background: var(--color-bg-secondary);
+}
+
+/* The mark of the choice in force.
+
+   A menu that holds a choice in force keeps a slot at the end of every row, so the width of the panel
+   does not change with the choice. The slot is the width of an icon of the menu's text, set one step from
+   the matter, and its ink ends at the inset of the size. Only the row in force draws the check in it. */
+
+.check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: content-box;
+  width: var(--icon-size);
+  margin-left: auto;
+  padding-left: var(--sp-3);
+  font-family: var(--control-family);
+  font-size: var(--menu-text);
+  line-height: 1;
+}
+
+.item:disabled,
+.item:disabled[data-active="true"],
+.item:disabled:hover {
+  color: var(--color-text-negative);
+  background: transparent;
+  cursor: not-allowed;
+}

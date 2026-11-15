@@ -1,11 +1,11 @@
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useState } from "react";
-import { fakeIssues, issueMention } from "../../data/fake-pm.ts";
+import { issueMention, issueRecords } from "./records.ts";
 
 export function IssueView({ node, selected }: NodeViewProps) {
   const [hover, setHover] = useState(false);
-  const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
-  const issue = fakeIssues.find((item) => label.includes(item.id));
+  const issueId = typeof node.attrs.issueId === "string" ? node.attrs.issueId : "";
+  const issue = issueRecords().find((item) => issueId === item.id || issueId.includes(item.id));
   const state = issue ? (selected ? "selected" : "idle") : "error";
   return (
     <NodeViewWrapper

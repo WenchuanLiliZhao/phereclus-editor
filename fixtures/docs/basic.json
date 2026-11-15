@@ -1,0 +1,120 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "heading",
+      "attrs": { "level": 1 },
+      "content": [{ "type": "text", "text": "Home" }]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        { "type": "text", "text": "A " },
+        { "type": "text", "text": "short", "marks": [{ "type": "bold" }] },
+        { "type": "text", "text": " and " },
+        { "type": "text", "text": "quiet", "marks": [{ "type": "italic" }] },
+        { "type": "text", "text": " note, with " },
+        { "type": "text", "text": "code", "marks": [{ "type": "code" }] },
+        { "type": "text", "text": "." }
+      ]
+    },
+    {
+      "type": "bulletList",
+      "content": [
+        {
+          "type": "listItem",
+          "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "One" }] }]
+        }
+      ]
+    },
+    {
+      "type": "orderedList",
+      "attrs": { "start": 1, "type": null },
+      "content": [
+        {
+          "type": "listItem",
+          "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Two" }] }]
+        }
+      ]
+    },
+    {
+      "type": "taskList",
+      "content": [
+        {
+          "type": "taskItem",
+          "attrs": { "checked": false },
+          "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Do" }] }]
+        }
+      ]
+    },
+    {
+      "type": "codeBlock",
+      "attrs": { "language": "ts" },
+      "content": [{ "type": "text", "text": "const n = 1;" }]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        { "type": "text", "text": "See " },
+        {
+          "type": "mention",
+          "attrs": { "id": "@issue-V1StGXR8_Z5jdHi6B-myT::Abcdefghij0123456789a" }
+        }
+      ]
+    },
+    {
+      "type": "blockMath",
+      "attrs": { "latex": "E=mc^{2}" }
+    },
+    {
+      "type": "table",
+      "content": [
+        {
+          "type": "tableRow",
+          "content": [
+            {
+              "type": "tableHeader",
+              "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null, "align": null },
+              "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "A" }] }]
+            },
+            {
+              "type": "tableCell",
+              "attrs": { "colspan": 1, "rowspan": 1, "colwidth": null, "align": null },
+              "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "B" }] }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "attrs": { "tone": "note" },
+      "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Note." }] }]
+    },
+    {
+      "type": "toggle",
+      "attrs": { "title": "More" },
+      "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Inside." }] }]
+    },
+    {
+      "type": "issue",
+      "attrs": { "issueId": "Abcdefghij0123456789a" }
+    },
+    {
+      "type": "issueQuery",
+      "attrs": { "status": "todo", "project": "V1StGXR8_Z5jdHi6B-myT" }
+    },
+    {
+      "type": "figure",
+      "attrs": { "src": "temperature-field", "caption": "Field" }
+    },
+    {
+      "type": "mermaid",
+      "attrs": { "code": "flowchart LR\n  A-->B" }
+    },
+    {
+      "type": "plot",
+      "attrs": { "code": "x = 1" }
+    }
+  ]
+}

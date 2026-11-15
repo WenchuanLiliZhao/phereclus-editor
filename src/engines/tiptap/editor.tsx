@@ -1,35 +1,25 @@
-import type { Editor } from "@tiptap/core";
+import type { JSONContent } from "@tiptap/core";
 import { DragHandle } from "@tiptap/extension-drag-handle";
-import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
-import { fakeIssues, issueMention } from "../../data/fake-pm.ts";
-import { bindSource, serializeBound, type SourceBinding } from "../../fidelity/bind.ts";
-import { childNodes, isEmptyParagraph } from "../pm.ts";
+import type { DocNode } from "../../document/node.ts";
 import { tiptapExtensions } from "./extensions.ts";
 import { handleEditorKey } from "./keys.ts";
 
-function emit(editor: Editor, binding: SourceBinding<Node>): string {
-  return serializeBound(binding, childNodes(editor.state.doc), {
-    isPadding: isEmptyParagraph,
-    serializeFresh: (node) =>
-      editor.storage.markdown.manager.serialize({
-        type: "doc",
-        content: [node.toJSON()],
-      }),
-  });
-}
-
 export function TiptapEditor({
-  markdown,
-  onMarkdown,
+  doc,
+  onDoc,
+  mentions = [],
 }: {
-  markdown: string;
-  onMarkdown: (markdown: string) => void;
+  doc: DocNode;
+  onDoc: (doc: DocNode) => void;
+  mentions?: readonly { id: string }[];
 }) {
-  const onMarkdownRef = useRef(onMarkdown);
-  onMarkdownRef.current = onMarkdown;
-  const bindingRef = useRef<SourceBinding<Node> | null>(null);
+  const onDocRef = useRef(onDoc);
+  onDocRef.current = onDoc;
+  const mentionsRef = useRef(mentions);
+  mentionsRef.current = mentions;
+  const atMention = (text: string) => text.endsWith("@") && mentionsRef.current.length > 0;
 
   const [mentionOpen, setMentionOpen] = useState(false);
   const mentionRef = useRef(false);
@@ -54,20 +44,15 @@ export function TiptapEditor({
         },
       }),
     ],
-    content: markdown,
-    contentType: "markdown",
+    content: doc as JSONContent,
     onCreate: ({ editor: created }) => {
-      const nodes = childNodes(created.state.doc);
-      bindingRef.current = bindSource(markdown, nodes, isEmptyParagraph);
-      onMarkdownRef.current(emit(created, bindingRef.current));
       const text = created.state.selection.$from.parent.textContent;
-      setMentionOpen(text.endsWith("@"));
+      setMentionOpen(atMention(text));
     },
     onUpdate: ({ editor: updated }) => {
-      if (!bindingRef.current) return;
-      onMarkdownRef.current(emit(updated, bindingRef.current));
+      onDocRef.current(updated.getJSON() as DocNode);
       const text = updated.state.selection.$from.parent.textContent;
-      setMentionOpen(text.endsWith("@"));
+      setMentionOpen(atMention(text));
     },
   });
 
@@ -76,6 +61,7 @@ export function TiptapEditor({
     const onKeyDown = (event: KeyboardEvent) => {
       const used = handleEditorKey(editor, event, {
         mention: mentionRef.current,
+        mentionId: mentionsRef.current[0]?.id,
       });
       if (used) setMentionOpen(false);
     };
@@ -87,8 +73,8 @@ export function TiptapEditor({
     <>
       {mentionOpen ? (
         <ul data-testid="mention-menu">
-          {fakeIssues.map((issue) => (
-            <li key={issue.id}>{issueMention(issue)}</li>
+          {mentions.map((mention) => (
+            <li key={mention.id}>{mention.id}</li>
           ))}
         </ul>
       ) : null}

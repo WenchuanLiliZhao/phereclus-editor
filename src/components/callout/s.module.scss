@@ -1,0 +1,87 @@
+/* Callout.
+
+   A note set apart from the reading. Each kind draws its own ground, rule, and word.
+   The matter is a short reading, and it does not take the kind's color. */
+
+.callout {
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
+  background: var(--color-bg-secondary);
+  border-left: 1px solid var(--color-border-primary);
+}
+
+.label {
+  margin: 0;
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-caption-line-height);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+/* Departs from the spec. The blue sets no text and no control. The ground, the rule, and the label take the blue of the card. A rule inside the spec takes a text name and a border name. */
+
+.callout[data-kind="todo"] {
+  background: var(--blue-4);
+  border-left-color: var(--blue-1);
+}
+
+.callout[data-kind="todo"] .label {
+  color: var(--blue);
+}
+
+/* Departs from the spec. The yellow is not a named office. A rule inside the spec takes a text name and a border name. */
+
+.callout[data-kind="warning"] {
+  background: var(--yellow-4);
+  border-left-color: var(--yellow-1);
+}
+
+.callout[data-kind="warning"] .label {
+  color: var(--yellow);
+}
+
+/* Departs from the spec. The first strength is a tint, and it sets no rule. A rule inside the spec takes the second strength. */
+
+.callout[data-kind="error"] {
+  background: var(--color-accent-4);
+  border-left-color: var(--color-accent-1);
+}
+
+.callout[data-kind="error"] .label {
+  color: var(--color-accent);
+}
+
+/* Departs from the spec. The purple is not a named office. A rule inside the spec takes a text name and a border name. */
+
+.callout[data-kind="later"] {
+  background: var(--purple-4);
+  border-left-color: var(--purple-1);
+}
+
+.callout[data-kind="later"] .label {
+  color: var(--purple);
+}
+
+/* The matter.
+
+   A margin above the first part, and none repeated under the last. */
+
+.matter {
+  margin-top: var(--sp-2);
+  font-family: var(--font-serif);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+  color: var(--color-text-secondary);
+}
+
+.matter p {
+  margin: 0;
+}
+
+.matter p + p {
+  margin-top: var(--sp-3);
+}

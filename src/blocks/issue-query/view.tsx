@@ -1,14 +1,15 @@
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useState } from "react";
-import { fakeIssues, type FakeIssue } from "../../data/fake-pm.ts";
+import { issueRecords, type IssueRecord } from "../issue/records.ts";
 
-type Status = FakeIssue["status"];
+type Status = IssueRecord["status"];
 
 export function IssueQueryView({ node }: NodeViewProps) {
-  const attrs = (node.attrs.attrs as Record<string, string> | undefined) ?? {};
-  const wanted = new Set((attrs.status ?? "todo").split(",").filter(Boolean));
+  const status = typeof node.attrs.status === "string" && node.attrs.status.length > 0 ? node.attrs.status : "todo";
+  const project = typeof node.attrs.project === "string" ? node.attrs.project : "";
+  const wanted = new Set(status.split(",").filter(Boolean));
   const [rows, setRows] = useState(() =>
-    fakeIssues.filter((issue) => (attrs.project ? issue.projectId === attrs.project : true)),
+    issueRecords().filter((issue) => (project.length > 0 ? issue.projectId === project : true)),
   );
   const visible = rows.filter((issue) => wanted.has(issue.status));
   const state = rows.length === 0 ? "error" : "idle";

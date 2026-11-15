@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/mentions.ts";
+import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { allocateEntityId } from "./identity.ts";
 
 function repeatId(character: string): string {

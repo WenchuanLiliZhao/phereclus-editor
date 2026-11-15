@@ -1,1 +1,0 @@
-The note points at @issue-V1StGXR8_Z5jdHi6B-myT::Abcdefghij0123456789a inside the project @issue-V1StGXR8_Z5jdHi6B-myT, and it also names @wiki-WikiNodeId0123456789x, @member-MemberId012345678901z, and @handoff-HandoffId01234567890y for the same pass.

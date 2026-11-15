@@ -1,12 +1,15 @@
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { fenceDirective } from "../create-directive.ts";
+import { blockNode } from "../block-node.ts";
 import { MermaidView } from "./view.tsx";
 
-const extension = fenceDirective("mermaid");
+const extension = blockNode({
+  name: "mermaid",
+  atom: true,
+  attrs: { code: { default: "" } },
+});
 
 export const spec = {
   name: "mermaid",
-  source: "fence" as const,
   extension,
   editorExtension: extension.extend({
     addNodeView() {

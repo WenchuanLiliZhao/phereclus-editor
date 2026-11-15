@@ -1,12 +1,18 @@
 import { ReactNodeViewRenderer } from "@tiptap/react";
-import { leafDirective } from "../create-directive.ts";
+import { blockNode } from "../block-node.ts";
 import { IssueQueryView } from "./view.tsx";
 
-const extension = leafDirective("issue-query");
+const extension = blockNode({
+  name: "issueQuery",
+  atom: true,
+  attrs: {
+    status: { default: "" },
+    project: { default: "" },
+  },
+});
 
 export const spec = {
-  name: "issue-query",
-  source: "leafDirective" as const,
+  name: "issueQuery",
   extension,
   editorExtension: extension.extend({
     addNodeView() {

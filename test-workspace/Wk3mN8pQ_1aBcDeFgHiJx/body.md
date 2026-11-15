@@ -1,3 +1,0 @@
-Home
-
-## A short note.

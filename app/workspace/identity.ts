@@ -9,7 +9,7 @@ import {
   ENTITY_ID_ALPHABET,
   ENTITY_ID_LENGTH,
   ENTITY_ID_PATTERN,
-} from "../../src/mentions.ts";
+} from "../../src/grammar/mentions.ts";
 
 function drawEntityId(): string {
   let id = "";

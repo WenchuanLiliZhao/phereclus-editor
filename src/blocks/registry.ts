@@ -2,7 +2,6 @@ import type { AnyExtension } from "@tiptap/core";
 
 export interface BlockSpec {
   name: string;
-  source: "leafDirective" | "containerDirective" | "fence";
   extension: AnyExtension;
   editorExtension: AnyExtension;
 }

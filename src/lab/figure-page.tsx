@@ -1,19 +1,21 @@
 import { useState } from "react";
-import source from "../../fixtures/md/figure-canvas.md?raw";
+import type { DocNode } from "../document/node.ts";
+import figure from "../../fixtures/docs/figure.json";
 import { TiptapEditor } from "../engines/tiptap/editor.tsx";
-import { DiffView } from "./diff-view.tsx";
+import { labMentions } from "./fake-pm.ts";
+
+const initial = figure as DocNode;
 
 export function FigurePage() {
-  const [markdown, setMarkdown] = useState("");
+  const [doc, setDoc] = useState(initial);
 
   return (
     <main className="page">
       <h1>Figure</h1>
       <div data-testid="figure-editor">
-        <TiptapEditor markdown={source} onMarkdown={setMarkdown} />
+        <TiptapEditor doc={initial} onDoc={setDoc} mentions={labMentions} />
       </div>
-      <pre data-testid="figure-markdown">{markdown}</pre>
-      <DiffView before={source} after={markdown} />
+      <pre data-testid="doc-json">{JSON.stringify(doc)}</pre>
     </main>
   );
 }

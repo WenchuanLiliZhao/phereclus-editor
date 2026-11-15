@@ -1,8 +1,7 @@
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 
 function toneOf(node: NodeViewProps["node"]): string {
-  const attrs = node.attrs.attrs as Record<string, string> | undefined;
-  return attrs?.tone || "note";
+  return typeof node.attrs.tone === "string" && node.attrs.tone.length > 0 ? node.attrs.tone : "note";
 }
 
 export function CalloutView({ node, selected, updateAttributes }: NodeViewProps) {
@@ -19,8 +18,7 @@ export function CalloutView({ node, selected, updateAttributes }: NodeViewProps)
           value={tone === "warning" ? "warning" : "note"}
           onChange={(event) => {
             const next = event.target.value === "warning" ? "warning" : "note";
-            const attrs = (node.attrs.attrs as Record<string, string> | undefined) ?? {};
-            updateAttributes({ attrs: { ...attrs, tone: next } });
+            updateAttributes({ tone: next });
           }}
         >
           <option value="note">note</option>

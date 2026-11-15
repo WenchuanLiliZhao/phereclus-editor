@@ -1,37 +1,22 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 
-const MENTION = /^@(?:issue-[A-Za-z0-9_-]{21}(?:::[A-Za-z0-9_-]{21})?|wiki-[A-Za-z0-9_-]{21}|member-[A-Za-z0-9_-]{21}|handoff-[A-Za-z0-9_-]{21})/;
-
-/** Bare `@issue-` / `@wiki-` / `@member-` / `@handoff-` tokens, serialized without markdown escapes. */
+/** A bare `@issue-` / `@wiki-` / `@member-` / `@handoff-` token. The id is the whole token. */
 export const Mention = Node.create({
   name: "mention",
   group: "inline",
   inline: true,
   atom: true,
   addAttributes() {
-    return { id: { default: "" } };
-  },
-  markdownTokenizer: {
-    name: "mention",
-    level: "inline",
-    start: (src) => {
-      const index = src.search(/@(?:issue|wiki|member|handoff)-/);
-      return index;
-    },
-    tokenize: (src) => {
-      const match = MENTION.exec(src);
-      if (!match) return undefined;
-      return { type: "mention", raw: match[0], id: match[0] };
-    },
-  },
-  parseMarkdown(token) {
-    return { type: "mention", attrs: { id: token.raw ?? "" } };
-  },
-  renderMarkdown(node) {
-    return typeof node.attrs?.id === "string" ? node.attrs.id : "";
+    return {
+      id: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-mention") ?? "",
+      },
+    };
   },
   renderHTML({ node, HTMLAttributes }) {
-    return ["span", mergeAttributes(HTMLAttributes, { "data-mention": node.attrs.id as string }), node.attrs.id as string];
+    const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
+    return ["span", mergeAttributes(HTMLAttributes, { "data-mention": id }), id];
   },
   parseHTML() {
     return [{ tag: "span[data-mention]" }];
