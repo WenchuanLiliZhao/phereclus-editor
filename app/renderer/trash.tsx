@@ -5,9 +5,7 @@
  */
 
 import { useState } from "react";
-import { Ellipsis } from "lucide-react";
-import { Button, Pop } from "phereclus";
-import { Dropdown } from "../../src/components/dropdown/index.tsx";
+import { Button, List, ListRow, Pop } from "phereclus";
 import { UNTITLED_TITLE, type TrashedPage } from "../contract.ts";
 import styles from "./trash.module.scss";
 
@@ -46,38 +44,34 @@ export function TrashList({
       {pages.length === 0 ? (
         <p className={styles.empty}>The trash is empty.</p>
       ) : (
-        <div className={styles.rows}>
-          {pages.map((page) => {
+        <List
+          label="Trash"
+          items={pages.map((page) => {
             const title = shownTitle(page.title);
-            return (
-              <div key={page.id} className={styles.row}>
-                <button type="button" className={styles.name} onClick={() => onOpen(page.id, page.title)}>
-                  {title}
-                </button>
-                <div className={styles.menu}>
-                  <Dropdown
-                    align="end"
-                    trigger={
-                      <Button type="button" variant="ghost" size="small" aria-label="Page actions" startIcon={Ellipsis} />
-                    }
-                    items={[
-                      {
-                        key: "put-back",
-                        label: "Put back",
-                        onSelect: () => void onPutBack(page.id),
-                      },
-                      {
-                        key: "delete",
-                        label: "Delete permanently",
-                        onSelect: () => setPendingDelete({ id: page.id, title }),
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
-            );
+            return {
+              id: page.id,
+              content: (
+                <ListRow
+                  label={title}
+                  onPress={() => onOpen(page.id, page.title)}
+                  actionsLabel="Page actions"
+                  actions={[
+                    {
+                      key: "put-back",
+                      label: "Put back",
+                      onSelect: () => void onPutBack(page.id),
+                    },
+                    {
+                      key: "delete",
+                      label: "Delete permanently",
+                      onSelect: () => setPendingDelete({ id: page.id, title }),
+                    },
+                  ]}
+                />
+              ),
+            };
           })}
-        </div>
+        />
       )}
       <div className={styles.emptying}>
         <Button type="button" variant="ghost" size="medium" onClick={askEmpty}>

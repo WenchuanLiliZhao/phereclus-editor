@@ -1,7 +1,4 @@
 .shell {
-  --contents-least: 12;
-  --contents-rest: 16;
-  --contents-greatest: 28;
   /* Departs from the spec. The inset of the frame is written in the body step. This inset takes a step of space. A rule inside the spec would set it from the body step. */
   --frame-inset: var(--sp-5);
   display: flex;

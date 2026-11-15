@@ -8,41 +8,11 @@
   padding: var(--sp-5);
 }
 
-.rows {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
+/* The list brings the margin of a sheet block. The page already pads it, so the list is set flush. */
 
-.row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--control-height-medium);
-}
-
-.name {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--control-height-medium);
-  overflow: hidden;
-  border: none;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.menu {
-  display: flex;
-  flex: none;
-  align-items: center;
+.list > [role="list"] {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .empty {

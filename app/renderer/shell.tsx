@@ -447,7 +447,7 @@ export function Shell() {
   const trashed = activePageId !== null && trash.some((item) => item.id === activePageId);
 
   return (
-    <div className={styles.shell} data-shell="">
+    <div className={styles.shell} data-shell="" data-frame="">
       <Sidebar
         tree={tree}
         onOpenFolder={openFolder}

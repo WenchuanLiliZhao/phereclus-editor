@@ -448,3 +448,138 @@ test("permanent delete removes a page only from the confirm control", async () =
     await app?.close();
   }
 });
+
+test("the sidebar's icons and words stand in columns", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await expectLibrary(window);
+    await window.evaluate(() => document.fonts.ready.then(() => undefined));
+    const columns = await pages(window).evaluate((aside, ids) => {
+      const icon = (node: Element | null) => node?.querySelector("svg")?.getBoundingClientRect().left ?? Number.NaN;
+      const wordBox = (node: Element | null) => {
+        if (!(node instanceof HTMLElement)) return Number.NaN;
+        return node.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(node).paddingLeft);
+      };
+      const byText = (selector: string, text: string, root: Element = aside) =>
+        [...root.querySelectorAll(selector)].find((node) => node.textContent?.trim() === text) ?? null;
+      const openFolder = byText("button", "Open folder");
+      const openWord = openFolder ? byText("span", "Open folder", openFolder) : null;
+      const label = byText("p", "Pages");
+      const library = byText("span", "Library");
+      const home = aside.querySelector(`[data-row="${ids.home}"]`);
+      const draft = aside.querySelector(`[data-row="${ids.draft}"]`);
+      const homeWord = home ? byText("button", "Home", home) : null;
+      return {
+        label: wordBox(label) - icon(openFolder),
+        row: icon(home) - icon(openFolder),
+        word: wordBox(openWord) - wordBox(homeWord),
+        nested: icon(draft) - wordBox(homeWord),
+        foot: wordBox(library) - wordBox(label),
+      };
+    }, { home: homeId, draft: "draftPage0yyyyyyyyyyy" });
+    for (const [name, value] of Object.entries(columns)) {
+      expect(Math.abs(value), name).toBeLessThanOrEqual(0.5);
+    }
+  } finally {
+    await app?.close();
+  }
+});
+
+test("the page menu mark shows on hover, and a right click opens the same menu", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await expectLibrary(window);
+    const home = window.locator(`[data-row="${homeId}"]`);
+    const mark = home.getByRole("button", { name: "Page actions" });
+    const opacity = () => mark.evaluate((element) => getComputedStyle(element).opacity);
+    const main = await window.locator("[data-shell] main").boundingBox();
+    if (main === null) {
+      throw new Error("The page has no box.");
+    }
+    await window.mouse.move(main.x + main.width / 2, main.y + main.height / 2);
+    await expect.poll(opacity).toBe("0");
+    await home.hover();
+    await expect.poll(opacity).toBe("1");
+
+    const menu = window.getByRole("menu");
+    await mark.click();
+    await expect(menu).toBeVisible();
+    const fromMark = await menu.getByRole("menuitem").allTextContents();
+    expect(fromMark).toEqual(["Add page", "Move to trash", "Copy page id"]);
+    await window.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    const word = home.getByRole("button", { name: "Home", exact: true });
+    const box = await word.boundingBox();
+    if (box === null) {
+      throw new Error("The row has no box.");
+    }
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await window.mouse.click(point.x, point.y, { button: "right" });
+    await expect(menu).toBeVisible();
+    expect(await menu.getByRole("menuitem").allTextContents()).toEqual(fromMark);
+    const corner = await menu.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left, y: rect.top };
+    });
+    expect(Math.abs(corner.x - point.x)).toBeLessThanOrEqual(20);
+    expect(Math.abs(corner.y - point.y)).toBeLessThanOrEqual(20);
+    await window.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(openPages(window).getByRole("tab", { name: "Home" })).toHaveCount(0);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a trashed page stays in its place when it is dragged", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await expectLibrary(window);
+    for (const id of [notesId, homeId]) {
+      const row = window.locator(`[data-row="${id}"]`);
+      await row.getByRole("button", { name: "Page actions" }).click();
+      await window.getByRole("menuitem", { name: "Move to trash" }).click();
+      await expect(row).toHaveCount(0);
+    }
+    await pages(window).getByRole("button", { name: "Trash", exact: true }).click();
+    const list = window.locator("[data-shell] main").getByRole("list", { name: "Trash" });
+    const rows = list.getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    expect(await list.getByRole("tree").count()).toBe(0);
+    expect(await rows.first().evaluate((element) => getComputedStyle(element).cursor)).not.toBe("grab");
+
+    const order = async () => (await rows.allTextContents()).map((text) => text.trim());
+    const before = await order();
+    const trashBefore = await readFile(join(folder, "trash.json"), "utf8");
+    const first = await rows.first().boundingBox();
+    const last = await rows.last().boundingBox();
+    if (first === null || last === null) {
+      throw new Error("A trash row has no box.");
+    }
+    await window.mouse.move(first.x + first.width / 3, first.y + first.height / 2);
+    await window.mouse.down();
+    await window.mouse.move(last.x + last.width / 3, last.y + last.height, { steps: 10 });
+    await window.mouse.up();
+    expect(await order()).toEqual(before);
+    expect(await readFile(join(folder, "trash.json"), "utf8")).toBe(trashBefore);
+
+    await rows.first().click({ button: "right" });
+    expect(await window.getByRole("menu").getByRole("menuitem").allTextContents()).toEqual([
+      "Put back",
+      "Delete permanently",
+    ]);
+    await window.keyboard.press("Escape");
+  } finally {
+    await app?.close();
+  }
+});

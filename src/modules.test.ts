@@ -71,8 +71,8 @@ function forbidden(rel: string, target: string): string | null {
   ) {
     return "the harness or a fixture";
   }
-  if (rel.startsWith("src/components/") && !under(target, ["src/components", "src/style"])) {
-    return "outside a design component and the style";
+  if (rel.startsWith("src/components/") && !under(target, ["src/components"])) {
+    return "outside a design component";
   }
   if (
     rel.startsWith("src/blocks/") &&
@@ -98,7 +98,7 @@ function forbidden(rel: string, target: string): string | null {
   }
   if (
     rel.startsWith("app/renderer/") &&
-    !under(target, ["app/contract", "app/renderer", "src/components", "src/document", "src/engines", "src/style"])
+    !under(target, ["app/contract", "app/renderer", "src/components", "src/document", "src/engines"])
   ) {
     return "outside the window, the contract, the design components, the document, and the engine";
   }
@@ -142,7 +142,6 @@ describe("modules", () => {
       "engines",
       "grammar",
       "lab",
-      "style",
     ]);
 
     const componentRoot = join(root, "src/components");
@@ -159,11 +158,11 @@ describe("modules", () => {
     expect(existsSync(join(root, "src/document/node.ts"))).toBe(true);
     expect(existsSync(join(root, "src/lab/fake-pm.ts"))).toBe(true);
     expect(existsSync(join(root, "app/renderer/tree.ts"))).toBe(true);
-    expect(existsSync(join(root, "src/style/concentric.scss"))).toBe(true);
-    expect(existsSync(join(root, "src/style/index.scss"))).toBe(false);
-    expect(existsSync(join(root, "src/style/control.ts"))).toBe(false);
+    expect(existsSync(join(root, "src/style"))).toBe(false);
+    expect(existsSync(join(root, "app/renderer/sidebar-pane.ts"))).toBe(false);
     expect(existsSync(join(root, "src/components/button"))).toBe(false);
     expect(existsSync(join(root, "src/components/directory"))).toBe(false);
+    expect(existsSync(join(root, "src/components/dropdown"))).toBe(false);
     expect(existsSync(join(root, "src/components/icon"))).toBe(false);
     expect(existsSync(join(root, "src/components/pop"))).toBe(false);
     expect(existsSync(join(root, "src/util"))).toBe(false);

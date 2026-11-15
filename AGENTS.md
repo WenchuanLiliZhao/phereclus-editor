@@ -19,14 +19,13 @@ This stage makes the editor a usable Electron application. A person opens a loca
 
 ## Where a piece goes
 
-The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Icon`, and `Pop` come from the package, together with the sizes of a control. `Callout` and `Dropdown` were taken from the guide and are not exported by the package, so they stay in this repository. `BackForward` is a component of this editor.
+The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor.
 
 `modules.md` is the rule. A file has one module, and it imports from a module that does not know it. Nothing under `src/` imports `app/`. The product does not import the lab or a fixture.
 
 | Directory | What lives there |
 | --- | --- |
 | `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
-| `src/style/` | Sass functions a component in this repository still compiles. The values the window reads are the stylesheet of the `phereclus` package. |
 | `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
 | `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
 | `src/blocks/` | A block of the document. It keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |

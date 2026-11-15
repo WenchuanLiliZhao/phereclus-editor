@@ -10,11 +10,11 @@ The folder holds `index.tsx` and a stylesheet module, and nothing else. A compon
 
 A design component may import another design component, the `phereclus` package, and a library that draws the control. It does not import `app/`, the document, the blocks, the engine, the grammar, the lab, or a fixture.
 
-`Button`, `Directory`, `Icon`, and `Pop` are imported from the `phereclus` package. `Dropdown` and `Callout` were taken from the guide and are not exported by that package, so they stay here. `BackForward` is a design component of this editor. Their drawing may part from the guide. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
+`Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` are imported from the `phereclus` package. `Callout` was taken from the guide and is not exported by that package, so it stays here. `BackForward` is a design component of this editor. Their drawing may part from the guide. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
 
 ## Style
 
-`src/style/` holds a Sass function a component in this repository compiles. The values the window reads are the stylesheet of the `phereclus` package. A sheet of a component stays beside the component. A sheet of the window stays beside the window. The style module does not import a component or the document.
+The values the window reads are the stylesheet of the `phereclus` package. A sheet of a component stays beside the component. A sheet of the window stays beside the window.
 
 ## The document
 
