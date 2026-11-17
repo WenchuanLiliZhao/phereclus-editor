@@ -31,7 +31,10 @@ import { formatSidebar, formatTrash } from "./sidebar.ts";
 const homeId = "Wk3mN8pQ_1aBcDeFgHiJx";
 const draftId = "draftPage0yyyyyyyyyyy";
 const notesId = "n0tesPage0xxxxxxxxxxx";
-const fixtureRoot = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace");
+const fixtureRoot = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../test-workspace/fieldN0tebook0aaaaaaa",
+);
 const earlier = new Date("2026-11-13T01:00:00.000Z");
 const later = new Date("2026-11-13T02:00:00.000Z");
 
@@ -172,6 +175,8 @@ describe("node store", () => {
       expect(meta).toEqual({
         title: "Home",
         aliases: ["a", "b"],
+        brief: "",
+        deck: "",
         created: earlier.toISOString(),
         updated: later.toISOString(),
       });
@@ -661,22 +666,22 @@ describe("node store", () => {
     expect((await listTree(fixtureRoot)).tree).toEqual([
       {
         id: homeId,
-        title: "Home",
+        title: "Overview",
         children: [{ id: draftId, title: "Draft", children: [] }],
       },
       { id: notesId, title: "Notes", children: [] },
     ]);
-    expect(await readBody(fixtureRoot, homeId)).toEqual(
-      parseExpected("A short note."),
-    );
+    expect(await readBody(fixtureRoot, homeId)).toEqual({
+      version: BODY_VERSION,
+      doc: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "A short note." }] },
+          { type: "paragraph" },
+        ],
+      },
+    });
     expect(await relativeFiles(fixtureRoot)).toEqual(before);
     expect(await readFile(join(fixtureRoot, SIDEBAR_FILE), "utf8")).toBe(sidebar);
   });
 });
-
-function parseExpected(text: string): BodyFile {
-  return {
-    version: BODY_VERSION,
-    doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
-  };
-}

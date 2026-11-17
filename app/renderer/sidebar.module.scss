@@ -1,14 +1,15 @@
-/* The commands stack, and each takes the width of the pane, so a command begins where a row begins. */
+/* The lines of a group stack, and each takes the width of the pane, so a line begins where a row begins. */
 
-.commands {
+.lines {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
 }
 
-button.command {
-  width: 100%;
-  justify-content: flex-start;
+/* A child that brings the margin of a sheet block is set flush, as the group sets its own children. */
+.lines > * {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 /* Library is a word in the foot. It takes the inset of a line, so its word begins where a line's word box begins. */

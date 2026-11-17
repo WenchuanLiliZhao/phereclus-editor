@@ -10,12 +10,16 @@ describe("metadata", () => {
     expect(created).toEqual({
       title: "",
       aliases: [],
+      brief: "",
+      deck: "",
       created: earlier.toISOString(),
       updated: earlier.toISOString(),
     });
-    const next = touch(created, later);
+    const next = touch({ ...created, brief: "A note", deck: "A line" }, later);
     expect(next.created).toBe(created.created);
     expect(next.updated).toBe(later.toISOString());
+    expect(next.brief).toBe("A note");
+    expect(next.deck).toBe("A line");
     expect(created.updated).toBe(earlier.toISOString());
   });
 
@@ -31,15 +35,57 @@ describe("metadata", () => {
     expect(next.updated).toBe(later.toISOString());
   });
 
+  test("trims a brief and a deck", () => {
+    const next = applyPatch(newMeta(earlier), { brief: "  A note  ", deck: "  A line  " }, later);
+    expect(next.brief).toBe("A note");
+    expect(next.deck).toBe("A line");
+    expect(next.title).toBe("");
+    expect(next.aliases).toEqual([]);
+    expect(next.updated).toBe(later.toISOString());
+  });
+
   test("leaves a field that the patch does not name", () => {
-    const next = applyPatch({ ...newMeta(earlier), title: "Home", aliases: ["a"] }, {}, later);
-    expect(next.title).toBe("Home");
+    const current = {
+      ...newMeta(earlier),
+      title: "Home",
+      aliases: ["a"],
+      brief: "A note",
+      deck: "A line",
+    };
+    const next = applyPatch(current, { title: "House" }, later);
+    expect(next.title).toBe("House");
     expect(next.aliases).toEqual(["a"]);
+    expect(next.brief).toBe("A note");
+    expect(next.deck).toBe("A line");
   });
 
   test("reads the text it writes", () => {
-    const meta = applyPatch(newMeta(earlier), { title: "Home", aliases: ["a"] }, earlier);
+    const meta = applyPatch(
+      newMeta(earlier),
+      { title: "Home", aliases: ["a"], brief: "A note", deck: "A line" },
+      earlier,
+    );
     expect(parseMeta(formatMeta(meta))).toEqual(meta);
+  });
+
+  test("reads a file that omits brief and deck", () => {
+    const base = {
+      title: "Home",
+      aliases: ["a"],
+      created: earlier.toISOString(),
+      updated: earlier.toISOString(),
+    };
+    expect(parseMeta(JSON.stringify(base))).toEqual({ ...base, brief: "", deck: "" });
+    expect(parseMeta(JSON.stringify({ ...base, deck: "A line" }))).toEqual({
+      ...base,
+      brief: "",
+      deck: "A line",
+    });
+    expect(parseMeta(JSON.stringify({ ...base, brief: "A note" }))).toEqual({
+      ...base,
+      brief: "A note",
+      deck: "",
+    });
   });
 
   test("rejects metadata that is not the record", () => {
@@ -66,5 +112,13 @@ describe("metadata", () => {
         }),
       ),
     ).toThrow("Invalid metadata.");
+    const stored = {
+      title: "Home",
+      aliases: ["a"],
+      created: earlier.toISOString(),
+      updated: earlier.toISOString(),
+    };
+    expect(() => parseMeta(JSON.stringify({ ...stored, brief: 1 }))).toThrow("Invalid metadata.");
+    expect(() => parseMeta(JSON.stringify({ ...stored, deck: null }))).toThrow("Invalid metadata.");
   });
 });

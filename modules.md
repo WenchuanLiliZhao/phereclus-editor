@@ -10,7 +10,7 @@ The folder holds `index.tsx` and a stylesheet module, and nothing else. A compon
 
 A design component may import another design component, the `phereclus` package, and a library that draws the control. It does not import `app/`, the document, the blocks, the engine, the grammar, the lab, or a fixture.
 
-`Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` are imported from the `phereclus` package. `Callout` was taken from the guide and is not exported by that package, so it stays here. `BackForward` is a design component of this editor. Their drawing may part from the guide. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
+`Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` are imported from the `phereclus` package. `Callout` was taken from the guide and is not exported by that package, so it stays here. `BackForward` is a design component of this editor. `tab-row` is a design component of this editor. `shelf` is a design component of this editor. Their drawing may part from the guide. `tab-row` draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
 
 ## Style
 
@@ -24,7 +24,7 @@ The document is three modules.
 
 `src/engines/tiptap/` is the TipTap adapter: the extensions, the keys, and the React view. It knows a document. It does not know the folder, the shell, or IPC. It does not import the lab or a fixture. Mentions are an argument the caller passes. When the caller passes none, the view inserts none.
 
-`src/blocks/` holds one kind of block. A block knows its node. It does not know the folder, the shell, or IPC, and it does not import the engine, the lab, or a fixture. When a block needs a value the host has, the block keeps a slot and the host fills it. The issue block keeps the issue list, and the issue query reads that list. The figure block keeps the figure loaders. The lab fills both. The product leaves them empty until the workspace can supply them.
+`src/blocks/` holds one kind of block. A block knows its node. It does not know the folder, the shell, or IPC, and it does not import the engine, the lab, or a fixture. When a block needs a value the host has, the block keeps a slot and the host fills it. No kind is registered at present. A kind returns when its view is taken from the `phereclus` package, or written in that package and then imported.
 
 ## Grammar
 
@@ -34,15 +34,15 @@ The document is three modules.
 
 `app/contract.ts` is the seam between the workspace, the shell, and the window. It names the files, the messages, and the types those messages carry. It uses `DocNode` from `src/document`. It does not define that shape. It does not read the disk, and it does not draw.
 
-`app/workspace/` reads and writes the opened folder. It does not draw, and it does not import a design component, the renderer, the engine, or the schema check. The structural check is the one in `src/document/node.ts`.
+`app/workspace/` reads and writes the opened folder. It does not draw, and it does not import a design component, the renderer, the engine, or the schema check. The structural check is the one in `src/document/node.ts`. `notebook-store.ts` and `notebook.ts` read and write notebooks. `node-store.ts` takes a notebook directory as its root.
 
 `app/electron/` is the shell. It opens the folder and answers the contract by calling the workspace. It does not draw, and it does not import a design component or the renderer.
 
-`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, and the contract. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
+`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, and `settings.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
 
 ## The harness
 
-`src/main.tsx`, `src/App.tsx`, and `src/index.scss` are the harness entry. `src/lab/` is the rest of the harness. The lab may fill a block's slot, pass mentions into the editor, and load `fixtures/`. Nothing under `src/` imports `app/`. The product does not import the lab or `fixtures/`.
+`src/main.tsx`, `src/App.tsx`, and `src/index.scss` are the harness entry. `src/lab/` is the rest of the harness. The lab may pass mentions into the editor, and it may load `fixtures/`. Nothing under `src/` imports `app/`. The product does not import the lab or `fixtures/`.
 
 `fixtures/` and `test-workspace/` are handwritten samples. A block does not load them.
 
@@ -53,6 +53,6 @@ A module imports from a module that does not know it.
 - The window imports a design component, the `phereclus` package, and the document view. A design component may import that package. A design component does not import the window.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.
 - The shell imports the workspace. The workspace does not import the shell or the window.
-- The lab imports the document, the engine, and a block's slot. Those three do not import the lab.
+- The lab imports the document and the engine. Those two do not import the lab.
 
 `doc/` records work this stage leaves for later. It is not a module of the program.

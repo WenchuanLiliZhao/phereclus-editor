@@ -71,13 +71,12 @@ textarea {
   color: #8d1d1d;
 }
 
+/* The product window styles this control in app/renderer/global.scss.
+   The harness only clears the native button. */
 .drag-handle {
-  width: 1.25rem;
-  height: 1.25rem;
   padding: 0;
-  border: 1px solid #d4d4d0;
-  background: #f1f1ee;
-  color: #6f6f69;
+  border: 0;
+  background: transparent;
   cursor: grab;
 }
 

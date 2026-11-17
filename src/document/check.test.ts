@@ -14,7 +14,7 @@ function load(name: string): DocNode {
 }
 
 describe("stored documents", () => {
-  test.each(["basic.json", "figure.json"])("%s matches the editor schema", (name) => {
+  test.each(["basic.json"])("%s matches the editor schema", (name) => {
     const doc = load(name);
     expect(checkDoc(doc)).toBeNull();
     const editor = new Editor({ extensions: tiptapExtensions(), content: doc as JSONContent });

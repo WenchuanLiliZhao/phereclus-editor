@@ -7,9 +7,13 @@
  * because there is no tab to show it in. Back and forward move only the tab
  * that is active. Opening a page after back discards the pages that were ahead.
  *
- * The trash tab is not a page. It keeps no visits. Opening it again activates
- * the one tab, and a page chosen from the list never records a visit on it.
+ * An entry id is an address. The trash tab is not a page. It keeps one entry,
+ * the trash it lists, and it records no visits. Opening it again replaces that
+ * entry and activates the one tab. A page chosen from the list never records
+ * a visit on it.
  */
+
+import { UNTITLED_TITLE } from "../contract.ts";
 
 export type PageRef = {
   id: string;
@@ -44,17 +48,28 @@ export function openWhere(event: { metaKey: boolean }): OpenWhere {
   return event.metaKey ? "new-tab" : "current";
 }
 
-export function currentPage(session: Session): PageRef | null {
+/** The entry the active tab shows. The trash tab has one, and `currentPage` skips it. */
+export function currentEntry(session: Session): PageRef | null {
   const tab = activeTab(session);
-  if (tab === null || tab.id === trashTabId) return null;
+  if (tab === null) return null;
   return tab.entries[tab.index] ?? null;
 }
 
+/** The page the active tab shows. The trash tab shows none. */
+export function currentPage(session: Session): PageRef | null {
+  const tab = activeTab(session);
+  if (tab === null || tab.id === trashTabId) return null;
+  return currentEntry(session);
+}
+
 export function tabViews(session: Session): readonly { id: string; title: string }[] {
-  return session.tabs.map((tab) => ({
-    id: tab.id,
-    title: tab.id === trashTabId ? "Trash" : (tab.entries[tab.index]?.title ?? ""),
-  }));
+  return session.tabs.map((tab) => {
+    const stored = tab.entries[tab.index]?.title ?? "";
+    return {
+      id: tab.id,
+      title: tab.id === trashTabId ? "Trash" : stored.length === 0 ? UNTITLED_TITLE : stored,
+    };
+  });
 }
 
 export function canBack(session: Session): boolean {
@@ -87,14 +102,34 @@ export function showPage(session: Session, page: PageRef, where: OpenWhere, tabI
   return replaceTab(named, { id: tab.id, entries, index: entries.length - 1 });
 }
 
-/** Append the trash tab, or activate it when that one tab is already open. */
-export function openTrash(session: Session): Session {
-  if (session.tabs.some((tab) => tab.id === trashTabId)) {
-    if (session.activeId === trashTabId) return session;
-    return { tabs: session.tabs, activeId: trashTabId };
+/**
+ * Open the trash named by `entry`.
+ * The one trash tab is appended, or, when it is already open, its entry is
+ * replaced and the tab becomes active. The tab records no visits.
+ */
+export function openTrash(session: Session, entry: PageRef): Session {
+  const existing = session.tabs.find((tab) => tab.id === trashTabId);
+  if (existing !== undefined) {
+    const shown = existing.entries[existing.index];
+    const same =
+      existing.entries.length === 1 &&
+      existing.index === 0 &&
+      shown !== undefined &&
+      shown.id === entry.id &&
+      shown.title === entry.title;
+    if (same) {
+      if (session.activeId === trashTabId) return session;
+      return { tabs: session.tabs, activeId: trashTabId };
+    }
+    return {
+      tabs: session.tabs.map((tab) =>
+        tab.id === trashTabId ? { id: trashTabId, entries: [entry], index: 0 } : tab,
+      ),
+      activeId: trashTabId,
+    };
   }
   return {
-    tabs: [...session.tabs, { id: trashTabId, entries: [], index: 0 }],
+    tabs: [...session.tabs, { id: trashTabId, entries: [entry], index: 0 }],
     activeId: trashTabId,
   };
 }

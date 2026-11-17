@@ -85,36 +85,6 @@
           ]
         }
       ]
-    },
-    {
-      "type": "callout",
-      "attrs": { "tone": "note" },
-      "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Note." }] }]
-    },
-    {
-      "type": "toggle",
-      "attrs": { "title": "More" },
-      "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Inside." }] }]
-    },
-    {
-      "type": "issue",
-      "attrs": { "issueId": "Abcdefghij0123456789a" }
-    },
-    {
-      "type": "issueQuery",
-      "attrs": { "status": "todo", "project": "V1StGXR8_Z5jdHi6B-myT" }
-    },
-    {
-      "type": "figure",
-      "attrs": { "src": "temperature-field", "caption": "Field" }
-    },
-    {
-      "type": "mermaid",
-      "attrs": { "code": "flowchart LR\n  A-->B" }
-    },
-    {
-      "type": "plot",
-      "attrs": { "code": "x = 1" }
     }
   ]
 }

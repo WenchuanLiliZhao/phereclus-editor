@@ -3,21 +3,37 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
-import { workspaceChannels, type WorkspaceApi } from "../contract.ts";
+import { workspaceChannels, workspaceEvents, type WorkspaceApi } from "../contract.ts";
 
 const api: WorkspaceApi = {
   openFolder: () => ipcRenderer.invoke(workspaceChannels.openFolder),
-  listTree: () => ipcRenderer.invoke(workspaceChannels.listTree),
-  readBody: (id) => ipcRenderer.invoke(workspaceChannels.readBody, id),
-  writeBody: (id, body) => ipcRenderer.invoke(workspaceChannels.writeBody, id, body),
-  readMeta: (id) => ipcRenderer.invoke(workspaceChannels.readMeta, id),
-  updateMeta: (id, patch) => ipcRenderer.invoke(workspaceChannels.updateMeta, id, patch),
-  createPage: (parentId) => ipcRenderer.invoke(workspaceChannels.createPage, parentId),
-  movePage: (move) => ipcRenderer.invoke(workspaceChannels.movePage, move),
-  moveToTrash: (id) => ipcRenderer.invoke(workspaceChannels.moveToTrash, id),
-  putBack: (id) => ipcRenderer.invoke(workspaceChannels.putBack, id),
-  deletePermanently: (id) => ipcRenderer.invoke(workspaceChannels.deletePermanently, id),
-  emptyTrash: () => ipcRenderer.invoke(workspaceChannels.emptyTrash),
+  onOpenFolderRequest: (listener) => {
+    const onRequest = () => listener();
+    ipcRenderer.on(workspaceEvents.openFolder, onRequest);
+    return () => {
+      ipcRenderer.removeListener(workspaceEvents.openFolder, onRequest);
+    };
+  },
+  listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),
+  createNotebook: (title) => ipcRenderer.invoke(workspaceChannels.createNotebook, title),
+  updateNotebook: (notebookId, patch) =>
+    ipcRenderer.invoke(workspaceChannels.updateNotebook, notebookId, patch),
+  listTree: (notebookId) => ipcRenderer.invoke(workspaceChannels.listTree, notebookId),
+  readBody: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.readBody, notebookId, id),
+  writeBody: (notebookId, id, body) =>
+    ipcRenderer.invoke(workspaceChannels.writeBody, notebookId, id, body),
+  readMeta: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.readMeta, notebookId, id),
+  updateMeta: (notebookId, id, patch) =>
+    ipcRenderer.invoke(workspaceChannels.updateMeta, notebookId, id, patch),
+  createPage: (notebookId, parentId) =>
+    ipcRenderer.invoke(workspaceChannels.createPage, notebookId, parentId),
+  movePage: (notebookId, move) => ipcRenderer.invoke(workspaceChannels.movePage, notebookId, move),
+  moveToTrash: (notebookId, id) =>
+    ipcRenderer.invoke(workspaceChannels.moveToTrash, notebookId, id),
+  putBack: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.putBack, notebookId, id),
+  deletePermanently: (notebookId, id) =>
+    ipcRenderer.invoke(workspaceChannels.deletePermanently, notebookId, id),
+  emptyTrash: (notebookId) => ipcRenderer.invoke(workspaceChannels.emptyTrash, notebookId),
 };
 
 contextBridge.exposeInMainWorld("workspace", api);

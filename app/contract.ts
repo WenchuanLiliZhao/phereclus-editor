@@ -15,10 +15,13 @@ export const META_FILE = "meta.json";
 /** The document file of a node. */
 export const BODY_FILE = "body.json";
 
-/** The sidebar of the workspace, beside the node directories. */
+/** The metadata file of a notebook, inside the notebook directory. */
+export const NOTEBOOK_FILE = "notebook.json";
+
+/** The sidebar of a notebook, beside its node directories. */
 export const SIDEBAR_FILE = "sidebar.json";
 
-/** The trash of the workspace, beside the node directories. */
+/** The trash of a notebook, beside its node directories. */
 export const TRASH_FILE = "trash.json";
 
 /** The document file version this editor writes. */
@@ -36,16 +39,18 @@ export const UNTITLED_TITLE = "Untitled";
 /** An ISO 8601 instant in UTC, as `Date.prototype.toISOString` writes it. */
 export type IsoInstant = string;
 
-/** The metadata every node in a workspace carries. */
+/** The metadata every node in a notebook carries. */
 export type NodeMeta = {
   title: string;
   aliases: readonly string[];
+  brief: string;
+  deck: string;
   created: IsoInstant;
   updated: IsoInstant;
 };
 
 /** The fields of a node's metadata a person may change. */
-export type MetaPatch = Partial<Pick<NodeMeta, "title" | "aliases">>;
+export type MetaPatch = Partial<Pick<NodeMeta, "title" | "aliases" | "brief" | "deck">>;
 
 /** The document file of one node. */
 export type BodyFile = {
@@ -59,7 +64,7 @@ export type SidebarItem = {
   children: readonly SidebarItem[];
 };
 
-/** The sidebar file at the workspace root. */
+/** The sidebar file of a notebook. */
 export type SidebarFile = {
   version: typeof SIDEBAR_VERSION;
   items: readonly SidebarItem[];
@@ -76,13 +81,13 @@ export type TrashEntry = {
   index: number;
 };
 
-/** The trash file at the workspace root. */
+/** The trash file of a notebook. */
 export type TrashFile = {
   version: typeof TRASH_VERSION;
   entries: readonly TrashEntry[];
 };
 
-/** One node in the opened folder. `children` follow the sidebar, in display order. */
+/** One node in a notebook. `children` follow the sidebar, in display order. */
 export type PageNode = {
   id: string;
   title: string;
@@ -97,14 +102,14 @@ export type TrashedPage = {
   index: number;
 };
 
-/** The tree and the trash of an opened folder. */
+/** The tree and the trash of one notebook. */
 export type WorkspaceListing = {
   tree: readonly PageNode[];
   trash: readonly TrashedPage[];
 };
 
 /**
- * One drag. `parentId` is null when the node lands at the workspace root.
+ * One drag. `parentId` is null when the node lands at the root of its notebook.
  * `index` is the position among the destination parent's children after the
  * node has left its previous place.
  */
@@ -121,29 +126,61 @@ export type CreatedPage = {
   listing: WorkspaceListing;
 };
 
+/** The metadata of one notebook. */
+export type NotebookMeta = {
+  title: string;
+  created: IsoInstant;
+  updated: IsoInstant;
+};
+
+/** The fields of a notebook's metadata a person may change. */
+export type NotebookPatch = Partial<Pick<NotebookMeta, "title">>;
+
+/**
+ * One notebook as the home lists it. A notebook whose file cannot be read is
+ * listed with an empty title and empty instants.
+ */
+export type NotebookSummary = NotebookMeta & { id: string };
+
+/** A notebook just created, together with the notebooks after the write. */
+export type CreatedNotebook = {
+  id: string;
+  notebooks: readonly NotebookSummary[];
+};
+
 /**
  * What the renderer may ask of the main process.
  * The opened folder stays in the main process. These methods take ids, not paths.
+ * A page is named by the id of its notebook and its own id, in that order.
  * `openFolder` yields null when the person cancels the dialog.
- * `listTree` yields an empty tree and an empty trash when no folder is open.
+ * The window does not draw that command. The application menu asks the window to call it.
+ * `onOpenFolderRequest` reports that ask, and the function it returns removes the listener.
+ * `listNotebooks` yields an empty list when no folder is open.
  */
 export type WorkspaceApi = {
-  openFolder(): Promise<WorkspaceListing | null>;
-  listTree(): Promise<WorkspaceListing>;
-  readBody(id: string): Promise<BodyFile>;
-  writeBody(id: string, body: BodyFile): Promise<NodeMeta>;
-  readMeta(id: string): Promise<NodeMeta>;
-  updateMeta(id: string, patch: MetaPatch): Promise<NodeMeta>;
-  createPage(parentId: string | null): Promise<CreatedPage>;
-  movePage(move: PageMove): Promise<WorkspaceListing>;
-  moveToTrash(id: string): Promise<WorkspaceListing>;
-  putBack(id: string): Promise<WorkspaceListing>;
-  deletePermanently(id: string): Promise<WorkspaceListing>;
-  emptyTrash(): Promise<WorkspaceListing>;
+  openFolder(): Promise<readonly NotebookSummary[] | null>;
+  onOpenFolderRequest(listener: () => void): () => void;
+  listNotebooks(): Promise<readonly NotebookSummary[]>;
+  createNotebook(title: string): Promise<CreatedNotebook>;
+  updateNotebook(notebookId: string, patch: NotebookPatch): Promise<NotebookSummary>;
+  listTree(notebookId: string): Promise<WorkspaceListing>;
+  readBody(notebookId: string, id: string): Promise<BodyFile>;
+  writeBody(notebookId: string, id: string, body: BodyFile): Promise<NodeMeta>;
+  readMeta(notebookId: string, id: string): Promise<NodeMeta>;
+  updateMeta(notebookId: string, id: string, patch: MetaPatch): Promise<NodeMeta>;
+  createPage(notebookId: string, parentId: string | null): Promise<CreatedPage>;
+  movePage(notebookId: string, move: PageMove): Promise<WorkspaceListing>;
+  moveToTrash(notebookId: string, id: string): Promise<WorkspaceListing>;
+  putBack(notebookId: string, id: string): Promise<WorkspaceListing>;
+  deletePermanently(notebookId: string, id: string): Promise<WorkspaceListing>;
+  emptyTrash(notebookId: string): Promise<WorkspaceListing>;
 };
 
 export const workspaceChannels = {
   openFolder: "workspace:open-folder",
+  listNotebooks: "workspace:list-notebooks",
+  createNotebook: "workspace:create-notebook",
+  updateNotebook: "workspace:update-notebook",
   listTree: "workspace:list-tree",
   readBody: "workspace:read-body",
   writeBody: "workspace:write-body",
@@ -155,6 +192,11 @@ export const workspaceChannels = {
   putBack: "workspace:put-back",
   deletePermanently: "workspace:delete-permanently",
   emptyTrash: "workspace:empty-trash",
+} as const;
+
+/** Messages the shell sends to the window. They are not requests the window invokes. */
+export const workspaceEvents = {
+  openFolder: "workspace:open-folder-request",
 } as const;
 
 declare global {

@@ -1,0 +1,119 @@
+/* Shelf.
+
+   The covers stand in a grid of one width. The title sits inside a
+   cover, and a caption may stand under it. When a cover has actions,
+   a mark at its top end opens them. The mark is drawn while the pointer
+   is on the cover, while the mark has keyboard focus, or while the menu
+   is open. */
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(9 * var(--scale-body)));
+  gap: var(--sp-5);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* The actions mark.
+
+   The item is its positioning box. The mark stands at the top end of the
+   cover, outside the cover button, and the button stays in that box so
+   the menu is measured from the mark. It is not drawn at rest. The pointer
+   on the mark is not the pointer on the cover, so the mark stays drawn
+   while the pointer is on it. */
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  inset-block-start: var(--sp-2);
+  inset-inline-end: var(--sp-2);
+}
+
+.actions {
+  opacity: 0;
+}
+
+.item:has(.cover:hover) .actions,
+.menu:hover .actions,
+.actions:focus-visible,
+.item[data-menu-open] .actions {
+  opacity: 1;
+}
+
+/* A button centres its matter, so the cover sets its title from the top. */
+.cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  padding: var(--sp-3);
+  overflow: hidden;
+  text-align: start;
+  cursor: pointer;
+  appearance: none;
+  border: 1px solid var(--color-border-primary);
+
+  /* Departs from the spec. A control within the reach of a corner makes that box take the corner drawn about the control. The mark sits inside that reach, and the cover keeps the base corner, because the mark is absent when a cover has no actions and is not drawn at rest. Staying inside the spec would have drawn this corner about the mark, at the room between the cover's edge and the mark. */
+  border-radius: var(--radius);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+
+  /* Departs from the spec. A control takes none of the steps of running text, and its word takes the control face. The word on the cover is set in the reading face at the box-text step. Staying inside the spec would have set the control face and a control label size. */
+  font-family: var(--scale-family);
+  font-size: var(--scale-box-text);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-box-text-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+
+  &:hover {
+    background: var(--color-bg-secondary);
+  }
+}
+
+.title {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.detail {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  font-weight: normal;
+  font-style: normal;
+  line-height: var(--scale-caption-line-height);
+  color: var(--color-text-secondary);
+}
+
+.newCover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.newLabel {
+  width: 100%;
+  overflow-wrap: break-word;
+}

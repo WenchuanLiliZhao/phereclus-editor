@@ -13,10 +13,10 @@ function instant(now: Date): IsoInstant {
   return now.toISOString();
 }
 
-/** The metadata of a node created at `now`, with no title and no aliases. */
+/** The metadata of a node created at `now`, with an empty title, no aliases, and an empty brief and deck. */
 export function newMeta(now: Date): NodeMeta {
   const stamp = instant(now);
-  return { title: "", aliases: [], created: stamp, updated: stamp };
+  return { title: "", aliases: [], brief: "", deck: "", created: stamp, updated: stamp };
 }
 
 /** The same metadata, with `updated` set to `now`. */
@@ -38,13 +38,15 @@ function trimmedAliases(aliases: readonly string[]): string[] {
 
 /**
  * Apply a patch and set `updated` to `now`.
- * A title is trimmed. Aliases are trimmed, emptied, and made unique, in the
- * order they were given.
+ * A title, a brief, and a deck are trimmed. Aliases are trimmed, emptied, and made unique, in the
+ * order they were given. A field the patch does not name is left as it is.
  */
 export function applyPatch(meta: NodeMeta, patch: MetaPatch, now: Date): NodeMeta {
   return {
     title: patch.title === undefined ? meta.title : patch.title.trim(),
     aliases: patch.aliases === undefined ? [...meta.aliases] : trimmedAliases(patch.aliases),
+    brief: patch.brief === undefined ? meta.brief : patch.brief.trim(),
+    deck: patch.deck === undefined ? meta.deck : patch.deck.trim(),
     created: meta.created,
     updated: instant(now),
   };
@@ -60,6 +62,13 @@ function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+/** A missing text field is empty. Any other non-string is not metadata. */
+function textOrEmpty(value: unknown): string {
+  if (value === undefined) return "";
+  if (typeof value !== "string") invalid();
+  return value;
+}
+
 /** Read metadata, or throw `Invalid metadata.` when the text is not metadata. */
 export function parseMeta(text: string): NodeMeta {
   let parsed: unknown;
@@ -72,6 +81,8 @@ export function parseMeta(text: string): NodeMeta {
   const record = parsed as {
     title?: unknown;
     aliases?: unknown;
+    brief?: unknown;
+    deck?: unknown;
     created?: unknown;
     updated?: unknown;
   };
@@ -80,6 +91,8 @@ export function parseMeta(text: string): NodeMeta {
   return {
     title: record.title,
     aliases: [...record.aliases],
+    brief: textOrEmpty(record.brief),
+    deck: textOrEmpty(record.deck),
     created: record.created,
     updated: record.updated,
   };
@@ -92,6 +105,8 @@ export function formatMeta(meta: NodeMeta): string {
       {
         title: meta.title,
         aliases: [...meta.aliases],
+        brief: meta.brief,
+        deck: meta.deck,
         created: meta.created,
         updated: meta.updated,
       },

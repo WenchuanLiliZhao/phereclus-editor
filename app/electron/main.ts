@@ -1,22 +1,30 @@
 /**
  * The main process of the editor. It keeps the opened folder and answers
- * the workspace channels. A reply carries ids and the listing, and it does not
- * carry a filesystem path.
+ * the workspace channels. A reply carries ids, notebooks, and the listing,
+ * and it does not carry a filesystem path.
  */
 
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import {
   workspaceChannels,
+  workspaceEvents,
   type BodyFile,
   type CreatedPage,
   type MetaPatch,
+  type NotebookPatch,
   type PageMove,
 } from "../contract.ts";
 import { readBodyValue } from "../workspace/body.ts";
+import {
+  createNotebook,
+  listNotebooks,
+  resolveNotebook,
+  updateNotebook,
+} from "../workspace/notebook-store.ts";
 import {
   createPage,
   deleteTrashed,
@@ -45,9 +53,20 @@ function unknownPage(): never {
   throw new Error("Unknown page.");
 }
 
+function unknownNotebook(): never {
+  throw new Error("Unknown notebook.");
+}
+
 function pageId(value: unknown): string {
   if (typeof value !== "string" || !ENTITY_ID_PATTERN.test(value)) {
     unknownPage();
+  }
+  return value;
+}
+
+function notebookId(value: unknown): string {
+  if (typeof value !== "string" || !ENTITY_ID_PATTERN.test(value)) {
+    unknownNotebook();
   }
   return value;
 }
@@ -87,9 +106,30 @@ function readMetaPatch(value: unknown): MetaPatch {
       patch.aliases = value.aliases;
       continue;
     }
+    if (key === "brief") {
+      if (typeof value.brief !== "string") unknownPage();
+      patch.brief = value.brief;
+      continue;
+    }
+    if (key === "deck") {
+      if (typeof value.deck !== "string") unknownPage();
+      patch.deck = value.deck;
+      continue;
+    }
     unknownPage();
   }
   return patch;
+}
+
+function readNotebookPatch(value: unknown): NotebookPatch {
+  if (!isRecord(value)) {
+    unknownNotebook();
+  }
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== "title" || typeof value.title !== "string") {
+    unknownNotebook();
+  }
+  return { title: value.title };
 }
 
 function readMove(value: unknown): PageMove {
@@ -127,71 +167,107 @@ ipcMain.handle(workspaceChannels.openFolder, async () => {
     return null;
   }
   openedFolder = folder;
-  return listTree(folder);
+  return listNotebooks(folder);
 });
 
-ipcMain.handle(workspaceChannels.listTree, () => {
+ipcMain.handle(workspaceChannels.listNotebooks, async () => {
   if (openedFolder === null) {
-    return { tree: [], trash: [] };
+    return [];
   }
-  return listTree(openedFolder);
+  return listNotebooks(openedFolder);
 });
 
-ipcMain.handle(workspaceChannels.readBody, async (_event, id: unknown) => {
-  const page = pageId(id);
-  return readBody(requireFolder(), page);
+ipcMain.handle(workspaceChannels.createNotebook, async (_event, title: unknown) => {
+  if (typeof title !== "string") unknownNotebook();
+  const root = requireFolder();
+  const created = await createNotebook(root, now(), title);
+  return { id: created.id, notebooks: await listNotebooks(root) };
 });
 
-ipcMain.handle(workspaceChannels.writeBody, async (_event, id: unknown, body: unknown) => {
-  return writeBody(requireFolder(), pageId(id), readBodyPayload(body), now());
+ipcMain.handle(workspaceChannels.updateNotebook, async (_event, notebook: unknown, patch: unknown) => {
+  const id = notebookId(notebook);
+  return updateNotebook(requireFolder(), id, readNotebookPatch(patch), now());
 });
 
-ipcMain.handle(workspaceChannels.readMeta, async (_event, id: unknown) => {
-  return readMeta(requireFolder(), pageId(id));
+ipcMain.handle(workspaceChannels.listTree, async (_event, notebook: unknown) => {
+  const id = notebookId(notebook);
+  return listTree(await resolveNotebook(requireFolder(), id));
 });
 
-ipcMain.handle(workspaceChannels.updateMeta, async (_event, id: unknown, patch: unknown) => {
-  return updateMeta(requireFolder(), pageId(id), readMetaPatch(patch), now());
+ipcMain.handle(workspaceChannels.readBody, async (_event, notebook: unknown, page: unknown) => {
+  const id = notebookId(notebook);
+  return readBody(await resolveNotebook(requireFolder(), id), pageId(page));
 });
 
 ipcMain.handle(
+  workspaceChannels.writeBody,
+  async (_event, notebook: unknown, page: unknown, body: unknown) => {
+    const id = notebookId(notebook);
+    const stored = readBodyPayload(body);
+    return writeBody(await resolveNotebook(requireFolder(), id), pageId(page), stored, now());
+  },
+);
+
+ipcMain.handle(workspaceChannels.readMeta, async (_event, notebook: unknown, page: unknown) => {
+  const id = notebookId(notebook);
+  return readMeta(await resolveNotebook(requireFolder(), id), pageId(page));
+});
+
+ipcMain.handle(
+  workspaceChannels.updateMeta,
+  async (_event, notebook: unknown, page: unknown, patch: unknown) => {
+    const id = notebookId(notebook);
+    const change = readMetaPatch(patch);
+    return updateMeta(await resolveNotebook(requireFolder(), id), pageId(page), change, now());
+  },
+);
+
+ipcMain.handle(
   workspaceChannels.createPage,
-  async (_event, parentId: unknown): Promise<CreatedPage> => {
+  async (_event, notebook: unknown, parentId: unknown): Promise<CreatedPage> => {
+    const id = notebookId(notebook);
     const parent = parentPageId(parentId);
-    const root = requireFolder();
+    const root = await resolveNotebook(requireFolder(), id);
     const created = await createPage(root, parent, now());
     const listing = await listTree(root);
     return { id: created.id, title: created.title, listing };
   },
 );
 
-ipcMain.handle(workspaceChannels.movePage, async (_event, requested: unknown) => {
+ipcMain.handle(workspaceChannels.movePage, async (_event, notebook: unknown, requested: unknown) => {
+  const id = notebookId(notebook);
   const move = readMove(requested);
-  const root = requireFolder();
+  const root = await resolveNotebook(requireFolder(), id);
   await movePage(root, move);
   return listTree(root);
 });
 
-ipcMain.handle(workspaceChannels.moveToTrash, async (_event, id: unknown) => {
-  const root = requireFolder();
-  await moveToTrash(root, pageId(id));
+ipcMain.handle(workspaceChannels.moveToTrash, async (_event, notebook: unknown, page: unknown) => {
+  const id = notebookId(notebook);
+  const root = await resolveNotebook(requireFolder(), id);
+  await moveToTrash(root, pageId(page));
   return listTree(root);
 });
 
-ipcMain.handle(workspaceChannels.putBack, async (_event, id: unknown) => {
-  const root = requireFolder();
-  await putBack(root, pageId(id));
+ipcMain.handle(workspaceChannels.putBack, async (_event, notebook: unknown, page: unknown) => {
+  const id = notebookId(notebook);
+  const root = await resolveNotebook(requireFolder(), id);
+  await putBack(root, pageId(page));
   return listTree(root);
 });
 
-ipcMain.handle(workspaceChannels.deletePermanently, async (_event, id: unknown) => {
-  const root = requireFolder();
-  await deleteTrashed(root, [pageId(id)]);
-  return listTree(root);
-});
+ipcMain.handle(
+  workspaceChannels.deletePermanently,
+  async (_event, notebook: unknown, page: unknown) => {
+    const id = notebookId(notebook);
+    const root = await resolveNotebook(requireFolder(), id);
+    await deleteTrashed(root, [pageId(page)]);
+    return listTree(root);
+  },
+);
 
-ipcMain.handle(workspaceChannels.emptyTrash, async () => {
-  const root = requireFolder();
+ipcMain.handle(workspaceChannels.emptyTrash, async (_event, notebook: unknown) => {
+  const root = await resolveNotebook(requireFolder(), notebookId(notebook));
   const listing = await listTree(root);
   await deleteTrashed(
     root,
@@ -199,6 +275,30 @@ ipcMain.handle(workspaceChannels.emptyTrash, async () => {
   );
   return listTree(root);
 });
+
+function installMenu(): void {
+  const file: MenuItemConstructorOptions = {
+    label: "File",
+    submenu: [
+      {
+        label: "Open Folder…",
+        accelerator: "CmdOrCtrl+O",
+        click: () => {
+          const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+          target?.webContents.send(workspaceEvents.openFolder);
+        },
+      },
+      { type: "separator" },
+      process.platform === "darwin" ? { role: "close" } : { role: "quit" },
+    ],
+  };
+  const template: MenuItemConstructorOptions[] = [];
+  if (process.platform === "darwin") {
+    template.push({ role: "appMenu" });
+  }
+  template.push(file, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -209,6 +309,14 @@ function createWindow(): void {
       sandbox: true,
       preload: join(here, "preload.cjs"),
     },
+  });
+
+  // The window logs its address as a console line that starts with "[address] ".
+  // That line is echoed here, and no other console line is.
+  window.webContents.on("console-message", (details) => {
+    if (details.message.startsWith("[address] ")) {
+      console.log(details.message);
+    }
   });
 
   const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -225,5 +333,6 @@ app.on("window-all-closed", () => {
 
 void app.whenReady().then(() => {
   rememberEnvFolder();
+  installMenu();
   createWindow();
 });

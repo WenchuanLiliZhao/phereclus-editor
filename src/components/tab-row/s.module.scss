@@ -1,0 +1,29 @@
+/* Tab row.
+
+   The row scrolls when the tabs do not fit. The window draws the edge
+   under the row. */
+
+.tabRow {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  height: var(--control-height-medium);
+  padding-inline: var(--sp-3);
+  color: var(--color-text-secondary);
+
+  &[aria-selected="true"] {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+  }
+}
+
+.title {
+  white-space: nowrap;
+}

@@ -22,6 +22,12 @@ export default defineConfig(({ command }) => ({
     port: 5176,
     strictPort: true,
   },
+  // The package writes its class names into the script and ships the sheet beside it.
+  // A prebundle keeps the script from the last launch, so a rebuilt package leaves the
+  // rows with names the sheet no longer has, and the buttons draw in the browser's own style.
+  optimizeDeps: {
+    exclude: ["phereclus"],
+  },
   build: {
     outDir: "dist",
   },

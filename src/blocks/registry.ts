@@ -1,3 +1,10 @@
+/**
+ * Collects each block kind.
+ * A kind is a directory under this folder whose index exports `spec`.
+ * No kind is registered at present. A kind returns when its view is taken
+ * from the phereclus package, or written in that package and then imported.
+ */
+
 import type { AnyExtension } from "@tiptap/core";
 
 export interface BlockSpec {

@@ -1,6 +1,6 @@
 # `editor/`
 
-This stage makes the editor a usable Electron application. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. `modules.md` states where a file lives. The lab pages check the document and the blocks while the shell is built. `doc/` records work that this stage leaves for later.
+This stage makes the editor a usable Electron application. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. `modules.md` states where a file lives. The lab pages check the document while the shell is built. `doc/` records work that this stage leaves for later.
 
 | Command | Effect |
 | --- | --- |
@@ -12,14 +12,15 @@ This stage makes the editor a usable Electron application. A person opens a loca
 ## The product
 
 - The shell is Electron. The product opens a local folder through that shell.
-- A node is a directory at the root of that folder. The directory name is the node's id, assigned as pm-all-in-one assigns a node id in `app/electron/core/identity`: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation and kept. Each node holds `meta.json` and `body.json`. The body is a TipTap document, the JSON tree ProseMirror stores. `sidebar.json` at the root of the folder gives the order and the nesting the window shows. `stage.md` states the rule in full.
+- A folder is a collection of notebooks. A notebook is a directory at the root of that folder. The directory name is the notebook id, assigned by the same rule as a node id: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation against the grammar-matching names already at the root, and kept. The directory holds `notebook.json`, `sidebar.json`, `trash.json`, and the node directories. `stage.md` states the rule in full.
+- A node is a directory inside a notebook directory. The directory name is the node's id, unique within that notebook, assigned as pm-all-in-one assigns a node id in `app/electron/core/identity`: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation and kept. Each node holds `meta.json` and `body.json`. The body is a TipTap document, the JSON tree ProseMirror stores. `sidebar.json` in the notebook directory gives the order and the nesting the window shows.
 - Do not import from the pm-all-in-one app or extension. Copy a type or constant when it is needed.
 - The lab pages load handwritten JSON fixtures and check the document in the editor. The product reaches the disk through the Electron shell.
 - Dependency majors follow the pm-all-in-one app (React 19, Vite 5, TypeScript 5.6).
 
 ## Where a piece goes
 
-The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor.
+The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor. `tab-row` is a design component of this editor. It draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` is a design component of this editor. It draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC.
 
 `modules.md` is the rule. A file has one module, and it imports from a module that does not know it. Nothing under `src/` imports `app/`. The product does not import the lab or a fixture.
 
@@ -28,7 +29,7 @@ The guide under `design-system/site` is the design guidance. This editor depends
 | `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
 | `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
 | `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
-| `src/blocks/` | A block of the document. It keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
+| `src/blocks/` | A block of the document. No kind is registered at present. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
 | `src/grammar/` | The grammar of an id and of a mention. |
 | `app/contract.ts` | The seam between the workspace, the shell, and the window. It uses the document shape and does not define it. |
 | `app/workspace/` | The opened folder. |
@@ -46,4 +47,4 @@ The guide under `design-system/site` is the design guidance. This editor depends
 
 ## Fixtures
 
-The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. The samples committed here are handwritten JSON: the pages under `fixtures/docs`, and the workspace under `test-workspace`.
+The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. The samples committed here are handwritten JSON: the pages under `fixtures/docs`, and the workspace under `test-workspace`. The workspace under `test-workspace` holds two notebooks. Field notes holds the pages Overview, Draft, and Notes. The page Overview was Home. Sketchbook holds one page, Margins.

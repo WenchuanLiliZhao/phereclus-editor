@@ -1,0 +1,48 @@
+/* The folio carries the notebook. The sheet fills it and scrolls. */
+
+.folio {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.page > .sheet {
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 100%;
+}
+
+.title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: transparent;
+
+  /* Departs from the spec. A focused control draws an edge. This control draws none, because the product window draws no focus outline. A rule inside the spec would give the focused control that edge. */
+  border: 0;
+  outline: none;
+  appearance: none;
+}
+
+.title::placeholder {
+  color: var(--color-text-tertiary);
+}

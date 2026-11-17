@@ -1,32 +1,43 @@
 /**
- * The page tree beside the open page.
+ * The column beside the open page.
+ * Home and settings stand at the top. The table of contents opens with the
+ * notebook the window is in, then the pages of that notebook, and the trash
+ * of that notebook stands in the foot.
  */
 
-import { FilePlus, FolderOpen, Trash2 } from "lucide-react";
+import { BookOpen, House, Settings, Trash2 } from "lucide-react";
 import { Button, Directory, ListRow, Pane, PaneGroup, type DirectoryItem } from "phereclus";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
+import { pageAddress } from "./address.ts";
 import { copyText } from "./clipboard.ts";
 import { openWhere, type OpenWhere } from "./session.ts";
 import styles from "./sidebar.module.scss";
 
+function shownTitle(title: string): string {
+  return title.length === 0 ? UNTITLED_TITLE : title;
+}
+
 function pageItems(
   nodes: readonly PageNode[],
+  notebookId: string,
+  currentPageId: string | null,
   onOpenPage: (id: string, title: string, where: OpenWhere) => void,
-  onCreatePage: (parentId: string | null, where: OpenWhere) => void,
-  onMoveToTrash: (id: string) => void,
+  onCreatePage: (parentId: string | null) => void | Promise<void>,
+  onMoveToTrash: (id: string) => void | Promise<void>,
 ): DirectoryItem[] {
   return nodes.map((node) => ({
     id: node.id,
+    current: node.id === currentPageId,
     content: (
       <ListRow
-        label={node.title.length === 0 ? UNTITLED_TITLE : node.title}
+        label={shownTitle(node.title)}
         onPress={(event) => onOpenPage(node.id, node.title, openWhere(event))}
         actionsLabel="Page actions"
         actions={[
           {
             key: "add",
             label: "Add page",
-            onSelect: () => void onCreatePage(node.id, "current"),
+            onSelect: () => void onCreatePage(node.id),
           },
           {
             key: "trash",
@@ -36,78 +47,82 @@ function pageItems(
           {
             key: "copy",
             label: "Copy page id",
-            onSelect: () => void copyText(node.id),
+            onSelect: () => void copyText(pageAddress(notebookId, node.id)),
           },
         ]}
       />
     ),
-    children: pageItems(node.children, onOpenPage, onCreatePage, onMoveToTrash),
+    children: pageItems(node.children, notebookId, currentPageId, onOpenPage, onCreatePage, onMoveToTrash),
   }));
 }
 
 export function Sidebar({
+  notebookId,
+  title,
   tree,
-  onOpenFolder,
+  currentPageId,
+  onOpenHome,
+  onOpenSettings,
+  onOpenNotebook,
+  onOpenPage,
   onCreatePage,
   onMoveToTrash,
   onOpenTrash,
-  onOpenPage,
   onItemsChange,
 }: {
+  notebookId: string | null;
+  title: string;
   tree: readonly PageNode[];
-  onOpenFolder: () => void | Promise<void>;
-  onCreatePage: (parentId: string | null, where: OpenWhere) => void | Promise<void>;
+  currentPageId: string | null;
+  onOpenHome: (event: { metaKey: boolean }) => void;
+  onOpenSettings: (event: { metaKey: boolean }) => void;
+  onOpenNotebook: (event: { metaKey: boolean }) => void;
+  onOpenPage: (id: string, title: string, where: OpenWhere) => void;
+  onCreatePage: (parentId: string | null) => void | Promise<void>;
   onMoveToTrash: (id: string) => void | Promise<void>;
   onOpenTrash: () => void;
-  onOpenPage: (id: string, title: string, where: OpenWhere) => void;
   onItemsChange: (items: readonly DirectoryItem[]) => void;
 }) {
   return (
     <Pane
       id="sidebar-pages"
-      label="Pages"
+      label="Sidebar"
       ruleLabel="Sidebar width"
       storageKey="phereclus.editor.sidebar-width"
       foot={
         <>
           <span className={styles.libraryName}>Library</span>
-          <Button type="button" variant="ghost" size="medium" startIcon={Trash2} onClick={() => onOpenTrash()}>
-            Trash
-          </Button>
+          {notebookId === null ? null : (
+            <Button type="button" variant="ghost" size="medium" startIcon={Trash2} onClick={() => onOpenTrash()}>
+              Trash
+            </Button>
+          )}
         </>
       }
     >
       <PaneGroup>
-        <div className={styles.commands}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="medium"
-            startIcon={FolderOpen}
-            className={styles.command}
-            onClick={() => void onOpenFolder()}
-          >
-            Open folder
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="medium"
-            startIcon={FilePlus}
-            className={styles.command}
-            onClick={(event) => void onCreatePage(null, openWhere(event))}
-          >
-            New page
-          </Button>
+        <div className={styles.lines}>
+          <ListRow line icon={House} label="Home" onPress={(event) => onOpenHome(event)} />
+          <ListRow line icon={Settings} label="Settings" onPress={(event) => onOpenSettings(event)} />
         </div>
       </PaneGroup>
-      <PaneGroup label="Pages">
-        <Directory
-          label="Pages"
-          items={pageItems(tree, onOpenPage, onCreatePage, onMoveToTrash)}
-          onItemsChange={onItemsChange}
-        />
-      </PaneGroup>
+      {notebookId === null ? null : (
+        <PaneGroup label="Table of contents">
+          <div className={styles.lines}>
+            <ListRow
+              line
+              icon={BookOpen}
+              label={shownTitle(title)}
+              onPress={(event) => onOpenNotebook(event)}
+            />
+            <Directory
+              label="Table of contents"
+              items={pageItems(tree, notebookId, currentPageId, onOpenPage, onCreatePage, onMoveToTrash)}
+              onItemsChange={onItemsChange}
+            />
+          </div>
+        </PaneGroup>
+      )}
     </Pane>
   );
 }
