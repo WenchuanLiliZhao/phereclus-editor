@@ -1,5 +1,38 @@
 {
   "title": "Field notes",
   "created": "2026-11-13T01:00:00.000Z",
-  "updated": "2026-11-13T01:00:00.000Z"
+  "updated": "2026-11-18T00:39:04.037Z",
+  "style": "mathematics",
+  "numbering": {
+    "enabled": true,
+    "mainFrom": "n0tesPage0xxxxxxxxxxx",
+    "appendixFrom": "Wk3mN8pQ_1aBcDeFgHiJx",
+    "backFrom": null,
+    "join": ".",
+    "main": [
+      {
+        "format": "Roman",
+        "shownBelow": true,
+        "restarts": true
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "appendix": [
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "unnumbered": []
+  }
 }

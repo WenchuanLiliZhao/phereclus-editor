@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
+import { parseBookStyle, parseNumbering } from "../../src/numbering/index.ts";
 import {
   workspaceChannels,
   workspaceEvents,
@@ -19,6 +20,7 @@ import {
   type PageMove,
 } from "../contract.ts";
 import { readBodyValue } from "../workspace/body.ts";
+import { readIntro, writeIntro } from "../workspace/intro.ts";
 import {
   createNotebook,
   listNotebooks,
@@ -126,10 +128,28 @@ function readNotebookPatch(value: unknown): NotebookPatch {
     unknownNotebook();
   }
   const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== "title" || typeof value.title !== "string") {
+  if (keys.length === 0) unknownNotebook();
+  const patch: NotebookPatch = {};
+  for (const key of keys) {
+    if (key === "title") {
+      if (typeof value.title !== "string") unknownNotebook();
+      patch.title = value.title;
+      continue;
+    }
+    if (key === "style") {
+      if (typeof value.style !== "string") unknownNotebook();
+      patch.style = parseBookStyle(value.style);
+      continue;
+    }
+    if (key === "numbering") {
+      const numbering = parseNumbering(value.numbering);
+      if (numbering === null) unknownNotebook();
+      patch.numbering = numbering;
+      continue;
+    }
     unknownNotebook();
   }
-  return { title: value.title };
+  return patch;
 }
 
 function readMove(value: unknown): PageMove {
@@ -187,6 +207,15 @@ ipcMain.handle(workspaceChannels.createNotebook, async (_event, title: unknown) 
 ipcMain.handle(workspaceChannels.updateNotebook, async (_event, notebook: unknown, patch: unknown) => {
   const id = notebookId(notebook);
   return updateNotebook(requireFolder(), id, readNotebookPatch(patch), now());
+});
+
+ipcMain.handle(workspaceChannels.readIntro, async (_event, notebook: unknown) => {
+  return readIntro(requireFolder(), notebookId(notebook));
+});
+
+ipcMain.handle(workspaceChannels.writeIntro, async (_event, notebook: unknown, body: unknown) => {
+  const stored = readBodyPayload(body);
+  return writeIntro(requireFolder(), notebookId(notebook), stored, now());
 });
 
 ipcMain.handle(workspaceChannels.listTree, async (_event, notebook: unknown) => {

@@ -1,8 +1,8 @@
 /**
  * The product window. It holds the notebooks of the opened folder, the page
  * tree of the notebook in view, the tabs open in this window, and the
- * documents already read. A tab stores addresses. The trash tab lists the
- * pages moved out of one notebook.
+ * documents and introductions already read. A tab stores addresses. The trash
+ * tab lists the pages moved out of one notebook.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,11 +11,20 @@ import {
   BODY_VERSION,
   type DocNode,
   type MetaPatch,
+  type NotebookPatch,
   type NotebookSummary,
   type PageNode,
   type TrashedPage,
   type WorkspaceListing,
 } from "../contract.ts";
+import { commitPendingEdit, abandonPendingEdit } from "../../src/engines/tiptap/pending.ts";
+import {
+  defaultNumbering,
+  numberTree,
+  styleOf,
+  type BookStyle,
+  type NumberingSettings,
+} from "../../src/numbering/index.ts";
 import { movedPage } from "./tree.ts";
 import { BackForward } from "../../src/components/back-forward/index.tsx";
 import { TabRow } from "../../src/components/tab-row/index.tsx";
@@ -26,10 +35,12 @@ import {
   locationOf,
   notebookAddress,
   notebookOf,
+  notebookSettingsAddress,
   pageAddress,
   trashAddress,
 } from "./address.ts";
 import { HomeView } from "./home.tsx";
+import { NotebookSettingsView } from "./notebook-settings.tsx";
 import { NotebookView } from "./notebook.tsx";
 import { Page } from "./page.tsx";
 import {
@@ -40,6 +51,8 @@ import {
   closeTab as close,
   currentEntry,
   emptySession,
+  forgetMissingNotebooks,
+  forgetMissingPages,
   forgetPages,
   forward,
   openTrash,
@@ -52,6 +65,7 @@ import {
   type PageRef,
   type Session,
 } from "./session.ts";
+import { readWindowSession, tabCounter, writeWindowSession } from "./window-session.ts";
 import { SettingsView } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import { TrashList } from "./trash.tsx";
@@ -66,8 +80,14 @@ type PendingWrite = {
   metaTimer?: number;
 };
 
-type PendingNotebookTitle = {
-  title: string;
+type PendingNotebook = {
+  title?: string;
+  numbering?: NumberingSettings;
+  timer: number;
+};
+
+type PendingIntro = {
+  doc: DocNode;
   timer: number;
 };
 
@@ -82,6 +102,19 @@ function collectTitles(nodes: readonly PageNode[], titles: Map<string, string>) 
     titles.set(node.id, node.title);
     collectTitles(node.children, titles);
   }
+}
+
+function pageIdsOf(listing: WorkspaceListing): Set<string> {
+  const ids = new Set<string>();
+  const walk = (nodes: readonly PageNode[]) => {
+    for (const node of nodes) {
+      ids.add(node.id);
+      walk(node.children);
+    }
+  };
+  walk(listing.tree);
+  for (const page of listing.trash) ids.add(page.id);
+  return ids;
 }
 
 function nodesFromItems(items: readonly DirectoryItem[], titles: ReadonlyMap<string, string>): PageNode[] {
@@ -168,11 +201,29 @@ function pageTarget(address: string): { notebookId: string; pageId: string } | n
   return { notebookId: location.notebookId, pageId: location.pageId };
 }
 
+function notebookPatch(pending: { title?: string; numbering?: NumberingSettings }): NotebookPatch | null {
+  const patch: NotebookPatch = {};
+  if (pending.title !== undefined) patch.title = pending.title;
+  if (pending.numbering !== undefined) patch.numbering = pending.numbering;
+  if (patch.title === undefined && patch.numbering === undefined) return null;
+  return patch;
+}
+
+function pageNumbers(tree: readonly PageNode[], numbering: NumberingSettings, style: BookStyle): Map<string, string> {
+  const format = styleOf(style).formatNumber;
+  const numbers = new Map<string, string>();
+  for (const [id, number] of numberTree(tree, numbering)) {
+    numbers.set(id, number === null ? "" : format(number, numbering.join));
+  }
+  return numbers;
+}
+
 export function Shell() {
   const [notebooks, setNotebooks] = useState<readonly NotebookSummary[]>([]);
   const [listing, setListing] = useState<NotebookListing | null>(null);
-  const [session, setSession] = useState<Session>(emptySession);
+  const [session, setSession] = useState<Session>(() => readWindowSession(window.sessionStorage));
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
+  const [intros, setIntros] = useState<Map<string, DocNode>>(() => new Map());
   const [opening, setOpening] = useState<{ id: string; brief: string; deck: string; updated: string } | null>(null);
 
   const listingRef = useRef(listing);
@@ -181,11 +232,13 @@ export function Shell() {
   const treeEpoch = useRef(0);
   const folderEpoch = useRef(0);
   const notebooksEpoch = useRef(0);
-  const tabIds = useRef(0);
+  const tabIds = useRef(tabCounter(session));
   const pendingWrites = useRef(new Map<string, PendingWrite>());
-  const pendingNotebooks = useRef(new Map<string, PendingNotebookTitle>());
+  const pendingNotebooks = useRef(new Map<string, PendingNotebook>());
+  const pendingIntros = useRef(new Map<string, PendingIntro>());
+  const notebookWrites = useRef(new Map<string, Promise<void>>());
   const openingEpoch = useRef(0);
-  const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  const flushRef = useRef<(keep?: boolean) => Promise<void>>(async () => undefined);
   const openFolderRef = useRef<() => Promise<void>>(async () => undefined);
 
   const entry = currentEntry(session);
@@ -193,6 +246,7 @@ export function Shell() {
   const address = addressOf(location);
   const activeNotebookId = notebookOf(location);
   activeNotebookRef.current = activeNotebookId;
+  const coverNotebookId = location.kind === "notebook" ? location.notebookId : null;
   const drawn = listing !== null && listing.notebookId === activeNotebookId ? listing : null;
   const activePageAddress = location.kind === "page" ? address : null;
 
@@ -229,6 +283,8 @@ export function Shell() {
       window.clearTimeout(pending.timer);
     }
     pendingNotebooks.current.clear();
+    for (const pending of pendingIntros.current.values()) window.clearTimeout(pending.timer);
+    pendingIntros.current.clear();
   }
 
   function dropPending(ids: ReadonlySet<string>) {
@@ -249,12 +305,53 @@ export function Shell() {
       const notebook = current[index];
       if (notebook === undefined || notebook.updated === updated) return current;
       const next = current.slice();
-      next[index] = { id: notebook.id, title: notebook.title, created: notebook.created, updated };
+      next[index] = { ...notebook, updated };
       return next;
     });
   }
 
-  function flushPending(): Promise<void> {
+  function enqueueNotebookWrite(id: string, write: () => Promise<unknown>): Promise<void> {
+    const previous = notebookWrites.current.get(id) ?? Promise.resolve();
+    const next = previous.then(write, write).then(
+      () => undefined,
+      () => undefined,
+    );
+    notebookWrites.current.set(id, next);
+    return next;
+  }
+
+  // The introduction and the metadata both rewrite the notebook file.
+  // Writes for one notebook run in order, so a later write keeps what an earlier one stored.
+  function saveNotebook(id: string, patch: NotebookPatch, folder: number): Promise<void> {
+    return enqueueNotebookWrite(id, () => {
+      const api = window.workspace;
+      if (!api) return Promise.resolve();
+      return api.updateNotebook(id, patch).then(
+        (summary) => {
+          applyNotebookUpdated(id, summary.updated, folder);
+        },
+        () => undefined,
+      );
+    });
+  }
+
+  function saveIntro(id: string, doc: DocNode, folder: number): Promise<void> {
+    return enqueueNotebookWrite(id, () => {
+      const api = window.workspace;
+      if (!api) return Promise.resolve();
+      return api.writeIntro(id, { version: BODY_VERSION, doc }).then(
+        (summary) => {
+          applyNotebookUpdated(id, summary.updated, folder);
+        },
+        () => undefined,
+      );
+    });
+  }
+
+  function flushPending(keep = true): Promise<void> {
+    // An open formula is stored in the document before a waiting introduction is taken.
+    if (keep) commitPendingEdit();
+    else abandonPendingEdit();
     const api = window.workspace;
     const jobs = [...pendingWrites.current.entries()];
     pendingWrites.current.clear();
@@ -265,7 +362,10 @@ export function Shell() {
     const notebookJobs = [...pendingNotebooks.current.entries()];
     pendingNotebooks.current.clear();
     for (const [, job] of notebookJobs) window.clearTimeout(job.timer);
-    if (!api || (jobs.length === 0 && notebookJobs.length === 0)) return Promise.resolve();
+    const introJobs = [...pendingIntros.current.entries()];
+    pendingIntros.current.clear();
+    for (const [, job] of introJobs) window.clearTimeout(job.timer);
+    if (!api || (jobs.length === 0 && notebookJobs.length === 0 && introJobs.length === 0)) return Promise.resolve();
     const folder = folderEpoch.current;
     const writes: Promise<unknown>[] = [];
     for (const [key, job] of jobs) {
@@ -277,15 +377,10 @@ export function Shell() {
       if (job.patch !== undefined) writes.push(api.updateMeta(parsed.notebookId, parsed.pageId, job.patch));
     }
     for (const [id, job] of notebookJobs) {
-      writes.push(
-        api.updateNotebook(id, { title: job.title }).then(
-          (summary) => {
-            applyNotebookUpdated(id, summary.updated, folder);
-          },
-          () => undefined,
-        ),
-      );
+      const patch = notebookPatch(job);
+      if (patch !== null) writes.push(saveNotebook(id, patch, folder));
     }
+    for (const [id, job] of introJobs) writes.push(saveIntro(id, job.doc, folder));
     return Promise.all(writes).then(
       () => undefined,
       () => undefined,
@@ -344,7 +439,8 @@ export function Shell() {
     pendingWrites.current.set(page, { ...existing, patch, metaTimer });
   }
 
-  function scheduleNotebookTitle(id: string, title: string) {
+  // A waiting title and a waiting numbering share one patch, so neither write replaces the other.
+  function scheduleNotebook(id: string, patch: NotebookPatch) {
     const existing = pendingNotebooks.current.get(id);
     if (existing !== undefined) window.clearTimeout(existing.timer);
     const folder = folderEpoch.current;
@@ -352,16 +448,47 @@ export function Shell() {
       const current = pendingNotebooks.current.get(id);
       if (current === undefined || current.timer !== timer) return;
       pendingNotebooks.current.delete(id);
-      const api = window.workspace;
-      if (!api) return;
-      void api.updateNotebook(id, { title: current.title }).then(
-        (summary) => {
-          applyNotebookUpdated(id, summary.updated, folder);
-        },
-        () => undefined,
-      );
+      const next = notebookPatch(current);
+      if (next === null) return;
+      void saveNotebook(id, next, folder);
     }, writeDelay);
-    pendingNotebooks.current.set(id, { title, timer });
+    pendingNotebooks.current.set(id, {
+      title: patch.title !== undefined ? patch.title : existing?.title,
+      numbering: patch.numbering !== undefined ? patch.numbering : existing?.numbering,
+      timer,
+    });
+  }
+
+  function scheduleNotebookTitle(id: string, title: string) {
+    scheduleNotebook(id, { title });
+  }
+
+  // The introduction waits the same delay as a page body. The reply replaces the notebook's updated instant.
+  function scheduleIntro(id: string, doc: DocNode) {
+    const existing = pendingIntros.current.get(id);
+    if (existing !== undefined) window.clearTimeout(existing.timer);
+    const folder = folderEpoch.current;
+    const timer = window.setTimeout(() => {
+      const current = pendingIntros.current.get(id);
+      if (current === undefined || current.timer !== timer) return;
+      pendingIntros.current.delete(id);
+      void saveIntro(id, current.doc, folder);
+    }, writeDelay);
+    pendingIntros.current.set(id, { doc, timer });
+  }
+
+  // The summary takes the numbering at once, so the sidebar can show it before the write returns.
+  function applyNumbering(id: string, numbering: NumberingSettings) {
+    setNotebooks((current) => {
+      const index = current.findIndex((notebook) => notebook.id === id);
+      if (index < 0) return current;
+      const notebook = current[index];
+      if (notebook === undefined || notebook.numbering === numbering) return current;
+      const next = current.slice();
+      next[index] = { ...notebook, numbering };
+      return next;
+    });
+    scheduleNotebook(id, { numbering });
   }
 
   function show(page: PageRef, where: OpenWhere) {
@@ -388,6 +515,10 @@ export function Shell() {
     show({ id: notebookAddress(id), title }, where);
   }
 
+  function openNotebookSettings(notebookId: string) {
+    show({ id: notebookSettingsAddress(notebookId), title: "Settings" }, "current");
+  }
+
   async function openFolder() {
     const api = window.workspace;
     if (!api) return;
@@ -404,6 +535,7 @@ export function Shell() {
       assignListing(null);
       setSession(emptySession);
       setBodies(new Map());
+      setIntros(new Map());
       setOpening(null);
     } catch {
       return;
@@ -499,7 +631,7 @@ export function Shell() {
     const folder = folderEpoch.current;
     const removed = new Set([page]);
     dropPending(removed);
-    await flushRef.current();
+    await flushRef.current(false);
     if (folderEpoch.current !== folder) return;
     try {
       const next = await api.deletePermanently(target.notebookId, target.pageId);
@@ -520,7 +652,7 @@ export function Shell() {
     const folder = folderEpoch.current;
     const removed = new Set(addresses);
     dropPending(removed);
-    await flushRef.current();
+    await flushRef.current(false);
     if (folderEpoch.current !== folder) return;
     try {
       const next = await api.emptyTrash(target.notebookId);
@@ -578,6 +710,15 @@ export function Shell() {
     scheduleBody(id, doc);
   }
 
+  function onIntro(notebookId: string, doc: DocNode) {
+    setIntros((current) => {
+      const next = new Map(current);
+      next.set(notebookId, doc);
+      return next;
+    });
+    scheduleIntro(notebookId, doc);
+  }
+
   function onTitle(id: string, title: string) {
     const target = pageTarget(id);
     if (target !== null) {
@@ -602,7 +743,7 @@ export function Shell() {
       const notebook = current[index];
       if (notebook === undefined || notebook.title === title) return current;
       const next = current.slice();
-      next[index] = { id: notebook.id, title, created: notebook.created, updated: notebook.updated };
+      next[index] = { ...notebook, title };
       return next;
     });
     setSession((current) => renamePage(current, notebookAddress(notebookId), title));
@@ -624,6 +765,15 @@ export function Shell() {
     console.info(`[address] ${address}`);
   }, [address]);
 
+  // A refresh keeps the tabs of this window. The store ends when the window does.
+  useEffect(() => {
+    try {
+      writeWindowSession(window.sessionStorage, session);
+    } catch {
+      return;
+    }
+  }, [session]);
+
   useEffect(() => {
     const api = window.workspace;
     if (!api) return;
@@ -642,6 +792,7 @@ export function Shell() {
       (next) => {
         if (cancelled || folderEpoch.current !== folder || notebooksEpoch.current !== epoch) return;
         setNotebooks(next);
+        setSession((current) => forgetMissingNotebooks(current, new Set(next.map((notebook) => notebook.id))));
       },
       () => undefined,
     );
@@ -669,6 +820,7 @@ export function Shell() {
             return;
           }
           assignListing({ notebookId, tree: next.tree, trash: next.trash });
+          setSession((current) => forgetMissingPages(current, notebookId, pageIdsOf(next)));
         },
         () => undefined,
       );
@@ -730,6 +882,27 @@ export function Shell() {
     );
   }, [activePageAddress, bodies]);
 
+  useEffect(() => {
+    const id = coverNotebookId;
+    const api = window.workspace;
+    if (id === null || !api) return;
+    if (intros.has(id)) return;
+    // A reply that started before the folder changed is dropped.
+    const epoch = folderEpoch.current;
+    void api.readIntro(id).then(
+      (body) => {
+        if (folderEpoch.current !== epoch) return;
+        setIntros((current) => {
+          if (current.has(id)) return current;
+          const next = new Map(current);
+          next.set(id, body.doc);
+          return next;
+        });
+      },
+      () => undefined,
+    );
+  }, [coverNotebookId, intros]);
+
   const doc = activePageAddress === null ? undefined : bodies.get(activePageAddress);
   const title =
     location.kind !== "page"
@@ -744,6 +917,19 @@ export function Shell() {
   const parents = location.kind === "page" ? (parentTitles(drawn?.tree ?? [], location.pageId) ?? []) : [];
   const notebookSummary =
     activeNotebookId === null ? undefined : notebooks.find((notebook) => notebook.id === activeNotebookId);
+  const bookStyle = notebookSummary?.style ?? "mathematics";
+  const numbering = notebookSummary?.numbering ?? defaultNumbering();
+  const numbers = pageNumbers(drawn?.tree ?? [], numbering, bookStyle);
+
+  function toggleNumbered(pageId: string) {
+    if (activeNotebookId === null || notebookSummary === undefined) return;
+    const pending = pendingNotebooks.current.get(activeNotebookId)?.numbering;
+    const current = pending ?? notebookSummary.numbering;
+    const unnumbered = current.unnumbered.includes(pageId)
+      ? current.unnumbered.filter((id) => id !== pageId)
+      : [...current.unnumbered, pageId];
+    applyNumbering(activeNotebookId, { ...current, unnumbered });
+  }
 
   let column: ReactNode;
   if (location.kind === "home") {
@@ -779,9 +965,24 @@ export function Shell() {
         notebookId={notebookId}
         title={notebookSummary?.title ?? ""}
         updated={notebookSummary?.updated ?? ""}
+        intro={intros.get(notebookId) ?? null}
         onTitle={onNotebookTitle}
+        onIntro={onIntro}
+        onOpenSettings={openNotebookSettings}
         onCreatePage={(id) => {
           void createPage(id, null);
+        }}
+      />
+    );
+  } else if (location.kind === "notebookSettings") {
+    const notebookId = location.notebookId;
+    column = (
+      <NotebookSettingsView
+        style={bookStyle}
+        settings={numbering}
+        tree={drawn?.tree ?? []}
+        onSettings={(next) => {
+          applyNumbering(notebookId, next);
         }}
       />
     );
@@ -796,6 +997,7 @@ export function Shell() {
         notebookTitle={notebookSummary?.title ?? ""}
         parents={parents}
         trashed={trashed}
+        number={numbers.get(location.pageId) ?? ""}
         onDoc={onDoc}
         onTitle={onTitle}
         onDeck={onDeck}
@@ -810,6 +1012,8 @@ export function Shell() {
         notebookId={activeNotebookId}
         title={notebookSummary?.title ?? ""}
         tree={drawn?.tree ?? []}
+        numbers={numbers}
+        unnumberedIds={numbering.unnumbered}
         currentPageId={location.kind === "page" ? location.pageId : null}
         onOpenHome={(event) => show({ id: HOME_ADDRESS, title: "Home" }, openWhere(event))}
         onOpenSettings={(event) => show({ id: SETTINGS_ADDRESS, title: "Settings" }, openWhere(event))}
@@ -836,6 +1040,11 @@ export function Shell() {
           if (activeNotebookId === null) return;
           setSession((current) => openTrash(current, { id: trashAddress(activeNotebookId), title: "Trash" }));
         }}
+        onOpenNotebookSettings={() => {
+          if (activeNotebookId === null) return;
+          openNotebookSettings(activeNotebookId);
+        }}
+        onToggleNumbered={toggleNumbered}
         onItemsChange={onItemsChange}
       />
       <div className={styles.lectern}>

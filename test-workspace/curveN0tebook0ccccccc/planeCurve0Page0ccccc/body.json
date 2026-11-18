@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "A plane curve lies in a single plane. The pages under this heading measure its length and the rate at which its direction turns."
+          }
+        ]
+      }
+    ]
+  }
+}

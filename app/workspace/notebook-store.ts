@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
+import { defaultNumbering } from "../../src/numbering/index.ts";
 import {
   NOTEBOOK_FILE,
   type NotebookMeta,
@@ -58,13 +59,27 @@ async function takenIds(root: string): Promise<Set<string>> {
 }
 
 function unread(id: string): NotebookSummary {
-  return { id, title: "", created: "", updated: "" };
+  return {
+    id,
+    title: "",
+    created: "",
+    updated: "",
+    style: "mathematics",
+    numbering: defaultNumbering(),
+  };
 }
 
 async function readSummary(directory: string, id: string): Promise<NotebookSummary> {
   try {
     const meta = parseNotebook(await readFile(join(directory, NOTEBOOK_FILE), "utf8"));
-    return { id, title: meta.title, created: meta.created, updated: meta.updated };
+    return {
+      id,
+      title: meta.title,
+      created: meta.created,
+      updated: meta.updated,
+      style: meta.style,
+      numbering: meta.numbering,
+    };
   } catch {
     return unread(id);
   }
@@ -87,8 +102,9 @@ function compareNotebooks(left: NotebookSummary, right: NotebookSummary): number
 
 /**
  * Every notebook under `root`.
- * A file that cannot be read is listed with an empty title and empty instants,
- * after every notebook that has a `created` value.
+ * A file that cannot be read is listed with an empty title, empty instants,
+ * the mathematics style, and the default numbering, after every notebook
+ * that has a `created` value.
  */
 export async function listNotebooks(root: string): Promise<NotebookSummary[]> {
   const canonical = await realpath(root);
@@ -108,6 +124,7 @@ export async function listNotebooks(root: string): Promise<NotebookSummary[]> {
 /**
  * Create a notebook at `root` and write `notebook.json`.
  * The title is trimmed by `applyNotebookPatch`, the same rule as a page title.
+ * The file is the metadata `newNotebook` returns, so it includes the style and the numbering.
  * Nothing else is written. The id is new among the directories there.
  */
 export async function createNotebook(
@@ -159,7 +176,7 @@ async function parsedNotebook(directory: string): Promise<NotebookMeta> {
   }
 }
 
-/** Change the title of one notebook and mark it updated. A file that cannot be parsed is `Unknown notebook.` */
+/** Apply a patch to one notebook and mark it updated. A file that cannot be parsed is `Unknown notebook.` */
 export async function updateNotebook(
   root: string,
   id: string,
@@ -169,5 +186,12 @@ export async function updateNotebook(
   const directory = await resolveNotebook(root, id);
   const next = applyNotebookPatch(await parsedNotebook(directory), patch, now);
   await writeAtomic(join(directory, NOTEBOOK_FILE), formatNotebook(next));
-  return { id, title: next.title, created: next.created, updated: next.updated };
+  return {
+    id,
+    title: next.title,
+    created: next.created,
+    updated: next.updated,
+    style: next.style,
+    numbering: next.numbering,
+  };
 }

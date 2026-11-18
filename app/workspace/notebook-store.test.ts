@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
+import { defaultNumbering } from "../../src/numbering/index.ts";
 import {
   BODY_FILE,
   BODY_VERSION,
@@ -14,7 +15,7 @@ import {
 } from "../contract.ts";
 import { formatBody } from "./body.ts";
 import { formatMeta } from "./meta.ts";
-import { formatNotebook, newNotebook } from "./notebook.ts";
+import { formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
 import { createNotebook, listNotebooks, resolveNotebook, updateNotebook } from "./notebook-store.ts";
 import { formatSidebar, formatTrash } from "./sidebar.ts";
 
@@ -25,10 +26,21 @@ const createdLate = "2026-11-14T01:00:00.000Z";
 const fixtureRoot = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace");
 const fieldId = "fieldN0tebook0aaaaaaa";
 const sketchId = "sketchB00k0bbbbbbbbbb";
+const curveId = "curveN0tebook0ccccccc";
 const marginId = "margin0Page0zzzzzzzzz";
 
 function idOf(character: string): string {
   return character.repeat(ENTITY_ID_LENGTH);
+}
+
+function storedMeta(title: string, created: string, updated: string) {
+  return {
+    title,
+    created,
+    updated,
+    style: "mathematics" as const,
+    numbering: defaultNumbering(),
+  };
 }
 
 async function withRoot(check: (root: string) => Promise<void>): Promise<void> {
@@ -48,7 +60,7 @@ async function writeNotebook(
   updated: string,
 ): Promise<void> {
   await mkdir(join(root, id));
-  await writeFile(join(root, id, NOTEBOOK_FILE), formatNotebook({ title, created, updated }), "utf8");
+  await writeFile(join(root, id, NOTEBOOK_FILE), formatNotebook(storedMeta(title, created, updated)), "utf8");
 }
 
 async function relativeFiles(dir: string): Promise<string[]> {
@@ -105,11 +117,11 @@ describe("notebook store", () => {
         await writeFile(join(target, NOTEBOOK_FILE), formatNotebook(newNotebook(earlier)), "utf8");
         await symlink(target, join(root, linked));
         expect(await listNotebooks(root)).toEqual([
-          { id: early, title: "Early", created: createdEarly, updated: createdEarly },
-          { id: lateA, title: "Late", created: createdLate, updated: createdLate },
-          { id: lateM, title: "Also", created: createdLate, updated: createdLate },
-          { id: blank, title: "Blank", created: "", updated: "" },
-          { id: broken, title: "", created: "", updated: "" },
+          { id: early, ...storedMeta("Early", createdEarly, createdEarly) },
+          { id: lateA, ...storedMeta("Late", createdLate, createdLate) },
+          { id: lateM, ...storedMeta("Also", createdLate, createdLate) },
+          { id: blank, ...storedMeta("Blank", "", "") },
+          { id: broken, ...storedMeta("", "", "") },
         ]);
       });
     });
@@ -154,22 +166,14 @@ describe("notebook store", () => {
       const named = await createNotebook(root, earlier, "  Atlas  ");
       expect(await readdir(join(root, named.id))).toEqual([NOTEBOOK_FILE]);
       expect(await readFile(join(root, named.id, NOTEBOOK_FILE), "utf8")).toBe(
-        formatNotebook({
-          title: "Atlas",
-          created: createdEarly,
-          updated: createdEarly,
-        }),
+        formatNotebook(storedMeta("Atlas", createdEarly, createdEarly)),
       );
       expect((await listNotebooks(root)).find((item) => item.id === named.id)?.title).toBe("Atlas");
 
       const blank = await createNotebook(root, earlier, "");
       expect(await readdir(join(root, blank.id))).toEqual([NOTEBOOK_FILE]);
       expect(await readFile(join(root, blank.id, NOTEBOOK_FILE), "utf8")).toBe(
-        formatNotebook({
-          title: "",
-          created: createdEarly,
-          updated: createdEarly,
-        }),
+        formatNotebook(storedMeta("", createdEarly, createdEarly)),
       );
     });
   });
@@ -219,16 +223,10 @@ describe("notebook store", () => {
       const summary = await updateNotebook(root, id, { title: "  Field notes  " }, later);
       expect(summary).toEqual({
         id,
-        title: "Field notes",
-        created: createdEarly,
-        updated: later.toISOString(),
+        ...storedMeta("Field notes", createdEarly, later.toISOString()),
       });
       expect(await readFile(join(root, id, NOTEBOOK_FILE), "utf8")).toBe(
-        formatNotebook({
-          title: "Field notes",
-          created: createdEarly,
-          updated: later.toISOString(),
-        }),
+        formatNotebook(storedMeta("Field notes", createdEarly, later.toISOString())),
       );
       const canonical = await realpath(join(root, id));
       await writeFile(join(root, id, NOTEBOOK_FILE), "{", "utf8");
@@ -241,25 +239,39 @@ describe("notebook store", () => {
   });
 
   test("lists the committed notebooks without writing", async () => {
-    for (const id of [fieldId, sketchId, marginId]) {
+    for (const id of [fieldId, sketchId, curveId, marginId]) {
       expect(id).toHaveLength(ENTITY_ID_LENGTH);
       expect(ENTITY_ID_PATTERN.test(id)).toBe(true);
     }
     const before = await relativeFiles(fixtureRoot);
     const field = await readFile(join(fixtureRoot, fieldId, NOTEBOOK_FILE), "utf8");
     const sketch = await readFile(join(fixtureRoot, sketchId, NOTEBOOK_FILE), "utf8");
+    const curve = await readFile(join(fixtureRoot, curveId, NOTEBOOK_FILE), "utf8");
+    const curveMeta = parseNotebook(curve);
     expect(await listNotebooks(fixtureRoot)).toEqual([
       {
         id: fieldId,
         title: "Field notes",
         created: "2026-11-13T01:00:00.000Z",
         updated: "2026-11-13T01:00:00.000Z",
+        style: "mathematics",
+        numbering: defaultNumbering(),
       },
       {
         id: sketchId,
         title: "Sketchbook",
         created: "2026-11-14T01:00:00.000Z",
         updated: "2026-11-14T01:00:00.000Z",
+        style: "mathematics",
+        numbering: defaultNumbering(),
+      },
+      {
+        id: curveId,
+        title: "Curves and surfaces",
+        created: "2026-11-15T01:00:00.000Z",
+        updated: "2026-11-15T01:00:00.000Z",
+        style: curveMeta.style,
+        numbering: curveMeta.numbering,
       },
     ]);
     expect(await readFile(join(fixtureRoot, sketchId, marginId, META_FILE), "utf8")).toBe(
@@ -291,21 +303,14 @@ describe("notebook store", () => {
     );
     expect(await readFile(join(fixtureRoot, sketchId, TRASH_FILE), "utf8")).toBe(formatTrash([]));
     expect(field).toBe(
-      formatNotebook({
-        title: "Field notes",
-        created: "2026-11-13T01:00:00.000Z",
-        updated: "2026-11-13T01:00:00.000Z",
-      }),
+      '{\n  "title": "Field notes",\n  "created": "2026-11-13T01:00:00.000Z",\n  "updated": "2026-11-13T01:00:00.000Z"\n}\n',
     );
     expect(sketch).toBe(
-      formatNotebook({
-        title: "Sketchbook",
-        created: "2026-11-14T01:00:00.000Z",
-        updated: "2026-11-14T01:00:00.000Z",
-      }),
+      '{\n  "title": "Sketchbook",\n  "created": "2026-11-14T01:00:00.000Z",\n  "updated": "2026-11-14T01:00:00.000Z"\n}\n',
     );
     expect(await relativeFiles(fixtureRoot)).toEqual(before);
     expect(await readFile(join(fixtureRoot, fieldId, NOTEBOOK_FILE), "utf8")).toBe(field);
     expect(await readFile(join(fixtureRoot, sketchId, NOTEBOOK_FILE), "utf8")).toBe(sketch);
+    expect(await readFile(join(fixtureRoot, curveId, NOTEBOOK_FILE), "utf8")).toBe(curve);
   });
 });

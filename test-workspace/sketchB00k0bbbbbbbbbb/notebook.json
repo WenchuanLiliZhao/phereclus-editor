@@ -1,5 +1,38 @@
 {
   "title": "Sketchbook",
   "created": "2026-11-14T01:00:00.000Z",
-  "updated": "2026-11-14T01:00:00.000Z"
+  "updated": "2026-11-17T14:35:39.401Z",
+  "style": "mathematics",
+  "numbering": {
+    "enabled": false,
+    "mainFrom": null,
+    "appendixFrom": null,
+    "backFrom": null,
+    "join": ".",
+    "main": [
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "appendix": [
+      {
+        "format": "Alph",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "unnumbered": []
+  }
 }

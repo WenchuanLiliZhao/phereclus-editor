@@ -46,3 +46,9 @@
 .title::placeholder {
   color: var(--color-text-tertiary);
 }
+
+/* A command in the opening. It stands on a line of its own. */
+
+.command {
+  display: flex;
+}

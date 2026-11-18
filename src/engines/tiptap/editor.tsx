@@ -1,13 +1,37 @@
+/**
+ * The TipTap view shared by the lab and the product window.
+ * Mentions, the slash menu, and the formula source are drawn here, outside
+ * the editor element, so the editor's own keys do not take them.
+ */
+
 import type { JSONContent } from "@tiptap/core";
+import type { Editor } from "@tiptap/core";
 import { DragHandle } from "@tiptap/extension-drag-handle";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import { GripVertical } from "lucide-react";
-import { Icon } from "phereclus";
-import { useEffect, useRef, useState } from "react";
+import { Dropdown, Icon, Search, type DropdownEntry } from "phereclus";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { DocNode } from "../../document/node.ts";
 import { tiptapExtensions } from "./extensions.ts";
-import { handleEditorKey } from "./keys.ts";
+import { isImeKey, handleEditorKey } from "./keys.ts";
+import fieldStyles from "./math-field.module.scss";
+import { MathSource, type MathSession } from "./math-field.tsx";
+import "./math.scss";
+import {
+  bindMathOpen,
+  clearPreview,
+  commitMath,
+  insertMath,
+  isMathName,
+  latexRenders,
+  showPreview,
+  slashRange,
+  type MathKind,
+} from "./math.ts";
+import { bindPendingEdit } from "./pending.ts";
+import { storedJSON } from "./stored.ts";
 
 /* The grip.
 
@@ -37,6 +61,24 @@ function mountGrip(mark: HTMLElement, roots: Set<Root>, alive: { current: boolea
   requestAnimationFrame(paint);
 }
 
+function QuietTrigger() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    // The menu focuses its trigger after Escape and after a choice. This
+    // button only satisfies the trigger type, so that focus would leave the
+    // editor or the source field.
+    node.focus = () => undefined;
+  }, []);
+  return <button ref={ref} type="button" className={fieldStyles.trigger} tabIndex={-1} aria-hidden />;
+}
+
+const commands: { key: string; label: string; kind: MathKind }[] = [
+  { key: "inline", label: "Inline math", kind: "inlineMath" },
+  { key: "block", label: "Block math", kind: "blockMath" },
+];
+
 export function TiptapEditor({
   doc,
   onDoc,
@@ -57,6 +99,24 @@ export function TiptapEditor({
   mentionRef.current = mentionOpen;
   const gripRoots = useRef(new Set<Root>());
   const gripAlive = useRef(true);
+
+  const [slashOpen, setSlashOpen] = useState(false);
+  const [slashAt, setSlashAt] = useState<{ x: number; y: number } | null>(null);
+  const [query, setQuery] = useState("");
+  const slashRef = useRef(false);
+  slashRef.current = slashOpen;
+  const slashWas = useRef(false);
+
+  const [session, setSession] = useState<MathSession | null>(null);
+  const [source, setSource] = useState("");
+  const [error, setError] = useState(false);
+  const sessionRef = useRef<MathSession | null>(null);
+  sessionRef.current = session;
+  const sourceRef = useRef("");
+  const lastGood = useRef("");
+  const leaving = useRef(false);
+  const frame = useRef(0);
+  const editorRef = useRef<Editor | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -85,15 +145,127 @@ export function TiptapEditor({
     ],
     content: doc as JSONContent,
     onCreate: ({ editor: created }) => {
-      const text = created.state.selection.$from.parent.textContent;
-      setMentionOpen(atMention(text));
+      syncMenus(created);
     },
     onUpdate: ({ editor: updated }) => {
-      onDocRef.current(updated.getJSON() as DocNode);
-      const text = updated.state.selection.$from.parent.textContent;
-      setMentionOpen(atMention(text));
+      onDocRef.current(storedJSON(updated) as DocNode);
+      syncMenus(updated);
+    },
+    onSelectionUpdate: ({ editor: updated }) => {
+      syncMenus(updated);
     },
   });
+  editorRef.current = editor;
+
+  function syncMenus(current: Editor) {
+    const text = current.state.selection.$from.parent.textContent;
+    setMentionOpen(atMention(text));
+    if (sessionRef.current) {
+      setSlashOpen(false);
+      return;
+    }
+    const range = slashRange(current.state);
+    const opening = range != null;
+    if (opening && !slashRef.current) setQuery("");
+    setSlashOpen(opening);
+    if (range) {
+      const coords = current.view.coordsAtPos(current.state.selection.from);
+      setSlashAt({ x: coords.left, y: coords.bottom });
+    }
+  }
+
+  function openAt(pos: number) {
+    const current = editorRef.current;
+    if (!current) return;
+    const node = current.state.doc.nodeAt(pos);
+    if (!node || !isMathName(node.type.name)) return;
+    const stored = typeof node.attrs.latex === "string" ? node.attrs.latex : "";
+    const display = node.type.name === "blockMath";
+    const readable = latexRenders(stored, display);
+    leaving.current = false;
+    lastGood.current = readable ? stored : "";
+    sourceRef.current = stored;
+    setSource(stored);
+    setError(stored.trim() !== "" && !readable);
+    setSession({ pos, kind: node.type.name });
+    setSlashOpen(false);
+    showPreview(current.view, pos, readable ? stored : "");
+  }
+
+  function onSource(value: string) {
+    const current = editorRef.current;
+    const open = sessionRef.current;
+    if (!current || !open) return;
+    sourceRef.current = value;
+    setSource(value);
+    const display = open.kind === "blockMath";
+    const readable = latexRenders(value, display);
+    setError(value.trim() !== "" && !readable);
+    if (value.trim() === "" || readable) lastGood.current = value;
+    const drawn = value.trim() === "" || readable ? value : lastGood.current;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const live = editorRef.current;
+      const still = sessionRef.current;
+      if (!live || live.isDestroyed || !still) return;
+      showPreview(live.view, still.pos, drawn);
+    });
+  }
+
+  function closeField(place: "stay" | "after") {
+    const current = editorRef.current;
+    if (!current || leaving.current || !sessionRef.current) return;
+    leaving.current = true;
+    cancelAnimationFrame(frame.current);
+    commitMath(current, sourceRef.current, place);
+    sessionRef.current = null;
+    setSession(null);
+    setError(false);
+  }
+
+  function abandonField() {
+    const current = editorRef.current;
+    leaving.current = true;
+    cancelAnimationFrame(frame.current);
+    if (current && !current.isDestroyed) clearPreview(current.view);
+    sessionRef.current = null;
+    setSession(null);
+    setError(false);
+  }
+
+  function begin(kind: MathKind) {
+    const current = editorRef.current;
+    if (!current) return;
+    const pos = insertMath(current, kind);
+    if (pos == null) return;
+    openAt(pos);
+  }
+
+  function choose(kind: MathKind) {
+    const current = editorRef.current;
+    if (!current) return;
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    const pos = insertMath(current, kind, range);
+    if (pos != null) openAt(pos);
+  }
+
+  const openAtRef = useRef(openAt);
+  const closeRef = useRef(closeField);
+  const abandonRef = useRef(abandonField);
+  openAtRef.current = openAt;
+  closeRef.current = closeField;
+  abandonRef.current = abandonField;
+
+  useLayoutEffect(() => {
+    const current = editorRef.current;
+    if (slashWas.current && !slashOpen && !sessionRef.current && current && !current.isDestroyed) {
+      current.view.focus();
+    }
+    slashWas.current = slashOpen;
+  }, [slashOpen]);
 
   useEffect(() => {
     gripAlive.current = true;
@@ -105,8 +277,43 @@ export function TiptapEditor({
   }, [editor]);
 
   useEffect(() => {
+    bindMathOpen((pos) => openAtRef.current(pos));
+    bindPendingEdit({
+      commit: () => closeRef.current("stay"),
+      abandon: () => abandonRef.current(),
+    });
+    return () => {
+      bindMathOpen(null);
+      bindPendingEdit(null);
+      cancelAnimationFrame(frame.current);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!editor) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!isImeKey(event) && event.code === "KeyE" && event.metaKey && !event.altKey && !event.ctrlKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (sessionRef.current) closeField("after");
+        begin(event.shiftKey ? "blockMath" : "inlineMath");
+        setMentionOpen(false);
+        setSlashOpen(false);
+        return;
+      }
+      const selected = editor.state.selection;
+      if (
+        !isImeKey(event) &&
+        event.key === "Enter" &&
+        !sessionRef.current &&
+        selected instanceof NodeSelection &&
+        isMathName(selected.node.type.name)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        openAt(selected.from);
+        return;
+      }
       const used = handleEditorKey(editor, event, {
         mention: mentionRef.current,
         mentionId: mentionsRef.current[0]?.id,
@@ -117,6 +324,10 @@ export function TiptapEditor({
     return () => editor.view.dom.removeEventListener("keydown", onKeyDown, true);
   }, [editor]);
 
+  const items: DropdownEntry[] = commands
+    .filter((command) => command.label.toLowerCase().includes(query.trim().toLowerCase()))
+    .map((command) => ({ key: command.key, label: command.label, onSelect: () => choose(command.kind) }));
+
   return (
     <>
       {mentionOpen ? (
@@ -125,6 +336,30 @@ export function TiptapEditor({
             <li key={mention.id}>{mention.id}</li>
           ))}
         </ul>
+      ) : null}
+      {slashOpen && slashAt ? (
+        <div className={fieldStyles.host}>
+          <Dropdown
+            open
+            at={slashAt}
+            onOpenChange={(open) => {
+              if (!open) setSlashOpen(false);
+            }}
+            trigger={<QuietTrigger />}
+            head={<Search edge="none" value={query} onChange={setQuery} placeholder="Search" />}
+            items={items}
+          />
+        </div>
+      ) : null}
+      {editor && session ? (
+        <MathSource
+          editor={editor}
+          session={session}
+          source={source}
+          error={error}
+          onSource={onSource}
+          onLeave={closeField}
+        />
       ) : null}
       <EditorContent editor={editor} />
     </>

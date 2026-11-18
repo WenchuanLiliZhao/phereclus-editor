@@ -17,20 +17,33 @@ function shownTitle(title: string): string {
   return title.length === 0 ? UNTITLED_TITLE : title;
 }
 
+function pageLabel(title: string, number: string) {
+  const shown = shownTitle(title);
+  if (number.length === 0) return shown;
+  return (
+    <>
+      {number} {shown}
+    </>
+  );
+}
+
 function pageItems(
   nodes: readonly PageNode[],
   notebookId: string,
   currentPageId: string | null,
+  numbers: ReadonlyMap<string, string>,
+  unnumberedIds: readonly string[],
   onOpenPage: (id: string, title: string, where: OpenWhere) => void,
   onCreatePage: (parentId: string | null) => void | Promise<void>,
   onMoveToTrash: (id: string) => void | Promise<void>,
+  onToggleNumbered: (pageId: string) => void,
 ): DirectoryItem[] {
   return nodes.map((node) => ({
     id: node.id,
     current: node.id === currentPageId,
     content: (
       <ListRow
-        label={shownTitle(node.title)}
+        label={pageLabel(node.title, numbers.get(node.id) ?? "")}
         onPress={(event) => onOpenPage(node.id, node.title, openWhere(event))}
         actionsLabel="Page actions"
         actions={[
@@ -49,10 +62,25 @@ function pageItems(
             label: "Copy page id",
             onSelect: () => void copyText(pageAddress(notebookId, node.id)),
           },
+          {
+            key: "number",
+            label: unnumberedIds.includes(node.id) ? "Number this page" : "Leave unnumbered",
+            onSelect: () => onToggleNumbered(node.id),
+          },
         ]}
       />
     ),
-    children: pageItems(node.children, notebookId, currentPageId, onOpenPage, onCreatePage, onMoveToTrash),
+    children: pageItems(
+      node.children,
+      notebookId,
+      currentPageId,
+      numbers,
+      unnumberedIds,
+      onOpenPage,
+      onCreatePage,
+      onMoveToTrash,
+      onToggleNumbered,
+    ),
   }));
 }
 
@@ -61,12 +89,16 @@ export function Sidebar({
   title,
   tree,
   currentPageId,
+  numbers,
+  unnumberedIds,
   onOpenHome,
   onOpenSettings,
   onOpenNotebook,
+  onOpenNotebookSettings,
   onOpenPage,
   onCreatePage,
   onMoveToTrash,
+  onToggleNumbered,
   onOpenTrash,
   onItemsChange,
 }: {
@@ -74,12 +106,16 @@ export function Sidebar({
   title: string;
   tree: readonly PageNode[];
   currentPageId: string | null;
+  numbers: ReadonlyMap<string, string>;
+  unnumberedIds: readonly string[];
   onOpenHome: (event: { metaKey: boolean }) => void;
   onOpenSettings: (event: { metaKey: boolean }) => void;
   onOpenNotebook: (event: { metaKey: boolean }) => void;
+  onOpenNotebookSettings: () => void;
   onOpenPage: (id: string, title: string, where: OpenWhere) => void;
   onCreatePage: (parentId: string | null) => void | Promise<void>;
   onMoveToTrash: (id: string) => void | Promise<void>;
+  onToggleNumbered: (pageId: string) => void;
   onOpenTrash: () => void;
   onItemsChange: (items: readonly DirectoryItem[]) => void;
 }) {
@@ -114,10 +150,28 @@ export function Sidebar({
               icon={BookOpen}
               label={shownTitle(title)}
               onPress={(event) => onOpenNotebook(event)}
+              actionsLabel="Notebook actions"
+              actions={[
+                {
+                  key: "settings",
+                  label: "Notebook settings",
+                  onSelect: onOpenNotebookSettings,
+                },
+              ]}
             />
             <Directory
               label="Table of contents"
-              items={pageItems(tree, notebookId, currentPageId, onOpenPage, onCreatePage, onMoveToTrash)}
+              items={pageItems(
+                tree,
+                notebookId,
+                currentPageId,
+                numbers,
+                unnumberedIds,
+                onOpenPage,
+                onCreatePage,
+                onMoveToTrash,
+                onToggleNumbered,
+              )}
               onItemsChange={onItemsChange}
             />
           </div>

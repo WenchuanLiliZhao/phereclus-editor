@@ -6,6 +6,7 @@
  */
 
 import type { DocNode } from "../src/document/node.ts";
+import type { BookStyle, NumberingSettings } from "../src/numbering/index.ts";
 
 export type { DocNode };
 
@@ -17,6 +18,9 @@ export const BODY_FILE = "body.json";
 
 /** The metadata file of a notebook, inside the notebook directory. */
 export const NOTEBOOK_FILE = "notebook.json";
+
+/** The introduction of a notebook, beside its metadata file. */
+export const INTRO_FILE = "intro.json";
 
 /** The sidebar of a notebook, beside its node directories. */
 export const SIDEBAR_FILE = "sidebar.json";
@@ -131,14 +135,17 @@ export type NotebookMeta = {
   title: string;
   created: IsoInstant;
   updated: IsoInstant;
+  style: BookStyle;
+  numbering: NumberingSettings;
 };
 
 /** The fields of a notebook's metadata a person may change. */
-export type NotebookPatch = Partial<Pick<NotebookMeta, "title">>;
+export type NotebookPatch = Partial<Pick<NotebookMeta, "title" | "style" | "numbering">>;
 
 /**
  * One notebook as the home lists it. A notebook whose file cannot be read is
- * listed with an empty title and empty instants.
+ * listed with an empty title, empty instants, the mathematics style, and the
+ * default numbering.
  */
 export type NotebookSummary = NotebookMeta & { id: string };
 
@@ -156,6 +163,7 @@ export type CreatedNotebook = {
  * The window does not draw that command. The application menu asks the window to call it.
  * `onOpenFolderRequest` reports that ask, and the function it returns removes the listener.
  * `listNotebooks` yields an empty list when no folder is open.
+ * `readIntro` yields an empty document when the notebook has no introduction file.
  */
 export type WorkspaceApi = {
   openFolder(): Promise<readonly NotebookSummary[] | null>;
@@ -163,6 +171,8 @@ export type WorkspaceApi = {
   listNotebooks(): Promise<readonly NotebookSummary[]>;
   createNotebook(title: string): Promise<CreatedNotebook>;
   updateNotebook(notebookId: string, patch: NotebookPatch): Promise<NotebookSummary>;
+  readIntro(notebookId: string): Promise<BodyFile>;
+  writeIntro(notebookId: string, body: BodyFile): Promise<NotebookSummary>;
   listTree(notebookId: string): Promise<WorkspaceListing>;
   readBody(notebookId: string, id: string): Promise<BodyFile>;
   writeBody(notebookId: string, id: string, body: BodyFile): Promise<NodeMeta>;
@@ -181,6 +191,8 @@ export const workspaceChannels = {
   listNotebooks: "workspace:list-notebooks",
   createNotebook: "workspace:create-notebook",
   updateNotebook: "workspace:update-notebook",
+  readIntro: "workspace:read-intro",
+  writeIntro: "workspace:write-intro",
   listTree: "workspace:list-tree",
   readBody: "workspace:read-body",
   writeBody: "workspace:write-body",

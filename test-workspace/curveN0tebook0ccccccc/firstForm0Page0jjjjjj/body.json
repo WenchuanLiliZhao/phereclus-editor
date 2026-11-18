@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "At each point of a surface, the tangent plane carries an inner product. That inner product is the first fundamental form, and lengths and angles on the surface are read from it."
+          }
+        ]
+      }
+    ]
+  }
+}

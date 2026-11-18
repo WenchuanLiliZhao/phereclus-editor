@@ -1,6 +1,6 @@
 # `editor/`
 
-This stage makes the editor a usable Electron application. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. `modules.md` states where a file lives. The lab pages check the document while the shell is built. `doc/` records work that this stage leaves for later.
+This stage adds the elements of the document, beginning with mathematics. A person opens a local folder and edits the nodes that folder holds. `stage.md` defines the stage. `modules.md` states where a file lives. The lab pages check the document while the shell is built. `doc/` records work that this stage leaves for later.
 
 | Command | Effect |
 | --- | --- |
@@ -12,7 +12,7 @@ This stage makes the editor a usable Electron application. A person opens a loca
 ## The product
 
 - The shell is Electron. The product opens a local folder through that shell.
-- A folder is a collection of notebooks. A notebook is a directory at the root of that folder. The directory name is the notebook id, assigned by the same rule as a node id: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation against the grammar-matching names already at the root, and kept. The directory holds `notebook.json`, `sidebar.json`, `trash.json`, and the node directories. `stage.md` states the rule in full.
+- A folder is a collection of notebooks. A notebook is a directory at the root of that folder. The directory name is the notebook id, assigned by the same rule as a node id: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation against the grammar-matching names already at the root, and kept. The directory holds `notebook.json`, `intro.json` once the introduction has been edited, `sidebar.json`, `trash.json`, and the node directories. `notebook.json` holds the title, the instants, the style, and the numbering. The only style this stage stores is mathematics; a missing style is read as that. `intro.json` is the introduction, a document of the same shape as a page. `stage.md` states the rule in full.
 - A node is a directory inside a notebook directory. The directory name is the node's id, unique within that notebook, assigned as pm-all-in-one assigns a node id in `app/electron/core/identity`: an opaque `nanoid(21)` from the alphabet `A-Za-z0-9_-`, drawn once at creation and kept. Each node holds `meta.json` and `body.json`. The body is a TipTap document, the JSON tree ProseMirror stores. `sidebar.json` in the notebook directory gives the order and the nesting the window shows.
 - Do not import from the pm-all-in-one app or extension. Copy a type or constant when it is needed.
 - The lab pages load handwritten JSON fixtures and check the document in the editor. The product reaches the disk through the Electron shell.
@@ -20,7 +20,7 @@ This stage makes the editor a usable Electron application. A person opens a loca
 
 ## Where a piece goes
 
-The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, and `Pop` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor. `tab-row` is a design component of this editor. It draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` is a design component of this editor. It draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC.
+The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, `Pop`, and `Search` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor. `tab-row` is a design component of this editor. It draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` is a design component of this editor. It draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC.
 
 `modules.md` is the rule. A file has one module, and it imports from a module that does not know it. Nothing under `src/` imports `app/`. The product does not import the lab or a fixture.
 
@@ -31,7 +31,8 @@ The guide under `design-system/site` is the design guidance. This editor depends
 | `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
 | `src/blocks/` | A block of the document. No kind is registered at present. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
 | `src/grammar/` | The grammar of an id and of a mention. |
-| `app/contract.ts` | The seam between the workspace, the shell, and the window. It uses the document shape and does not define it. |
+| `src/numbering/` | The numbers of a notebook's pages. The core structures a number and does not spell it. A style spells it and offers presets. Mathematics is the only style. |
+| `app/contract.ts` | The seam between the workspace, the shell, and the window. It uses the document shape and the numbering types, and it does not define them. |
 | `app/workspace/` | The opened folder. |
 | `app/electron/` | The shell. |
 | `app/renderer/` | The window. It does not import the workspace. |
@@ -47,4 +48,4 @@ The guide under `design-system/site` is the design guidance. This editor depends
 
 ## Fixtures
 
-The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. The samples committed here are handwritten JSON: the pages under `fixtures/docs`, and the workspace under `test-workspace`. The workspace under `test-workspace` holds two notebooks. Field notes holds the pages Overview, Draft, and Notes. The page Overview was Home. Sketchbook holds one page, Margins.
+The pm-all-in-one GitHub repository is public. Do not copy bodies from the dogfood library (`new-world`) into this directory. The samples committed here are handwritten JSON: the pages under `fixtures/docs`, and the workspace under `test-workspace`. The workspace under `test-workspace` holds three notebooks. Field notes holds the pages Overview, Draft, and Notes. The page Overview was Home. Sketchbook holds one page, Margins. Curves and surfaces is numbered in the mathematics style, as a book with parts: Preface is front matter, Curves and Surfaces are parts, Linear algebra is an appendix, and Bibliography is back matter. The page Historical note is unnumbered. Its introduction is `intro.json`. The numbering tests and the Electron tests read this notebook.

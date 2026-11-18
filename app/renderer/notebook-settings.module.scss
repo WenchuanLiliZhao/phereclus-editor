@@ -1,0 +1,108 @@
+/* The folio carries the notebook settings. The sheet fills it and scrolls. */
+
+.folio {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.page > .sheet {
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 100%;
+}
+
+/* The numbering form under the opening. The fields stack, and a row of one level wraps. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* The list brings the margin of a sheet block. The form already parts its fields, so the list is set flush. */
+
+.form > [role="list"] {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.fieldName,
+.groupName {
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-primary);
+}
+
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-line-height);
+  color: var(--color-text-primary);
+}
+
+/* A short field for the joiner. It takes the height of a medium control. */
+
+.separator {
+  box-sizing: border-box;
+  width: calc(4 * var(--control-height-medium));
+  height: var(--control-height-medium);
+  margin: 0;
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
+/* The text of one page in the preview. */
+
+.preview {
+  min-width: 0;
+}
+
+.number {
+  color: var(--color-text-tertiary);
+}

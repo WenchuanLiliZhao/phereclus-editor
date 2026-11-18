@@ -30,15 +30,23 @@ The document is three modules.
 
 `src/grammar/` holds the grammar of an id and of a mention, copied from the rule this repository does not import. The workspace and the shell may import it. It does not import them, and it does not draw.
 
+## Numbering
+
+`src/numbering/` assigns a number to each page of a notebook. It is pure: it does not draw, and it does not read the disk. It does not import `app/`, the engine, the document, or the schema check.
+
+The core walks the page tree, divides the root pages into front matter, main matter, the appendix, and back matter, and keeps the counters. It returns a structured number, not a string, and it does not assume the parts of that number are joined. A style spells the number and offers presets. The mathematics style is the only style this stage has. `styles/index.ts` finds a style by its id. A later style is registered there. Theorem numbering, when it comes, lives in the style, and it does not require the pages to be numbered.
+
+The contract, the workspace, and the window may import this module. The engine may import it when a later stage numbers a theorem. A design component does not import it.
+
 ## The product
 
-`app/contract.ts` is the seam between the workspace, the shell, and the window. It names the files, the messages, and the types those messages carry. It uses `DocNode` from `src/document`. It does not define that shape. It does not read the disk, and it does not draw.
+`app/contract.ts` is the seam between the workspace, the shell, and the window. It names the files, the messages, and the types those messages carry. It uses `DocNode` from `src/document` and the numbering types from `src/numbering`. It does not define those shapes. It does not read the disk, and it does not draw.
 
 `app/workspace/` reads and writes the opened folder. It does not draw, and it does not import a design component, the renderer, the engine, or the schema check. The structural check is the one in `src/document/node.ts`. `notebook-store.ts` and `notebook.ts` read and write notebooks. `node-store.ts` takes a notebook directory as its root.
 
 `app/electron/` is the shell. It opens the folder and answers the contract by calling the workspace. It does not draw, and it does not import a design component or the renderer.
 
-`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, and `settings.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
+`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, and `settings.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
 
 ## The harness
 
@@ -50,7 +58,8 @@ The document is three modules.
 
 A module imports from a module that does not know it.
 
-- The window imports a design component, the `phereclus` package, and the document view. A design component may import that package. A design component does not import the window.
+- The window imports a design component, the `phereclus` package, the document view, and the numbering. A design component may import that package. A design component does not import the window.
+- The numbering module imports nothing of this program. The contract, the workspace, the window, and the engine may import it.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.
 - The shell imports the workspace. The workspace does not import the shell or the window.
 - The lab imports the document and the engine. Those two do not import the lab.

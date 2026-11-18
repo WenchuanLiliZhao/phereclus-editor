@@ -36,6 +36,7 @@ export function Page({
   activeId,
   doc,
   title,
+  number,
   deck,
   updated,
   notebookTitle,
@@ -49,6 +50,7 @@ export function Page({
   activeId: string | null;
   doc: DocNode | undefined;
   title: string;
+  number: string;
   deck: string;
   updated: string;
   notebookTitle: string;
@@ -149,7 +151,7 @@ export function Page({
     );
   }
 
-  const titleField =
+  const titleInput =
     open === null || activeId === null ? null : (
       <input
         ref={titleRef}
@@ -166,6 +168,16 @@ export function Page({
           focusReading();
         }}
       />
+    );
+  const titleField =
+    titleInput === null ? null : number === "" ? (
+      titleInput
+    ) : (
+      <span className={styles.titleLine}>
+        <span className={styles.number}>{number}</span>
+        <span className={styles.indexGap}>{"  "}</span>
+        {titleInput}
+      </span>
     );
 
   return (

@@ -60,6 +60,30 @@
   color: var(--color-text-tertiary);
 }
 
+/* The page number beside the title. It is not stored in the title, and it takes the title's ink. */
+
+.number {
+  flex: none;
+}
+
+/* The number and the title field share the heading line. Two spaces of that face part them. */
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.indexGap {
+  flex: none;
+  white-space: pre;
+}
+
+.titleLine > .title {
+  flex: 1 1 auto;
+  width: auto;
+}
+
 .deck {
   color: var(--color-text-secondary);
   font-family: var(--scale-family-italic);

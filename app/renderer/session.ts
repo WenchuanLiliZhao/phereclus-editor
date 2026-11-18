@@ -14,6 +14,7 @@
  */
 
 import { UNTITLED_TITLE } from "../contract.ts";
+import { locationOf, notebookOf } from "./address.ts";
 
 export type PageRef = {
   id: string;
@@ -192,6 +193,53 @@ export function renamePage(session: Session, pageId: string, title: string): Ses
   });
   if (!changed) return session;
   return { tabs, activeId: session.activeId };
+}
+
+/**
+ * Drop visits that belong to a notebook the folder no longer has.
+ * Home and settings stay. An address that names no place is dropped with them.
+ */
+export function forgetMissingNotebooks(session: Session, notebookIds: ReadonlySet<string>): Session {
+  const gone = new Set<string>();
+  for (const tab of session.tabs) {
+    for (const entry of tab.entries) {
+      const location = locationOf(entry.id);
+      if (location === null) {
+        gone.add(entry.id);
+        continue;
+      }
+      const notebookId = notebookOf(location);
+      if (notebookId !== null && !notebookIds.has(notebookId)) gone.add(entry.id);
+    }
+  }
+  return forgetPages(session, gone);
+}
+
+/**
+ * Drop visits of pages that one notebook's listing no longer has.
+ * A notebook entry and a trash entry stay. A page of another notebook stays.
+ * `presentPageIds` are the page ids in that listing, in the tree and in the trash.
+ * An address that names no place is dropped with the missing pages.
+ */
+export function forgetMissingPages(
+  session: Session,
+  notebookId: string,
+  presentPageIds: ReadonlySet<string>,
+): Session {
+  const gone = new Set<string>();
+  for (const tab of session.tabs) {
+    for (const entry of tab.entries) {
+      const location = locationOf(entry.id);
+      if (location === null) {
+        gone.add(entry.id);
+        continue;
+      }
+      if (location.kind === "page" && location.notebookId === notebookId && !presentPageIds.has(location.pageId)) {
+        gone.add(entry.id);
+      }
+    }
+  }
+  return forgetPages(session, gone);
 }
 
 /** Drop visits of pages that are gone. A tab with none left is closed. */

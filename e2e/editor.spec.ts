@@ -136,3 +136,158 @@ test("pastes plain text into the paragraph", async ({ page }) => {
   const next = await docText(page);
   expect(next).toContain("Beta");
 });
+
+test("Command-E opens a formula field and does not mark the text as code", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.type("Hello");
+  await firstParagraph(page).click({ clickCount: 3 });
+  await page.keyboard.press("Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await expect(page.getByTestId("math-source")).toHaveValue("Hello");
+  const stored = await docText(page);
+  expect(stored).toContain('"type":"inlineMath"');
+  expect(stored).toContain('"latex":"Hello"');
+  expect(stored).not.toContain('"type":"code"');
+});
+
+test("a typed formula is previewed before it is stored, and one undo restores the previous source", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  const inserted = await docText(page);
+  expect(inserted).toContain('"latex":""');
+  await page.keyboard.type("x^2");
+  const formula = page.locator(".tiptap-mathematics-render");
+  await expect(formula.locator("mjx-container")).toBeVisible();
+  expect(await docText(page)).toBe(inserted);
+  const drawn = await formula.boundingBox();
+  const field = await page.getByTestId("math-source").boundingBox();
+  if (!drawn || !field) throw new Error("The formula or its field has no box.");
+  expect(field.y).toBeGreaterThanOrEqual(drawn.y + drawn.height - 1);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await expect.poll(() => docText(page)).toContain('"latex":"x^2"');
+  await page.keyboard.press("Meta+z");
+  await expect.poll(() => docText(page)).toContain('"latex":""');
+});
+
+test("Shift-Command-E inserts a block formula", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Shift+Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await expect.poll(() => docText(page)).toContain('"type":"blockMath"');
+  await page.keyboard.type("a+b");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => docText(page)).toContain('"latex":"a+b"');
+});
+
+test("leaving an empty formula removes it", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Meta+e");
+  await expect(page.locator(".tiptap-mathematics-render[data-empty='true']")).toHaveText("Formula");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await expect.poll(() => docText(page)).not.toContain("inlineMath");
+});
+
+test("clicking a formula opens its stored source", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Meta+e");
+  await page.keyboard.type("a+b");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => docText(page)).toContain('"latex":"a+b"');
+  await page.locator("mjx-container").click();
+  await expect(page.getByTestId("math-source")).toHaveValue("a+b");
+});
+
+test("the slash menu filters, chooses a formula, and Escape leaves the slash", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  const before = await page.getByTestId("tiptap-editor").evaluate((element) => element.getBoundingClientRect().height);
+  await page.keyboard.type("/");
+  await expect(page.getByRole("menu")).toBeVisible();
+  const after = await page.getByTestId("tiptap-editor").evaluate((element) => element.getBoundingClientRect().height);
+  expect(Math.abs(after - before)).toBeLessThan(1);
+  await expect(page.getByPlaceholder("Search")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  expect(await docText(page)).toContain('"text":"/"');
+
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("/");
+  await expect(page.getByPlaceholder("Search")).toBeFocused();
+  await page.getByPlaceholder("Search").fill("block");
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(await docText(page)).toContain('"text":"/"');
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await expect.poll(() => docText(page)).toContain('"type":"blockMath"');
+  expect(await docText(page)).not.toContain('"text":"/"');
+});
+
+test("an unreadable source keeps the note off the page until the field closes", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Meta+e");
+  await page.keyboard.type("\\nope");
+  await expect(page.getByTestId("math-error")).toHaveText("This formula cannot be read.");
+  await expect(page.locator(".ProseMirror mjx-merror")).toHaveCount(0);
+  await expect(page.locator(".tiptap-mathematics-render[data-empty='true']")).toHaveText("Formula");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => docText(page)).toContain('"latex":"\\\\nope"');
+  await expect(page.locator(".tiptap-mathematics-render")).toContainText("\\nope");
+  await expect(page.locator(".tiptap-mathematics-render[data-empty='true']")).toHaveCount(0);
+});
+
+test("Enter after a block formula indents a new paragraph, and Backspace returns the continuation", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Shift+Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await page.keyboard.type("x");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await page.keyboard.type("where x is real");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Enter");
+
+  const paragraph = page.locator(".ProseMirror .tiptap-mathematics-render[data-type='block-math'] + p");
+  await expect
+    .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
+    .toBeGreaterThan(0);
+  const opened = await docText(page);
+  expect(opened).toContain('"opens":true');
+  expect(opened).toContain("where x is real");
+
+  await page.keyboard.press("Backspace");
+  await expect
+    .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
+    .toBe(0);
+  const closed = await docText(page);
+  expect(closed).not.toContain('"opens":true');
+  expect(closed).toContain('"type":"blockMath"');
+  expect(closed).toContain("where x is real");
+
+  await page.keyboard.press("Backspace");
+  await expect(page.locator(".tiptap-mathematics-render.ProseMirror-selectednode")).toHaveCount(1);
+  const selected = await docText(page);
+  expect(selected).toContain('"type":"blockMath"');
+  expect(selected).toContain("where x is real");
+
+  await page.keyboard.press("Meta+z");
+  await expect.poll(() => docText(page)).toContain('"opens":true');
+  await expect
+    .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
+    .toBeGreaterThan(0);
+  expect(await docText(page)).toContain("where x is real");
+});

@@ -3,7 +3,6 @@
  */
 
 import { createRoot } from "react-dom/client";
-import "katex/dist/katex.min.css";
 import "phereclus/style.css";
 import { Shell } from "./shell.tsx";
 import "./global.scss";

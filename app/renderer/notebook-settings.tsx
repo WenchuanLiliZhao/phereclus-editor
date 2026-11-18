@@ -1,0 +1,369 @@
+/**
+ * The settings of one notebook.
+ * The sheet holds the numbering of its pages. The window owns the saved value.
+ */
+
+import type { JSX } from "react";
+import { Button, Dropdown, List, Masthead, Sheet } from "phereclus";
+import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
+import {
+  numberTree,
+  styleOf,
+  type BookStyle,
+  type LevelRule,
+  type NumberingSettings,
+  type NumeralFormat,
+  type Preset,
+} from "../../src/numbering/index.ts";
+import styles from "./notebook-settings.module.scss";
+
+/** What the notebook settings view is given. The window owns the saved value. */
+export type NotebookSettingsViewProps = {
+  style: BookStyle;
+  settings: NumberingSettings;
+  tree: readonly PageNode[];
+  onSettings: (next: NumberingSettings) => void;
+};
+
+const formats: readonly { value: NumeralFormat; label: string }[] = [
+  { value: "arabic", label: "1" },
+  { value: "roman", label: "i" },
+  { value: "Roman", label: "I" },
+  { value: "alph", label: "a" },
+  { value: "Alph", label: "A" },
+];
+
+/** A level rule in a new object. */
+function copyRule(rule: LevelRule): LevelRule {
+  return { format: rule.format, shownBelow: rule.shownBelow, restarts: rule.restarts };
+}
+
+/**
+ * A settings value the view can hand back.
+ * The arrays are new, and the given settings are left unchanged.
+ */
+function nextSettings(settings: NumberingSettings, patch: Partial<NumberingSettings>): NumberingSettings {
+  return {
+    enabled: patch.enabled !== undefined ? patch.enabled : settings.enabled,
+    mainFrom: patch.mainFrom !== undefined ? patch.mainFrom : settings.mainFrom,
+    appendixFrom: patch.appendixFrom !== undefined ? patch.appendixFrom : settings.appendixFrom,
+    backFrom: patch.backFrom !== undefined ? patch.backFrom : settings.backFrom,
+    join: patch.join !== undefined ? patch.join : settings.join,
+    main: (patch.main !== undefined ? patch.main : settings.main).map(copyRule),
+    appendix: (patch.appendix !== undefined ? patch.appendix : settings.appendix).map(copyRule),
+    unnumbered: [...(patch.unnumbered !== undefined ? patch.unnumbered : settings.unnumbered)],
+  };
+}
+
+/** The preset's joiner and rules, each rule in a new object. The preset is not changed. */
+function applyPreset(settings: NumberingSettings, preset: Preset): NumberingSettings {
+  return nextSettings(settings, {
+    join: preset.join,
+    main: preset.main.map(copyRule),
+    appendix: preset.appendix.map(copyRule),
+  });
+}
+
+function shownTitle(title: string): string {
+  return title.length === 0 ? UNTITLED_TITLE : title;
+}
+
+function ruleAt(rules: readonly LevelRule[], index: number, patch: Partial<LevelRule>): LevelRule[] {
+  return rules.map((rule, place) => (place === index ? { ...copyRule(rule), ...patch } : copyRule(rule)));
+}
+
+function NativeCheck({
+  name,
+  checked,
+  onChange,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={styles.check}>
+      {/* Departs from the spec. The package exports no checkbox, so this control is a native checkbox. A rule inside the spec would use a control the package exports. */}
+      <input
+        type="checkbox"
+        aria-label={name}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {name}
+    </label>
+  );
+}
+
+function PresetField({
+  style,
+  settings,
+  onSettings,
+}: {
+  style: BookStyle;
+  settings: NumberingSettings;
+  onSettings: (next: NumberingSettings) => void;
+}) {
+  const numbering = styleOf(style);
+  // Lecture notes uses the book's rules, so the match reports book.
+  const matched = numbering.matchingPreset(settings);
+  const label = numbering.presets.find((preset) => preset.name === matched)?.label ?? "Custom";
+  return (
+    <div className={styles.field}>
+      <span className={styles.fieldName}>Preset</span>
+      <Dropdown
+        size="medium"
+        items={[
+          ...numbering.presets.map((preset) => ({
+            key: preset.name,
+            label: preset.label,
+            selected: preset.name === matched,
+            onSelect: () => onSettings(applyPreset(settings, preset)),
+          })),
+          {
+            key: "custom",
+            label: "Custom",
+            selected: matched === "custom",
+          },
+        ]}
+        trigger={
+          <Button type="button" variant="outlined" size="medium" aria-label="Preset">
+            {label}
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+function RootMenu({
+  name,
+  tree,
+  selectedId,
+  allowNone,
+  onChoose,
+}: {
+  name: string;
+  tree: readonly PageNode[];
+  selectedId: string | null;
+  allowNone: boolean;
+  onChoose: (id: string | null) => void;
+}) {
+  const selected = tree.find((node) => node.id === selectedId) ?? null;
+  const disabled = !allowNone && tree.length === 0;
+  const chosenId = allowNone ? (selected?.id ?? null) : (selected?.id ?? tree[0]?.id ?? null);
+  let shown = UNTITLED_TITLE;
+  if (!disabled && selected !== null) shown = shownTitle(selected.title);
+  else if (!disabled && !allowNone && tree[0] !== undefined) shown = shownTitle(tree[0].title);
+  else if (!disabled && allowNone) shown = "None";
+
+  return (
+    <div className={styles.field}>
+      <span className={styles.fieldName}>{name}</span>
+      <Dropdown
+        size="medium"
+        items={[
+          ...(allowNone
+            ? [
+                {
+                  key: "none",
+                  label: "None",
+                  selected: chosenId === null,
+                  onSelect: () => onChoose(null),
+                },
+              ]
+            : []),
+          ...tree.map((node) => ({
+            key: node.id,
+            label: shownTitle(node.title),
+            selected: node.id === chosenId,
+            onSelect: () => onChoose(node.id),
+          })),
+        ]}
+        trigger={
+          <Button type="button" variant="outlined" size="medium" aria-label={name} disabled={disabled}>
+            {shown}
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+function LevelGroup({
+  kind,
+  rules,
+  onRules,
+}: {
+  kind: "main" | "appendix";
+  rules: readonly LevelRule[];
+  onRules: (next: readonly LevelRule[]) => void;
+}) {
+  const heading = kind === "main" ? "Main matter" : "Appendix";
+  const levelName = kind === "main" ? "Main matter level" : "Appendix level";
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupName}>{heading}</div>
+      {rules.map((rule, index) => {
+        const level = index + 1;
+        const spelling = formats.find((item) => item.value === rule.format)?.label ?? rule.format;
+        const canRemove = kind === "appendix" || rules.length > 1;
+        return (
+          <div key={level} className={styles.level}>
+            <Dropdown
+              size="medium"
+              items={formats.map((item) => ({
+                key: item.value,
+                label: item.label,
+                selected: item.value === rule.format,
+                onSelect: () => onRules(ruleAt(rules, index, { format: item.value })),
+              }))}
+              trigger={
+                <Button type="button" variant="outlined" size="medium" aria-label={`${levelName} ${level}`}>
+                  {spelling}
+                </Button>
+              }
+            />
+            <NativeCheck
+              name="Shown in lower numbers"
+              checked={rule.shownBelow}
+              onChange={(shownBelow) => onRules(ruleAt(rules, index, { shownBelow }))}
+            />
+            <NativeCheck
+              name="Restarts under the level above"
+              checked={rule.restarts}
+              onChange={(restarts) => onRules(ruleAt(rules, index, { restarts }))}
+            />
+            {canRemove ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="medium"
+                aria-label={`Remove ${kind} level ${level}`}
+                onClick={() => onRules(rules.filter((_, place) => place !== index).map(copyRule))}
+              >
+                Remove
+              </Button>
+            ) : null}
+          </div>
+        );
+      })}
+      <Button
+        type="button"
+        variant="ghost"
+        size="medium"
+        onClick={() => onRules([...rules.map(copyRule), { format: "arabic", shownBelow: true, restarts: true }])}
+      >
+        {kind === "main" ? "Add main level" : "Add appendix level"}
+      </Button>
+    </div>
+  );
+}
+
+function flatten(nodes: readonly PageNode[], depth: number): { id: string; title: string; depth: number }[] {
+  const rows: { id: string; title: string; depth: number }[] = [];
+  for (const node of nodes) {
+    rows.push({ id: node.id, title: node.title, depth });
+    rows.push(...flatten(node.children, depth + 1));
+  }
+  return rows;
+}
+
+function Preview({ style, settings, tree }: { style: BookStyle; settings: NumberingSettings; tree: readonly PageNode[] }) {
+  const numbering = styleOf(style);
+  const numbers = numberTree(tree, settings);
+  return (
+    <List
+      label="Numbering preview"
+      items={flatten(tree, 0).map((row) => {
+        const number = numbers.get(row.id) ?? null;
+        const formatted = number === null ? "" : numbering.formatNumber(number, settings.join);
+        const title = shownTitle(row.title);
+        return {
+          id: row.id,
+          content: (
+            <div className={styles.preview} style={{ paddingLeft: `calc(var(--sp-4) * ${row.depth})` }}>
+              {formatted === "" ? (
+                title
+              ) : (
+                <>
+                  <span className={styles.number}>{formatted}</span> {title}
+                </>
+              )}
+            </div>
+          ),
+        };
+      })}
+    />
+  );
+}
+
+export function NotebookSettingsView({ style, settings, tree, onSettings }: NotebookSettingsViewProps): JSX.Element {
+  return (
+    <div className={styles.folio}>
+      <div className={styles.page}>
+        <Sheet variant="documentation" className={styles.sheet}>
+          <Masthead title="Settings" />
+          <div className={styles.form}>
+            <NativeCheck
+              name="Number pages"
+              checked={settings.enabled}
+              onChange={(enabled) => onSettings(nextSettings(settings, { enabled }))}
+            />
+            {settings.enabled ? (
+              <>
+                <PresetField style={style} settings={settings} onSettings={onSettings} />
+                <RootMenu
+                  name="Main matter begins at"
+                  tree={tree}
+                  selectedId={settings.mainFrom}
+                  allowNone={false}
+                  onChoose={(id) => {
+                    if (id === null) return;
+                    onSettings(nextSettings(settings, { mainFrom: id }));
+                  }}
+                />
+                <RootMenu
+                  name="Appendix begins at"
+                  tree={tree}
+                  selectedId={settings.appendixFrom}
+                  allowNone
+                  onChoose={(id) => onSettings(nextSettings(settings, { appendixFrom: id }))}
+                />
+                <RootMenu
+                  name="Back matter begins at"
+                  tree={tree}
+                  selectedId={settings.backFrom}
+                  allowNone
+                  onChoose={(id) => onSettings(nextSettings(settings, { backFrom: id }))}
+                />
+                <LevelGroup
+                  kind="main"
+                  rules={settings.main}
+                  onRules={(main) => onSettings(nextSettings(settings, { main }))}
+                />
+                <LevelGroup
+                  kind="appendix"
+                  rules={settings.appendix}
+                  onRules={(appendix) => onSettings(nextSettings(settings, { appendix }))}
+                />
+                <div className={styles.field}>
+                  <span className={styles.fieldName}>Separator</span>
+                  {/* Departs from the spec. The package exports no text field, so this control is a native input. A rule inside the spec would use a control the package exports. */}
+                  <input
+                    className={styles.separator}
+                    type="text"
+                    aria-label="Separator"
+                    value={settings.join}
+                    onChange={(event) => onSettings(nextSettings(settings, { join: event.target.value }))}
+                  />
+                </div>
+                <Preview style={style} settings={settings} tree={tree} />
+              </>
+            ) : null}
+          </div>
+        </Sheet>
+      </div>
+    </div>
+  );
+}

@@ -1,11 +1,11 @@
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
-import { Mathematics } from "@tiptap/extension-mathematics";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { TaskItem } from "@tiptap/extension-task-item";
 import { TaskList } from "@tiptap/extension-task-list";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { blockExtensions } from "../../blocks/registry.ts";
+import { BlockMathNode, InlineMathNode, MathPreview, ParagraphOpens } from "./math.ts";
 import { Mention } from "./mention.ts";
 
 const lowlight = createLowlight(common);
@@ -15,7 +15,10 @@ export function tiptapExtensions(options?: { nodeViews?: boolean }) {
   return [
     StarterKit.configure({ codeBlock: false }),
     CodeBlockLowlight.configure({ lowlight }),
-    Mathematics.configure({ katexOptions: { throwOnError: false } }),
+    BlockMathNode,
+    InlineMathNode,
+    MathPreview,
+    ParagraphOpens,
     Mention,
     Table.configure({ resizable: false }),
     TableRow,

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "./node.ts";
 import { tiptapExtensions } from "../engines/tiptap/extensions.ts";
+import { storedJSON } from "../engines/tiptap/stored.ts";
 import { checkDoc } from "./check.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/docs");
@@ -18,7 +19,7 @@ describe("stored documents", () => {
     const doc = load(name);
     expect(checkDoc(doc)).toBeNull();
     const editor = new Editor({ extensions: tiptapExtensions(), content: doc as JSONContent });
-    expect(editor.getJSON()).toEqual(doc);
+    expect(storedJSON(editor)).toEqual(doc);
     editor.destroy();
   });
 });

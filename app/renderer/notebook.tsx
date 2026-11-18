@@ -1,13 +1,15 @@
 /**
  * The notebook the window is showing.
  * The opening is a sheet, and the title is a field in that opening.
+ * The introduction is edited in that sheet, and the notebook's settings open from it.
  * A new page of the notebook is made from here.
  */
 
-import type { JSX, KeyboardEvent } from "react";
+import { useRef, type JSX, type KeyboardEvent } from "react";
 import { FilePlus } from "lucide-react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
-import { UNTITLED_TITLE } from "../contract.ts";
+import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
+import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
 import styles from "./notebook.module.scss";
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
@@ -24,16 +26,28 @@ export function NotebookView({
   notebookId,
   title,
   updated,
+  intro,
   onTitle,
+  onIntro,
+  onOpenSettings,
   onCreatePage,
 }: {
   notebookId: string;
   title: string;
   updated: string;
+  intro: DocNode | null;
   onTitle: (notebookId: string, title: string) => void;
+  onIntro: (notebookId: string, doc: DocNode) => void;
+  onOpenSettings: (notebookId: string) => void;
   onCreatePage: (notebookId: string) => void;
 }): JSX.Element {
   const updatedAt = readUpdated(updated);
+  const readingRef = useRef<HTMLDivElement>(null);
+
+  function focusReading() {
+    const root = readingRef.current?.querySelector(".ProseMirror");
+    if (root instanceof HTMLElement) root.focus();
+  }
 
   return (
     <div className={styles.folio}>
@@ -51,20 +65,33 @@ export function NotebookView({
                 onKeyDown={(event) => {
                   if (composing(event) || event.key !== "Enter") return;
                   event.preventDefault();
+                  focusReading();
                 }}
               />
             }
             record={updatedAt === null ? undefined : [<MastheadDate key="date" date={updatedAt} />]}
           />
-          <Button
-            type="button"
-            variant="outlined"
-            size="medium"
-            startIcon={FilePlus}
-            onClick={() => onCreatePage(notebookId)}
-          >
-            New page
-          </Button>
+          <div className={styles.command}>
+            <Button type="button" variant="ghost" size="medium" onClick={() => onOpenSettings(notebookId)}>
+              Notebook settings
+            </Button>
+          </div>
+          {intro === null ? null : (
+            <div ref={readingRef} data-live-reading="">
+              <TiptapEditor key={notebookId} doc={intro} onDoc={(doc) => onIntro(notebookId, doc)} />
+            </div>
+          )}
+          <div className={styles.command}>
+            <Button
+              type="button"
+              variant="outlined"
+              size="medium"
+              startIcon={FilePlus}
+              onClick={() => onCreatePage(notebookId)}
+            >
+              New page
+            </Button>
+          </div>
         </Sheet>
       </div>
     </div>

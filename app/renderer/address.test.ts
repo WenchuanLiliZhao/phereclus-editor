@@ -6,6 +6,7 @@ import {
   locationOf,
   notebookAddress,
   notebookOf,
+  notebookSettingsAddress,
   pageAddress,
   trashAddress,
   type Location,
@@ -20,6 +21,7 @@ describe("address", () => {
       { kind: "home" },
       { kind: "settings" },
       { kind: "notebook", notebookId },
+      { kind: "notebookSettings", notebookId },
       { kind: "page", notebookId, pageId },
       { kind: "trash", notebookId },
     ];
@@ -33,6 +35,10 @@ describe("address", () => {
     expect(SETTINGS_ADDRESS).toBe("settings");
     expect(addressOf({ kind: "home" })).toBe(HOME_ADDRESS);
     expect(addressOf({ kind: "settings" })).toBe(SETTINGS_ADDRESS);
+    expect(locationOf(SETTINGS_ADDRESS)).toEqual({ kind: "settings" });
+    expect(notebookSettingsAddress(notebookId)).toBe(`${notebookId}/settings`);
+    expect(addressOf({ kind: "notebookSettings", notebookId })).toBe(`${notebookId}/settings`);
+    expect(locationOf(`${notebookId}/settings`)).toEqual({ kind: "notebookSettings", notebookId });
     expect(notebookAddress(notebookId)).toBe(notebookId);
     expect(addressOf({ kind: "notebook", notebookId })).toBe(notebookId);
     expect(locationOf(notebookId)).toEqual({ kind: "notebook", notebookId });
@@ -47,6 +53,7 @@ describe("address", () => {
     expect(notebookOf({ kind: "home" })).toBeNull();
     expect(notebookOf({ kind: "settings" })).toBeNull();
     expect(notebookOf({ kind: "notebook", notebookId })).toBe(notebookId);
+    expect(notebookOf({ kind: "notebookSettings", notebookId })).toBe(notebookId);
     expect(notebookOf({ kind: "page", notebookId, pageId })).toBe(notebookId);
     expect(notebookOf({ kind: "trash", notebookId })).toBe(notebookId);
   });

@@ -8,6 +8,8 @@ import {
   currentEntry,
   currentPage,
   emptySession,
+  forgetMissingNotebooks,
+  forgetMissingPages,
   forgetPages,
   forward,
   openTrash,
@@ -18,6 +20,7 @@ import {
   tabViews,
   trashTabId,
   type PageRef,
+  type Session,
 } from "./session.ts";
 
 function page(id: string, title = id): PageRef {
@@ -137,6 +140,71 @@ describe("closeTab and renamePage", () => {
     expect(session.tabs[1]?.entries[0]?.title).toBe("After");
     expect(tabViews(session).map((tab) => tab.title)).toEqual(["B", "After"]);
     expect(renamePage(session, "a", "After")).toBe(session);
+  });
+});
+
+describe("forgetMissingNotebooks", () => {
+  test("drops a notebook that the folder no longer has, and keeps the others", () => {
+    const kept = "kept";
+    const gone = "gone";
+    const session: Session = {
+      activeId: "tab-1",
+      tabs: [
+        {
+          id: "tab-1",
+          index: 2,
+          entries: [
+            { id: "home", title: "Home" },
+            { id: `${gone}/page`, title: "Gone page" },
+            { id: gone, title: "Gone notebook" },
+            { id: `${kept}/page`, title: "Kept page" },
+          ],
+        },
+        { id: "tab-2", index: 0, entries: [{ id: `${gone}/trash`, title: "Trash" }] },
+        { id: "tab-3", index: 0, entries: [{ id: "settings", title: "Settings" }] },
+      ],
+    };
+    const next = forgetMissingNotebooks(session, new Set([kept]));
+    expect(next.tabs.map((tab) => tab.id)).toEqual(["tab-1", "tab-3"]);
+    expect(next.tabs[0]?.entries.map((entry) => entry.id)).toEqual(["home", `${kept}/page`]);
+    expect(next.tabs[0]?.index).toBe(0);
+    expect(next.tabs[1]?.entries.map((entry) => entry.id)).toEqual(["settings"]);
+    expect(next.activeId).toBe("tab-1");
+  });
+});
+
+describe("forgetMissingPages", () => {
+  test("drops a page the listing lacks, and keeps the notebook, the trash, and another notebook", () => {
+    const notebook = "nb";
+    const other = "other";
+    const session: Session = {
+      activeId: "tab-1",
+      tabs: [
+        {
+          id: "tab-1",
+          index: 1,
+          entries: [
+            { id: `${notebook}/keep`, title: "Keep" },
+            { id: `${notebook}/gone`, title: "Gone" },
+            { id: `${notebook}/later`, title: "Later" },
+            { id: notebook, title: "Notebook" },
+            { id: `${notebook}/trash`, title: "Trash" },
+            { id: `${other}/gone`, title: "Other" },
+          ],
+        },
+      ],
+    };
+    const next = forgetMissingPages(session, notebook, new Set(["keep", "later"]));
+    expect(next.tabs[0]?.entries.map((entry) => entry.id)).toEqual([
+      `${notebook}/keep`,
+      `${notebook}/later`,
+      notebook,
+      `${notebook}/trash`,
+      `${other}/gone`,
+    ]);
+    expect(currentPage(next)?.id).toBe(`${notebook}/keep`);
+    expect(canForward(next)).toBe(true);
+    expect(forward(next).tabs[0]?.entries[1]?.id).toBe(`${notebook}/later`);
   });
 });
 

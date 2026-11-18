@@ -1,0 +1,44 @@
+/* The formula in the reading.
+
+   The guide sets a formula at the em of its line. A block formula is part of
+   the reading. It is centered in the measure, by the shift TeX uses, half of
+   the width that remains after the formula, and it is not indented. A display
+   that finds no break within the measure scrolls across rather than run under
+   the edge.
+   The formula face holds no Han and no kana. Such a letter is set in the
+   serif of the reading, which is the rule the guide writes for mjx-utext.
+   MathJax writes that face on the element, so the rule is important. */
+
+.tiptap-mathematics-render[data-type="block-math"] {
+  text-align: center;
+  text-indent: 0;
+}
+
+.tiptap-mathematics-render mjx-container {
+  font-size: 1em;
+}
+
+.tiptap-mathematics-render mjx-container[display="true"] {
+  overflow: auto clip;
+  margin: 0;
+  /* Departs from the spec. The display skip is held as padding, one em, so ink standing above or below the formula is not cut away. This display has no padding, because a block formula is part of the reading. A display inside the spec would keep that padding. */
+  padding: 0;
+  /* The reading's leading would leave a strut around the formula. The box is the formula's own height and depth. */
+  line-height: 0;
+  text-align: center;
+  text-indent: 0;
+}
+
+.tiptap-mathematics-render mjx-utext {
+  font-family: MJX-GB-ZERO, var(--font-serif) !important;
+}
+
+.tiptap-mathematics-render[data-empty="true"] {
+  color: var(--color-text-negative);
+}
+
+/* A paragraph that opens after a block formula is indented. A continuation is not.
+   The fallback is the article indent, for a page that does not set the token. */
+.ProseMirror .tiptap-mathematics-render[data-type="block-math"] + p[data-opens="true"] {
+  text-indent: var(--article-indent, 1.5em);
+}

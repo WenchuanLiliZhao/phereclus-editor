@@ -13,6 +13,7 @@ const mainFile = join(editorRoot, "app/electron/dist/main.js");
 const fixture = join(editorRoot, "test-workspace");
 const fieldNotesId = "fieldN0tebook0aaaaaaa";
 const sketchbookId = "sketchB00k0bbbbbbbbbb";
+const curvesId = "curveN0tebook0ccccccc";
 const overviewId = "Wk3mN8pQ_1aBcDeFgHiJx";
 const draftId = "draftPage0yyyyyyyyyyy";
 const notesId = "n0tesPage0xxxxxxxxxxx";
@@ -20,6 +21,7 @@ const marginsId = "margin0Page0zzzzzzzzz";
 const notesAddress = `${fieldNotesId}/${notesId}`;
 
 let workspace: string | undefined;
+const electronProfiles: string[] = [];
 
 test.beforeAll(async () => {
   await build({ configFile: join(editorRoot, "app/vite.main.config.ts") });
@@ -33,6 +35,7 @@ test.beforeEach(async () => {
 });
 
 test.afterEach(async () => {
+  await Promise.all(electronProfiles.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   if (workspace === undefined) {
     return;
   }
@@ -63,11 +66,13 @@ function shellEnv(folder: string): { [key: string]: string } {
   return env;
 }
 
-function launch(folder: string): Promise<ElectronApplication> {
+async function launch(folder: string): Promise<ElectronApplication> {
+  const dir = await mkdtemp(join(tmpdir(), "phereclus-electron-"));
+  electronProfiles.push(dir);
   return electron.launch({
     executablePath: electronPath,
     cwd: editorRoot,
-    args: [mainFile],
+    args: [`--user-data-dir=${dir}`, mainFile],
     env: shellEnv(folder),
   });
 }
@@ -103,10 +108,152 @@ async function openFieldNotes(window: Page): Promise<void> {
   await expect(window.getByRole("button", { name: "New page", exact: true })).toBeVisible();
 }
 
+function curvesFile(folder: string, ...parts: string[]): string {
+  return join(folder, curvesId, ...parts);
+}
+
+const curvesNumbered = [
+  "Curves and surfaces",
+  "Preface",
+  "I Curves",
+  "I.1 Plane curves",
+  "I.1.1 Arc length",
+  "I.1.2 Curvature",
+  "Historical note",
+  "I.2 Space curves",
+  "I.2.1 Torsion",
+  "II Surfaces",
+  "II.1 The first fundamental form",
+  "II.1.1 Lengths and angles",
+  "II.1.2 Area",
+  "II.2 Gaussian curvature",
+  "A Linear algebra",
+  "A.1 Bilinear forms",
+  "Bibliography",
+];
+
+const curvesPlain = [
+  "Curves and surfaces",
+  "Preface",
+  "Curves",
+  "Plane curves",
+  "Arc length",
+  "Curvature",
+  "Historical note",
+  "Space curves",
+  "Torsion",
+  "Surfaces",
+  "The first fundamental form",
+  "Lengths and angles",
+  "Area",
+  "Gaussian curvature",
+  "Linear algebra",
+  "Bilinear forms",
+  "Bibliography",
+];
+
+const curvesAppendix = [
+  "Curves and surfaces",
+  "Preface",
+  "I Curves",
+  "I.1 Plane curves",
+  "I.1.1 Arc length",
+  "I.1.2 Curvature",
+  "Historical note",
+  "I.2 Space curves",
+  "I.2.1 Torsion",
+  "II Surfaces",
+  "II.1 The first fundamental form",
+  "II.1.1 Lengths and angles",
+  "II.1.2 Area",
+  "II.2 Gaussian curvature",
+  "III Linear algebra",
+  "III.1 Bilinear forms",
+  "Bibliography",
+];
+
+const curvesFormLeft = [
+  "Curves and surfaces",
+  "Preface",
+  "I Curves",
+  "I.1 Plane curves",
+  "I.1.1 Arc length",
+  "I.1.2 Curvature",
+  "Historical note",
+  "I.2 Space curves",
+  "I.2.1 Torsion",
+  "II Surfaces",
+  "The first fundamental form",
+  "Lengths and angles",
+  "Area",
+  "II.1 Gaussian curvature",
+  "III Linear algebra",
+  "III.1 Bilinear forms",
+  "Bibliography",
+];
+
+async function expectToc(window: Page, names: readonly string[]): Promise<void> {
+  await expect.poll(() => tocLabels(window)).toEqual([...names]);
+  for (const name of names) {
+    await expect(contents(window).getByRole("button", { name, exact: true })).toHaveCount(1);
+  }
+}
+
+function tocRow(window: Page, name: string): Locator {
+  return contents(window).locator("[data-row]").filter({
+    has: window.getByRole("button", { name, exact: true }),
+  });
+}
+
+async function revealActions(row: Locator, actions: Locator): Promise<void> {
+  if ((await actions.evaluate((element) => getComputedStyle(element).opacity)) === "1") return;
+  await row.hover();
+}
+
+async function chooseMenu(window: Page, name: string): Promise<void> {
+  const menu = window.getByRole("menu");
+  const item = menu.getByRole("menuitem", { name, exact: true });
+  const radio = menu.getByRole("menuitemradio", { name, exact: true });
+  await expect(item.or(radio)).toBeVisible();
+  if ((await item.count()) > 0) {
+    await item.click();
+    return;
+  }
+  await radio.click();
+}
+
+async function openCurvesCover(window: Page): Promise<void> {
+  await window.getByRole("button", { name: "Curves and surfaces", exact: true }).click();
+  await expect(window.getByRole("textbox", { name: "Notebook title", exact: true })).toHaveValue("Curves and surfaces");
+  await expect(window.locator(".ProseMirror")).toBeVisible();
+}
+
+async function openCurves(window: Page): Promise<void> {
+  await openCurvesCover(window);
+  await expectToc(window, curvesNumbered);
+}
+
+async function openCurvesSettings(window: Page): Promise<void> {
+  const row = contents(window).locator("[data-line]").filter({
+    has: window.getByRole("button", { name: "Curves and surfaces", exact: true }),
+  });
+  const actions = row.getByRole("button", { name: "Notebook actions", exact: true });
+  await revealActions(actions, row);
+  await actions.click();
+  await chooseMenu(window, "Notebook settings");
+  await expect(openPages(window).getByRole("tab", { name: "Settings", selected: true })).toHaveCount(1);
+}
+
 async function extraNotebookId(folder: string): Promise<string> {
   const entries = await readdir(folder, { withFileTypes: true });
   const ids = entries
-    .filter((entry) => entry.isDirectory() && entry.name !== fieldNotesId && entry.name !== sketchbookId)
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name !== fieldNotesId &&
+        entry.name !== sketchbookId &&
+        entry.name !== curvesId,
+    )
     .map((entry) => entry.name);
   if (ids.length !== 1) {
     throw new Error(`Expected one new notebook, found ${ids.join(", ") || "none"}.`);
@@ -244,6 +391,86 @@ test("a page click stays in the current tab, and command-click opens a tab", asy
   }
 });
 
+test("a refresh keeps the open page and the other tabs", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await openFieldNotes(window);
+    await sidebar(window).getByText("Overview", { exact: true }).click();
+    await sidebar(window).getByText("Notes", { exact: true }).click({ modifiers: ["Meta"] });
+    await openPages(window).getByRole("tab", { name: "Overview" }).click();
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Overview");
+    await expect(window.getByRole("button", { name: "Back", exact: true })).toBeEnabled();
+
+    await window.reload();
+    await expect(openPages(window).getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    await expect(openPages(window).getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "false");
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Overview");
+    await expect(window.getByRole("button", { name: "Back", exact: true })).toBeEnabled();
+    await window.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Notebook title", exact: true })).toHaveValue("Field notes");
+    await openPages(window).getByRole("tab", { name: "Notes Close", exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Notes");
+    await expect(window.getByRole("button", { name: "Back", exact: true })).toBeDisabled();
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a refresh drops a page that is no longer on disk", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await openFieldNotes(window);
+    await sidebar(window).getByText("Overview", { exact: true }).click();
+    await sidebar(window).getByText("Draft", { exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Draft");
+    const draftBody = await readFile(fieldFile(folder, draftId, "body.json"), "utf8");
+    const sidebarFile = await readFile(fieldFile(folder, "sidebar.json"), "utf8");
+    await rm(fieldFile(folder, overviewId), { recursive: true });
+
+    await window.reload();
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Draft");
+    await window.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Notebook title", exact: true })).toHaveValue("Field notes");
+    await expect(sidebar(window).getByText("Overview", { exact: true })).toHaveCount(0);
+    await window.getByRole("button", { name: "Forward", exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Draft");
+    expect(await readFile(fieldFile(folder, draftId, "body.json"), "utf8")).toBe(draftBody);
+    expect(await readFile(fieldFile(folder, "sidebar.json"), "utf8")).toBe(sidebarFile);
+    await expect(readdir(fieldFile(folder))).resolves.not.toContain(overviewId);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a refresh keeps a page that is open from the trash", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await openFieldNotes(window);
+    await sidebar(window).getByText("Overview", { exact: true }).click();
+    const overview = window.locator(`[data-row="${overviewId}"]`);
+    await overview.getByRole("button", { name: "Page actions" }).click();
+    await window.getByRole("menuitem", { name: "Move to trash" }).click();
+    await sidebar(window).getByRole("button", { name: "Trash", exact: true }).click();
+    await window.locator("[data-shell] main").getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(window.getByText("This page is in the trash.")).toBeVisible();
+
+    await window.reload();
+    await expect(openPages(window).getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    await expect(window.getByText("This page is in the trash.")).toBeVisible();
+  } finally {
+    await app?.close();
+  }
+});
+
 test("opening a page leaves the block handle hidden", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
@@ -289,14 +516,14 @@ test("the block handle stands clear of its line", async () => {
     await window.setViewportSize({ width: 1440, height: 900 });
     await openFieldNotes(window);
     await sidebar(window).getByText("Overview", { exact: true }).click();
-    const line = window.locator(".ProseMirror p", { hasText: "A short note." });
-    await expect(line).toBeVisible();
+    const line = window.locator(".ProseMirror p").first();
+    await expect(line).toContainText("Nunc gravida magna");
     await line.hover();
     const handle = window.getByRole("button", { name: "Move block" });
     await expect(handle).toBeVisible();
     const place = await window.evaluate(() => {
       const button = document.querySelector<HTMLElement>("[data-testid='drag-handle']");
-      const mark = button?.querySelector<HTMLElement>(".drag-handle-mark");
+      const mark = button?.querySelector<HTMLElement>(".drag-handle-mark") ?? null;
       const paragraph = document.querySelector<HTMLElement>(".ProseMirror p");
       const sheet = document.querySelector<HTMLElement>("[data-sheet]");
       if (button === null || mark === null || paragraph === null || sheet === null) return null;
@@ -765,7 +992,7 @@ test("the page menu mark shows on hover, and a right click opens the same menu",
     await mark.click();
     await expect(menu).toBeVisible();
     const fromMark = await menu.getByRole("menuitem").allTextContents();
-    expect(fromMark).toEqual(["Add page", "Move to trash", "Copy page id"]);
+    expect(fromMark).toEqual(["Add page", "Move to trash", "Copy page id", "Leave unnumbered"]);
     await window.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
 
@@ -908,7 +1135,7 @@ test("the home lists the notebooks, and a cover opens its notebook page", async 
   try {
     app = await launch(folder);
     const window = await app.firstWindow();
-    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "New notebook"]);
+    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "Curves and surfaces", "New notebook"]);
     await expect(sidebar(window).getByText("Table of contents", { exact: true })).toHaveCount(0);
     await expect(sidebar(window).getByRole("tree", { name: "Table of contents" })).toHaveCount(0);
     await expect(sidebar(window).getByRole("button", { name: "Trash", exact: true })).toHaveCount(0);
@@ -920,7 +1147,7 @@ test("the home lists the notebooks, and a cover opens its notebook page", async 
     await expect(sidebar(window).getByText("Overview", { exact: true })).toHaveCount(0);
 
     await sidebar(window).getByRole("button", { name: "Home", exact: true }).click();
-    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "New notebook"]);
+    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "Curves and surfaces", "New notebook"]);
     await expect(sidebar(window).getByText("Table of contents", { exact: true })).toHaveCount(0);
     await expect(sidebar(window).getByRole("tree", { name: "Table of contents" })).toHaveCount(0);
 
@@ -980,7 +1207,7 @@ test("a new notebook opens on its own page, and its title is written there", asy
     const window = await app.firstWindow();
     await expect(window.getByRole("dialog", { name: "New notebook" })).toHaveCount(0);
     await expect(window.getByRole("dialog", { name: "Rename notebook" })).toHaveCount(0);
-    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "New notebook"]);
+    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "Curves and surfaces", "New notebook"]);
 
     await window.getByRole("button", { name: "New notebook", exact: true }).click();
     await expect(window.getByRole("dialog", { name: "New notebook" })).toHaveCount(0);
@@ -1003,7 +1230,7 @@ test("a new notebook opens on its own page, and its title is written there", asy
     await expect.poll(() => tocLabels(window)).toEqual(["Atlas", "Untitled"]);
 
     await sidebar(window).getByRole("button", { name: "Home", exact: true }).click();
-    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "Atlas", "New notebook"]);
+    await expect(shelfCovers(window)).toHaveText(["Field notes", "Sketchbook", "Curves and surfaces", "Atlas", "New notebook"]);
 
     let createdId = "";
     await expect
@@ -1020,7 +1247,7 @@ test("a new notebook opens on its own page, and its title is written there", asy
     app = undefined;
     app = await launch(folder);
     const second = await app.firstWindow();
-    await expect(shelfCovers(second)).toHaveText(["Field notes", "Sketchbook", "Atlas", "New notebook"]);
+    await expect(shelfCovers(second)).toHaveText(["Field notes", "Sketchbook", "Curves and surfaces", "Atlas", "New notebook"]);
     const meta = JSON.parse(await readFile(join(folder, createdId, "notebook.json"), "utf8")) as { title: string };
     expect(meta.title).toBe("Atlas");
     const kept = (await readdir(join(folder, createdId), { withFileTypes: true })).filter((entry) => entry.isDirectory());
@@ -1096,6 +1323,138 @@ test("an empty notebook opens on its page", async () => {
 
     await sidebar(window).getByRole("button", { name: "Trash", exact: true }).click();
     await expect(window.locator("[data-shell] main").getByRole("button", { name: "Margins", exact: true })).toBeVisible();
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a formula in the page is previewed before it is written", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await openFieldNotes(window);
+    await sidebar(window).getByText("Overview", { exact: true }).click();
+    await window.locator(".ProseMirror").click();
+    await window.keyboard.press("Meta+e");
+    await expect(window.getByTestId("math-source")).toBeFocused();
+    const body = fieldFile(folder, overviewId, "body.json");
+    await expect.poll(async () => readFile(body, "utf8")).toContain('"inlineMath"');
+    const latex = "z^{7}";
+    await window.keyboard.type(latex);
+    await expect(window.locator(".tiptap-mathematics-render mjx-container:not([display='true'])")).toBeVisible();
+    await window.waitForTimeout(700);
+    expect(await readFile(body, "utf8")).not.toContain(latex);
+    await window.keyboard.press("Escape");
+    await expect.poll(async () => readFile(body, "utf8")).toContain(`"latex": "${latex}"`);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("Curves and surfaces numbers its pages", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await window.setViewportSize({ width: 1440, height: 1200 });
+    await openCurves(window);
+    for (const title of ["Preface", "Historical note", "Bibliography"]) {
+      await expect(contents(window).getByRole("button", { name: title, exact: true })).toHaveCount(1);
+    }
+    await expect(contents(window).getByRole("button", { name: "I.1.2 Curvature", exact: true })).toHaveCount(1);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("an introduction is kept after a restart", async () => {
+  const folder = requireWorkspace();
+  const mark = "quoinmark";
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const first = await app.firstWindow();
+    await first.setViewportSize({ width: 1440, height: 1200 });
+    await openCurvesCover(first);
+    const reading = first.locator(".ProseMirror");
+    await reading.click();
+    await first.keyboard.type(mark);
+    await expect.poll(async () => readFile(curvesFile(folder, "intro.json"), "utf8")).toContain(mark);
+
+    await app.close();
+    app = undefined;
+    app = await launch(folder);
+    const second = await app.firstWindow();
+    await second.setViewportSize({ width: 1440, height: 1200 });
+    await openCurvesCover(second);
+    await expect(second.locator(".ProseMirror")).toContainText(mark);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("notebook settings change which pages are numbered", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await window.setViewportSize({ width: 1440, height: 1200 });
+    await openCurves(window);
+    await openCurvesSettings(window);
+
+    const numberPages = window.getByRole("checkbox", { name: "Number pages", exact: true });
+    await expect(numberPages).toBeChecked();
+    await expect(window.getByRole("button", { name: "Preset", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Main matter begins at", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Appendix begins at", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Back matter begins at", exact: true })).toBeVisible();
+
+    await numberPages.uncheck();
+    await expectToc(window, curvesPlain);
+    for (const title of ["Curves", "Plane curves", "Linear algebra"]) {
+      await expect(contents(window).getByRole("button", { name: title, exact: true })).toHaveCount(1);
+    }
+
+    await numberPages.check();
+    await expectToc(window, curvesNumbered);
+
+    await window.getByRole("button", { name: "Appendix begins at", exact: true }).click();
+    await chooseMenu(window, "None");
+    await expectToc(window, curvesAppendix);
+    await expect(contents(window).getByRole("button", { name: "III Linear algebra", exact: true })).toHaveCount(1);
+    await expect(contents(window).getByRole("button", { name: "III.1 Bilinear forms", exact: true })).toHaveCount(1);
+    await expect
+      .poll(async () => {
+        const meta = JSON.parse(await readFile(curvesFile(folder, "notebook.json"), "utf8")) as {
+          numbering: { appendixFrom: string | null };
+        };
+        return meta.numbering.appendixFrom;
+      })
+      .toBeNull();
+
+    await app.close();
+    app = undefined;
+    app = await launch(folder);
+    const second = await app.firstWindow();
+    await second.setViewportSize({ width: 1440, height: 1200 });
+    await second.getByRole("button", { name: "Curves and surfaces", exact: true }).click();
+    await expect(second.getByRole("textbox", { name: "Notebook title", exact: true })).toHaveValue("Curves and surfaces");
+    await expectToc(second, curvesAppendix);
+
+    const form = tocRow(second, "II.1 The first fundamental form");
+    const actions = form.getByRole("button", { name: "Page actions", exact: true });
+    await revealActions(actions, form);
+    await actions.click();
+    await chooseMenu(second, "Leave unnumbered");
+    await expectToc(second, curvesFormLeft);
+    await expect(contents(second).getByRole("button", { name: "II.1 Gaussian curvature", exact: true })).toHaveCount(1);
+    await expect(contents(second).getByRole("button", { name: "II.2 Gaussian curvature", exact: true })).toHaveCount(0);
+    await expect(contents(second).getByRole("button", { name: "Lengths and angles", exact: true })).toHaveCount(1);
+    await expect(contents(second).getByRole("button", { name: "II.1.1 Lengths and angles", exact: true })).toHaveCount(0);
   } finally {
     await app?.close();
   }
