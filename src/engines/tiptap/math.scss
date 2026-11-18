@@ -14,6 +14,15 @@
   text-indent: 0;
 }
 
+/* A short formula is shorter than a line of the reading. The view writes
+   padding above and below the ink, half of that spare room on each side.
+   The formula is not given the leading of a paragraph. The source, when it
+   is open, stands under this box and is not inside the padding. */
+
+.block-math-inner {
+  text-align: center;
+}
+
 .tiptap-mathematics-render mjx-container {
   font-size: 1em;
 }

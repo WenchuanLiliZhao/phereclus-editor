@@ -1,7 +1,7 @@
 /**
  * The mathematics style.
  * It spells a structured number and offers the presets a mathematics book starts from.
- * Theorem counters are not part of this stage. They must not require pages to be numbered.
+ * A statement number is the parts joined by a point. It does not require pages to be numbered.
  */
 
 import {
@@ -13,6 +13,8 @@ import {
   type PageNumber,
   type Preset,
   type PresetName,
+  type StatementKind,
+  type StatementNumber,
   type Style,
 } from "../settings.ts";
 
@@ -69,6 +71,23 @@ function formatNumber(number: PageNumber, join: string): string {
     .filter((part) => part.shown)
     .map((part) => formatNumeral(part.value, part.format))
     .join(join);
+}
+
+const statementLabels: Record<StatementKind, string> = {
+  theorem: "Theorem",
+  definition: "Definition",
+  lemma: "Lemma",
+};
+
+function formatStatementNumber(number: StatementNumber): string {
+  const join = number.join ?? ".";
+  return number.parts
+    .map((part, index) => formatNumeral(part, number.formats?.[index] ?? "arabic"))
+    .join(join);
+}
+
+function statementLabel(kind: StatementKind): string {
+  return statementLabels[kind];
 }
 
 function sameRules(left: NumberingSettings["main"], right: NumberingSettings["main"]): boolean {
@@ -131,5 +150,7 @@ export const mathematics: Style = {
   presets,
   formatNumeral,
   formatNumber,
+  formatStatementNumber,
+  statementLabel,
   matchingPreset,
 };

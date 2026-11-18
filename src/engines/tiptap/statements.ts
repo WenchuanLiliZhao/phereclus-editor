@@ -1,0 +1,208 @@
+/**
+ * Numbered statements.
+ * The block draws the head. This module reads the occurrences and inserts the node.
+ * The number is not stored on the node.
+ */
+
+import type { Editor } from "@tiptap/core";
+import { Fragment, Slice, type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
+import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { statementBody } from "../../blocks/statement/index.ts";
+import type { DocNode } from "../../document/node.ts";
+import { ENTITY_ID_ALPHABET, ENTITY_ID_LENGTH } from "../../grammar/mentions.ts";
+import type { StatementKind } from "../../numbering/index.ts";
+
+const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
+
+function isKind(value: unknown): value is StatementKind {
+  return value === "theorem" || value === "definition" || value === "lemma";
+}
+
+/**
+ * The statements of a document, in document order.
+ * A nested statement follows its parent. A statement whose kind or id is not
+ * usable is skipped, and its children are still walked.
+ */
+export function statementOccurrences(doc: DocNode): { id: string; kind: StatementKind }[] {
+  const found: { id: string; kind: StatementKind }[] = [];
+  const walk = (node: DocNode) => {
+    if (node.type === "statement") {
+      const kind = node.attrs?.kind;
+      const id = node.attrs?.id;
+      if (isKind(kind) && typeof id === "string" && id.length > 0) found.push({ id, kind });
+    }
+    for (const child of node.content ?? []) walk(child);
+  };
+  walk(doc);
+  return found;
+}
+
+function drawStatementId(): string {
+  const bytes = new Uint8Array(ENTITY_ID_LENGTH);
+  globalThis.crypto.getRandomValues(bytes);
+  let id = "";
+  for (let index = 0; index < ENTITY_ID_LENGTH; index += 1) {
+    id += ENTITY_ID_ALPHABET.charAt((bytes[index] ?? 0) % ENTITY_ID_ALPHABET.length);
+  }
+  return id;
+}
+
+function holds(tr: Transaction): boolean {
+  try {
+    tr.doc.check();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind: StatementKind): ProseNode {
+  return type.create({ kind, id: drawStatementId() }, [name.create(), paragraph.create()]);
+}
+
+/** Places the caret at the start of the name of the statement at `pos`. */
+function caretInName(tr: Transaction, pos: number): Transaction | null {
+  const node = tr.doc.nodeAt(pos);
+  if (!node || node.type.name !== "statement" || node.firstChild?.type.name !== "statementName") return null;
+  return tr.setSelection(TextSelection.create(tr.doc, pos + 2));
+}
+
+function statementTransaction(
+  state: EditorState,
+  type: NodeType,
+  name: NodeType,
+  paragraph: NodeType,
+  kind: StatementKind,
+  range?: { from: number; to: number },
+): Transaction | null {
+  const selection = state.selection;
+  if (!range && !(selection instanceof TextSelection)) {
+    const pos = selection.to;
+    const tr = caretInName(state.tr.insert(pos, statementNode(type, name, paragraph, kind)), pos);
+    return tr && holds(tr) ? tr : null;
+  }
+
+  let tr = state.tr;
+  if (range) tr = tr.delete(range.from, range.to);
+  else if (!selection.empty) {
+    if (!selection.$from.sameParent(selection.$to)) return null;
+    tr = tr.delete(selection.from, selection.to);
+  }
+
+  const at = tr.selection.$from;
+  const parent = at.parent;
+  if (!parent.isTextblock) return null;
+  const node = statementNode(type, name, paragraph, kind);
+  const start = at.before();
+  const end = at.after();
+  const left = parent.cut(0, at.parentOffset);
+  const right = parent.cut(at.parentOffset);
+  const parts: ProseNode[] = [];
+  if (left.content.size > 0) parts.push(parent.type.create(parent.attrs, left.content));
+  parts.push(node);
+  if (right.content.size > 0) parts.push(parent.type.create(parent.attrs, right.content));
+
+  let pos = start;
+  if (left.content.size > 0) pos += parent.type.create(parent.attrs, left.content).nodeSize;
+  try {
+    tr.doc.replace(start, end, new Slice(Fragment.from(parts), 0, 0)).check();
+  } catch {
+    const fallback = caretInName(tr.insert(end, node), end);
+    return fallback && holds(fallback) ? fallback : null;
+  }
+  const replaced = caretInName(tr.replaceWith(start, end, Fragment.from(parts)), pos);
+  return replaced && holds(replaced) ? replaced : null;
+}
+
+/**
+ * Inserts a statement and returns its position.
+ * A slash range is deleted. An empty paragraph is replaced. Text before the
+ * slash stays, and the statement stands after it. The caret is placed in the
+ * empty name. The result is null when the schema refuses the node.
+ */
+export function insertStatement(
+  editor: Editor,
+  kind: StatementKind,
+  range?: { from: number; to: number },
+): number | null {
+  const type = editor.state.schema.nodes.statement;
+  const name = editor.state.schema.nodes.statementName;
+  const paragraph = editor.state.schema.nodes.paragraph;
+  if (!type || !name || !paragraph || !statementKinds.includes(kind)) return null;
+  const tr = statementTransaction(editor.state, type, name, paragraph, kind, range);
+  if (!tr) return null;
+  editor.view.dispatch(tr);
+  const at = editor.state.selection.$from;
+  if (at.parent.type.name !== "statementName") return null;
+  return at.before(-1);
+}
+
+const bodyTypes = new Set<string>(statementBody);
+
+function nameNode(text: string): DocNode {
+  if (text === "") return { type: "statementName" };
+  return { type: "statementName", content: [{ type: "text", text }] };
+}
+
+function extractStatements(node: DocNode): { node: DocNode | null; lifted: DocNode[] } {
+  if (node.type === "statement") return { node: null, lifted: upgradeStatement(node) };
+  if (!node.content || node.content.length === 0) return { node, lifted: [] };
+  const content: DocNode[] = [];
+  const lifted: DocNode[] = [];
+  for (const child of node.content) {
+    const part = extractStatements(child);
+    if (part.node) content.push(part.node);
+    lifted.push(...part.lifted);
+  }
+  if (content.length === 0) return { node: null, lifted };
+  return { node: { ...node, content }, lifted };
+}
+
+function upgradeStatement(node: DocNode): DocNode[] {
+  const attrs = node.attrs ?? {};
+  const nameAttr = typeof attrs.name === "string" ? attrs.name : "";
+  const children = [...(node.content ?? [])];
+  let name: DocNode;
+  let rest: DocNode[];
+  if (children[0]?.type === "statementName") {
+    name = children[0];
+    rest = children.slice(1);
+  } else {
+    name = nameNode(nameAttr);
+    rest = children;
+  }
+  const body: DocNode[] = [];
+  const after: DocNode[] = [];
+  for (const child of rest) {
+    const part = extractStatements(child);
+    if (part.node && bodyTypes.has(part.node.type)) body.push(part.node);
+    else if (part.node) after.push(part.node);
+    after.push(...part.lifted);
+  }
+  if (body.length === 0) body.push({ type: "paragraph" });
+  const statement: DocNode = {
+    type: "statement",
+    attrs: { kind: attrs.kind, id: attrs.id },
+    content: [name, ...body],
+  };
+  return [statement, ...after];
+}
+
+/**
+ * Reads a stored document into the current statement shape.
+ * A name attribute becomes the text of the name node. A block the body cannot
+ * hold, and a nested statement, move to after the statement. An empty body
+ * gains an empty paragraph. A document already in the current shape is unchanged.
+ */
+export function upgradeStatements(doc: DocNode): DocNode {
+  if (doc.type !== "doc") return doc;
+  const content = (doc.content ?? []).flatMap((child) => {
+    if (child.type === "statement") return upgradeStatement(child);
+    const part = extractStatements(child);
+    const nodes: DocNode[] = [];
+    if (part.node) nodes.push(part.node);
+    nodes.push(...part.lifted);
+    return nodes;
+  });
+  return { ...doc, content };
+}

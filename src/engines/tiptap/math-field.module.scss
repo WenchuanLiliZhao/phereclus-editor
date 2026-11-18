@@ -44,12 +44,92 @@
   color: var(--color-text-negative);
 }
 
-.block {
-  height: auto;
-  min-height: var(--control-height-medium);
-  padding-top: var(--sp-1);
-  padding-bottom: var(--sp-1);
-  line-height: normal;
+/* The source of a block formula.
+
+   It stands in the block, under the formula, and it takes a line of the
+   reading for each line of the source. The ground is the palest ground, and
+   the edge is the ordinary rule. The mirror carries the color of the source.
+   The field itself is clear, so the caret is typed over that color. */
+
+.blockShell {
+  margin-top: var(--sp-2);
+  text-align: start;
+}
+
+.blockField {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
+.mirror,
+.blockInput {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--sp-2);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--scale-box-text);
+  font-weight: inherit;
+  line-height: var(--scale-box-text-line-height);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  tab-size: 2;
+}
+
+.mirror {
+  /* The padding is inside the box, so the minimum is one line and the padding around it. */
+  min-height: calc(var(--scale-box-text) * var(--scale-box-text-line-height) + 2 * var(--sp-2));
+}
+
+.line {
+  display: block;
+  min-height: calc(var(--scale-box-text) * var(--scale-box-text-line-height));
+}
+
+.blockInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-text-primary);
+  outline: none;
+}
+
+.blockInput::placeholder {
+  color: var(--color-text-negative);
+}
+
+.blockInput::selection {
+  background: transparent;
+  color: transparent;
+}
+
+.mark {
+  background: var(--color-bg-secondary);
+}
+
+.command {
+  color: var(--color-accent);
+}
+
+.comment {
+  color: var(--color-text-tertiary);
+}
+
+.brace,
+.number {
+  color: var(--color-text-secondary);
 }
 
 .note {

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
-import { defaultNumbering } from "../../src/numbering/index.ts";
+import { defaultNumbering, defaultStatementNumbering } from "../../src/numbering/index.ts";
 import {
   NOTEBOOK_FILE,
   type NotebookMeta,
@@ -66,6 +66,7 @@ function unread(id: string): NotebookSummary {
     updated: "",
     style: "mathematics",
     numbering: defaultNumbering(),
+    statements: defaultStatementNumbering(),
   };
 }
 
@@ -79,6 +80,7 @@ async function readSummary(directory: string, id: string): Promise<NotebookSumma
       updated: meta.updated,
       style: meta.style,
       numbering: meta.numbering,
+      statements: meta.statements,
     };
   } catch {
     return unread(id);
@@ -193,5 +195,6 @@ export async function updateNotebook(
     updated: next.updated,
     style: next.style,
     numbering: next.numbering,
+    statements: next.statements,
   };
 }

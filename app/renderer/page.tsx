@@ -10,9 +10,16 @@ import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { Callout } from "../../src/components/callout/index.tsx";
 import { checkDoc } from "../../src/document/check.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
+import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
 import styles from "./page.module.scss";
 
 type Draft = { id: string; value: string };
+
+function fitField(node: HTMLTextAreaElement | null) {
+  if (!node) return;
+  node.style.height = "0px";
+  node.style.height = `${node.scrollHeight}px`;
+}
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
@@ -37,6 +44,7 @@ export function Page({
   doc,
   title,
   number,
+  statementNumbers,
   deck,
   updated,
   notebookTitle,
@@ -51,6 +59,7 @@ export function Page({
   doc: DocNode | undefined;
   title: string;
   number: string;
+  statementNumbers: ReadonlyMap<string, string>;
   deck: string;
   updated: string;
   notebookTitle: string;
@@ -64,7 +73,7 @@ export function Page({
   const [snapshot, setSnapshot] = useState<{ id: string; doc: DocNode } | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const [deckSession, setDeckSession] = useState<Draft | null>(null);
-  const titleRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const readingRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLTextAreaElement>(null);
 
@@ -83,10 +92,8 @@ export function Page({
   }
 
   useLayoutEffect(() => {
-    const node = deckRef.current;
-    if (!node) return;
-    node.style.height = "0px";
-    node.style.height = `${node.scrollHeight}px`;
+    fitField(titleRef.current);
+    fitField(deckRef.current);
   });
 
   function focusReading() {
@@ -95,7 +102,8 @@ export function Page({
   }
 
   const open = activeId !== null && shown !== null && shown.id === activeId ? shown : null;
-  const problem = open === null ? null : checkDoc(open.doc);
+  const openedDoc = open === null ? null : upgradeStatements(open.doc);
+  const problem = openedDoc === null ? null : checkDoc(openedDoc);
   const updatedAt = readUpdated(updated);
 
   const warning =
@@ -153,13 +161,14 @@ export function Page({
 
   const titleInput =
     open === null || activeId === null ? null : (
-      <input
+      <textarea
         ref={titleRef}
         className={styles.title}
         aria-label="Title"
         placeholder="Untitled"
+        rows={1}
         value={title}
-        onChange={(event) => onTitle(activeId, event.target.value)}
+        onChange={(event) => onTitle(activeId, event.target.value.replaceAll("\n", ""))}
         onFocus={() => setTitleFocused(true)}
         onBlur={() => setTitleFocused(false)}
         onKeyDown={(event) => {
@@ -194,8 +203,13 @@ export function Page({
             />
           )}
           <div ref={readingRef} data-live-reading="">
-            {open === null || activeId === null ? null : problem === null ? (
-              <TiptapEditor key={activeId} doc={open.doc} onDoc={(next) => onDoc(activeId, next)} />
+            {openedDoc === null || activeId === null ? null : problem === null ? (
+              <TiptapEditor
+                key={activeId}
+                doc={openedDoc}
+                onDoc={(next) => onDoc(activeId, next)}
+                statementNumbers={statementNumbers}
+              />
             ) : (
               <p>This page cannot be opened.</p>
             )}

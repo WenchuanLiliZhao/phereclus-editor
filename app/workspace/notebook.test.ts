@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { defaultNumbering, type BookStyle } from "../../src/numbering/index.ts";
+import { defaultNumbering, defaultStatementNumbering, type BookStyle } from "../../src/numbering/index.ts";
 import { applyNotebookPatch, formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
 
 const earlier = new Date("2026-11-13T01:00:00.000Z");
@@ -41,6 +41,19 @@ const fieldNotes = `{
       }
     ],
     "unnumbered": []
+  },
+  "statements": {
+    "within": null,
+    "theorem": {
+      "relation": "own"
+    },
+    "definition": {
+      "relation": "own"
+    },
+    "lemma": {
+      "relation": "share",
+      "with": "theorem"
+    }
   }
 }
 `;
@@ -53,6 +66,7 @@ describe("notebook metadata", () => {
       updated: earlier.toISOString(),
       style: "mathematics",
       numbering: defaultNumbering(),
+      statements: defaultStatementNumbering(),
     });
   });
 
@@ -65,6 +79,7 @@ describe("notebook metadata", () => {
       updated: later.toISOString(),
       style: "mathematics",
       numbering: created.numbering,
+      statements: created.statements,
     });
     expect(created.title).toBe("");
     expect(created.updated).toBe(earlier.toISOString());
@@ -76,6 +91,7 @@ describe("notebook metadata", () => {
     expect(kept.updated).toBe(later.toISOString());
     expect(kept.style).toBe("mathematics");
     expect(kept.numbering).toEqual(trimmed.numbering);
+    expect(kept.statements).toEqual(trimmed.statements);
   });
 
   test("stores a style and a numbering, and rejects an invalid numbering", () => {
@@ -104,6 +120,7 @@ describe("notebook metadata", () => {
       updated: earlier.toISOString(),
       style: "mathematics" as const,
       numbering: defaultNumbering(),
+      statements: defaultStatementNumbering(),
     };
     expect(formatNotebook(meta)).toBe(fieldNotes);
     expect(parseNotebook(formatNotebook(meta))).toEqual(meta);
@@ -122,6 +139,7 @@ describe("notebook metadata", () => {
       updated: "today",
       style: "mathematics",
       numbering: defaultNumbering(),
+      statements: defaultStatementNumbering(),
     });
   });
 
@@ -135,6 +153,7 @@ describe("notebook metadata", () => {
       updated: earlier.toISOString(),
       style: "mathematics",
       numbering: defaultNumbering(),
+      statements: defaultStatementNumbering(),
     });
     const saved = formatNotebook(meta);
     expect(saved.length).toBeGreaterThan(old.length);
@@ -155,7 +174,68 @@ describe("notebook metadata", () => {
       updated: "today",
       style: "mathematics",
       numbering: defaultNumbering(),
+      statements: defaultStatementNumbering(),
     });
+  });
+
+  test("keeps page numbering when statements are missing or bad", () => {
+    const numbering = { ...defaultNumbering(), enabled: true, join: "-" };
+    const base = {
+      title: "Field notes",
+      created: earlier.toISOString(),
+      updated: earlier.toISOString(),
+      numbering,
+    };
+    const missing = parseNotebook(JSON.stringify(base));
+    expect(missing.numbering.enabled).toBe(true);
+    expect(missing.numbering.join).toBe("-");
+    expect(missing.statements).toEqual(defaultStatementNumbering());
+    const bad = parseNotebook(
+      JSON.stringify({
+        ...base,
+        statements: { within: -1 },
+      }),
+    );
+    expect(bad.numbering).toEqual(missing.numbering);
+    expect(bad.statements).toEqual(defaultStatementNumbering());
+  });
+
+  test("rejects a bad statements patch and leaves the numbering", () => {
+    const created = newNotebook(earlier);
+    const numbering = created.numbering;
+    expect(() =>
+      applyNotebookPatch(created, { statements: { within: null } as never }, later),
+    ).toThrow("Invalid statements.");
+    expect(created.numbering).toEqual(numbering);
+    expect(created.numbering.enabled).toBe(false);
+    expect(() =>
+      applyNotebookPatch(
+        created,
+        { numbering: { enabled: true } as never, statements: { within: "no" } as never },
+        later,
+      ),
+    ).toThrow("Invalid numbering.");
+    expect(created.numbering).toEqual(numbering);
+  });
+
+  test("writes own, share, and sub counters in that key order", () => {
+    const created = newNotebook(earlier);
+    const text = formatNotebook({
+      ...created,
+      statements: {
+        within: 0,
+        theorem: { relation: "own" },
+        definition: { relation: "sub", of: "theorem" },
+        lemma: { relation: "share", with: "theorem" },
+      },
+    });
+    const stored = JSON.parse(text) as {
+      statements: { theorem: object; definition: object; lemma: object };
+    };
+    expect(Object.keys(stored.statements)).toEqual(["within", "theorem", "definition", "lemma"]);
+    expect(Object.keys(stored.statements.theorem)).toEqual(["relation"]);
+    expect(Object.keys(stored.statements.definition)).toEqual(["relation", "of"]);
+    expect(Object.keys(stored.statements.lemma)).toEqual(["relation", "with"]);
   });
 
   test("rejects a text that is not a notebook", () => {

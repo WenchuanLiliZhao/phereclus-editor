@@ -16,8 +16,14 @@ export function checkDoc(doc: DocNode): Error | null {
   try {
     const node = Node.fromJSON(editorSchema(), doc);
     node.check();
-    return null;
   } catch (error) {
     return error instanceof Error ? error : new Error("Invalid document.");
   }
+  if (hasNestedStatement(doc, "doc")) return new Error("A statement is nested.");
+  return null;
+}
+
+function hasNestedStatement(node: DocNode, parentType: string): boolean {
+  if (node.type === "statement" && parentType !== "doc") return true;
+  return (node.content ?? []).some((child) => hasNestedStatement(child, node.type));
 }

@@ -6,7 +6,7 @@
  */
 
 import type { DocNode } from "../src/document/node.ts";
-import type { BookStyle, NumberingSettings } from "../src/numbering/index.ts";
+import type { BookStyle, NumberingSettings, StatementNumbering } from "../src/numbering/index.ts";
 
 export type { DocNode };
 
@@ -137,15 +137,16 @@ export type NotebookMeta = {
   updated: IsoInstant;
   style: BookStyle;
   numbering: NumberingSettings;
+  statements: StatementNumbering;
 };
 
 /** The fields of a notebook's metadata a person may change. */
-export type NotebookPatch = Partial<Pick<NotebookMeta, "title" | "style" | "numbering">>;
+export type NotebookPatch = Partial<Pick<NotebookMeta, "title" | "style" | "numbering" | "statements">>;
 
 /**
  * One notebook as the home lists it. A notebook whose file cannot be read is
- * listed with an empty title, empty instants, the mathematics style, and the
- * default numbering.
+ * listed with an empty title, empty instants, the mathematics style, the
+ * default numbering, and the default statement settings.
  */
 export type NotebookSummary = NotebookMeta & { id: string };
 

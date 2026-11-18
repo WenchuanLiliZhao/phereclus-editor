@@ -5,12 +5,19 @@
  * A new page of the notebook is made from here.
  */
 
-import { useRef, type JSX, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type JSX, type KeyboardEvent } from "react";
 import { FilePlus } from "lucide-react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
+import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
 import styles from "./notebook.module.scss";
+
+function fitField(node: HTMLTextAreaElement | null) {
+  if (!node) return;
+  node.style.height = "0px";
+  node.style.height = `${node.scrollHeight}px`;
+}
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
@@ -27,6 +34,7 @@ export function NotebookView({
   title,
   updated,
   intro,
+  statementNumbers,
   onTitle,
   onIntro,
   onOpenSettings,
@@ -36,6 +44,7 @@ export function NotebookView({
   title: string;
   updated: string;
   intro: DocNode | null;
+  statementNumbers: ReadonlyMap<string, string>;
   onTitle: (notebookId: string, title: string) => void;
   onIntro: (notebookId: string, doc: DocNode) => void;
   onOpenSettings: (notebookId: string) => void;
@@ -43,6 +52,11 @@ export function NotebookView({
 }): JSX.Element {
   const updatedAt = readUpdated(updated);
   const readingRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    fitField(titleRef.current);
+  });
 
   function focusReading() {
     const root = readingRef.current?.querySelector(".ProseMirror");
@@ -55,13 +69,15 @@ export function NotebookView({
         <Sheet variant="documentation" className={styles.sheet}>
           <Masthead
             title={
-              <input
+              <textarea
                 key={notebookId}
+                ref={titleRef}
                 className={styles.title}
                 aria-label="Notebook title"
                 placeholder={UNTITLED_TITLE}
+                rows={1}
                 value={title}
-                onChange={(event) => onTitle(notebookId, event.target.value)}
+                onChange={(event) => onTitle(notebookId, event.target.value.replaceAll("\n", ""))}
                 onKeyDown={(event) => {
                   if (composing(event) || event.key !== "Enter") return;
                   event.preventDefault();
@@ -78,7 +94,12 @@ export function NotebookView({
           </div>
           {intro === null ? null : (
             <div ref={readingRef} data-live-reading="">
-              <TiptapEditor key={notebookId} doc={intro} onDoc={(doc) => onIntro(notebookId, doc)} />
+              <TiptapEditor
+                key={notebookId}
+                doc={upgradeStatements(intro)}
+                statementNumbers={statementNumbers}
+                onDoc={(doc) => onIntro(notebookId, doc)}
+              />
             </div>
           )}
           <div className={styles.command}>

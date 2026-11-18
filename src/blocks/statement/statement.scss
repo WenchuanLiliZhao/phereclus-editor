@@ -1,0 +1,112 @@
+/* The statement in the reading.
+
+   The head is the kind and the number, drawn at the start of the name. The
+   parentheses and the period are drawn here, and they are not stored. When the
+   first block of the body is a paragraph, the name floats into that line. When
+   it is not, the name stands on its own line and the period is omitted.
+
+   A paragraph inside a statement takes the voice of a paragraph of the sheet.
+   The package writes that voice for a direct child of the editor, so the same
+   properties are repeated here, where that selector does not reach. */
+
+[data-statement] {
+  margin-top: var(--article-group-gap);
+}
+
+[data-statement]:first-child {
+  margin-top: 0;
+}
+
+[data-statement] > [data-statement-name] {
+  float: left;
+  margin: 0 0.5em 0 0;
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: 700;
+  font-variant-caps: small-caps;
+  line-height: var(--scale-body-line-height);
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+}
+
+[data-statement] > [data-statement-name] .tiptap-mathematics-render {
+  font-variant-caps: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+/* A formula at the end of the name leaves a break so the caret has a line.
+   That break would push the closing parenthesis onto the next line. */
+[data-statement-name] br.ProseMirror-trailingBreak {
+  display: none;
+}
+
+[data-statement]:has(> :nth-child(2):not(p)) > [data-statement-name] {
+  float: none;
+  display: block;
+  margin: 0 0 var(--sp-3) 0;
+}
+
+[data-statement-name]:not([data-empty]) [data-testid="statement-head"]::after {
+  content: " (";
+  font-weight: 400;
+  font-variant-caps: normal;
+  letter-spacing: normal;
+}
+
+[data-statement-name]:not([data-empty])::after {
+  content: ").";
+  font-weight: 400;
+  font-variant-caps: normal;
+  letter-spacing: normal;
+}
+
+[data-statement-name][data-empty] [data-testid="statement-head"]::after {
+  content: ".";
+}
+
+[data-statement-name][data-empty][data-caret] [data-testid="statement-head"]::after {
+  content: none;
+}
+
+[data-statement-name][data-empty][data-caret]::after {
+  content: "(Name).";
+  color: var(--color-text-negative);
+  font-weight: 400;
+  font-variant-caps: normal;
+  letter-spacing: normal;
+}
+
+[data-statement]:has(> :nth-child(2):not(p)) [data-statement-name]:not([data-empty])::after {
+  content: ")";
+}
+
+[data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty] [data-testid="statement-head"]::after {
+  content: none;
+}
+
+[data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty][data-caret]::after {
+  content: "(Name)";
+}
+
+[data-live-reading] .ProseMirror [data-statement] > p {
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+  color: var(--color-text-primary);
+  margin-top: var(--sp-3);
+}
+
+[data-live-reading] .ProseMirror [data-statement] > p + p {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+[data-live-reading] .ProseMirror [data-statement] > [data-statement-name] + p {
+  margin-top: 0;
+  text-indent: 0;
+}

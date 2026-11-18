@@ -2,6 +2,7 @@
  * Walks a page tree and keeps counters.
  * It returns a structured number. It does not spell one, and it does not
  * assume that a number is the parts joined by a mark.
+ * Statement counters are kept the same way: a structured number, not a spelling.
  */
 
 import {
@@ -14,6 +15,11 @@ import {
   type NumberPart,
   type NumeralFormat,
   type PageNumber,
+  type StatementCounter,
+  type StatementKind,
+  type StatementNumber,
+  type StatementNumbering,
+  type StatementOccurrence,
 } from "./settings.ts";
 
 const numeralFormats: readonly NumeralFormat[] = ["arabic", "roman", "Roman", "alph", "Alph"];
@@ -218,4 +224,270 @@ export function numberTree(
   numberRange(main, "main", settings.main, unnumbered, numbers);
   numberRange(appendix, "appendix", settings.appendix, unnumbered, numbers);
   return numbers;
+}
+
+const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
+
+/** A section key that has not been seen. It differs from every page id. */
+const unsetKey = "\0unset";
+
+/** A section that the within map does not hold. */
+const missingKey = "\0";
+
+function isKind(value: unknown): value is StatementKind {
+  return value === "theorem" || value === "definition" || value === "lemma";
+}
+
+function copyCounter(counter: StatementCounter): StatementCounter {
+  if (counter.relation === "share") return { relation: "share", with: counter.with };
+  if (counter.relation === "sub") return { relation: "sub", of: counter.of };
+  return { relation: "own" };
+}
+
+function parseCounter(value: unknown, self: StatementKind): StatementCounter | null {
+  if (!isRecord(value)) return null;
+  if (value.relation === "own") {
+    if ("with" in value || "of" in value) return null;
+    return { relation: "own" };
+  }
+  if (value.relation === "share") {
+    if ("of" in value || !isKind(value.with) || value.with === self) return null;
+    return { relation: "share", with: value.with };
+  }
+  if (value.relation === "sub") {
+    if ("with" in value || !isKind(value.of) || value.of === self) return null;
+    return { relation: "sub", of: value.of };
+  }
+  return null;
+}
+
+function parseWithin(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+  return undefined;
+}
+
+/**
+ * Follow `with` while the counter is a share.
+ * The first own or sub is the owner. A repeated kind stops the walk.
+ */
+function resolveOwner(kind: StatementKind, settings: StatementNumbering): StatementKind {
+  let current = kind;
+  const seen = new Set<StatementKind>();
+  while (settings[current].relation === "share") {
+    if (seen.has(current)) return current;
+    seen.add(current);
+    const counter = settings[current];
+    if (counter.relation !== "share") break;
+    current = counter.with;
+  }
+  return current;
+}
+
+/** Whether a walk from any kind repeats a kind. The numbering is then not legal. */
+function shareOrSubRepeats(settings: StatementNumbering): boolean {
+  for (const start of statementKinds) {
+    const seen = new Set<StatementKind>();
+    let current: StatementKind = start;
+    for (let guard = 0; guard < statementKinds.length + 1; guard += 1) {
+      if (seen.has(current)) return true;
+      seen.add(current);
+      const counter = settings[current];
+      if (counter.relation === "own") break;
+      current = counter.relation === "share" ? counter.with : counter.of;
+    }
+  }
+  return false;
+}
+
+/**
+ * Read a statement-numbering value.
+ * The result is null when a field is missing or ill-typed, or when a share
+ * or a sub walks back onto a kind it has already visited. Unknown keys are ignored.
+ * The result is a fresh object.
+ */
+export function parseStatementNumbering(value: unknown): StatementNumbering | null {
+  if (!isRecord(value) || !("within" in value)) return null;
+  const within = parseWithin(value.within);
+  if (within === undefined) return null;
+  if (!("theorem" in value) || !("definition" in value) || !("lemma" in value)) return null;
+  const theorem = parseCounter(value.theorem, "theorem");
+  const definition = parseCounter(value.definition, "definition");
+  const lemma = parseCounter(value.lemma, "lemma");
+  if (theorem === null || definition === null || lemma === null) return null;
+  const settings: StatementNumbering = { within, theorem, definition, lemma };
+  if (shareOrSubRepeats(settings)) return null;
+  return {
+    within,
+    theorem: copyCounter(theorem),
+    definition: copyCounter(definition),
+    lemma: copyCounter(lemma),
+  };
+}
+
+/** Statement numbering for a notebook that does not store one. Each call returns a new object. */
+export function defaultStatementNumbering(): StatementNumbering {
+  return {
+    within: null,
+    theorem: { relation: "own" },
+    definition: { relation: "own" },
+    lemma: { relation: "share", with: "theorem" },
+  };
+}
+
+function sectionIndex(roots: readonly NumberNode[], depth: number): Map<string, number> {
+  const index = new Map<string, number>();
+  let next = 1;
+  const walk = (nodes: readonly NumberNode[], at: number) => {
+    for (const node of nodes) {
+      if (at === depth) {
+        index.set(node.id, next);
+        next += 1;
+      }
+      walk(node.children, at + 1);
+    }
+  };
+  walk(roots, 0);
+  return index;
+}
+
+function directDependents(owner: StatementKind, settings: StatementNumbering): StatementKind[] {
+  const found: StatementKind[] = [];
+  for (const kind of statementKinds) {
+    const counter = settings[kind];
+    if (counter.relation !== "sub") continue;
+    if (resolveOwner(counter.of, settings) === owner) found.push(kind);
+  }
+  return found;
+}
+
+function allDependents(owner: StatementKind, settings: StatementNumbering): StatementKind[] {
+  const found: StatementKind[] = [];
+  const seen = new Set<StatementKind>();
+  const queue = directDependents(owner, settings);
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === undefined || seen.has(current)) continue;
+    seen.add(current);
+    found.push(current);
+    queue.push(...directDependents(current, settings));
+  }
+  return found;
+}
+
+function ownerParts(
+  owner: StatementKind,
+  settings: StatementNumbering,
+  prefix: readonly number[],
+  registers: ReadonlyMap<StatementKind, number>,
+  seen: Set<StatementKind>,
+): number[] {
+  const counter = settings[owner];
+  const value = registers.get(owner) ?? 0;
+  if (counter.relation !== "sub" || seen.has(owner)) return [...prefix, value];
+  seen.add(owner);
+  const parent = resolveOwner(counter.of, settings);
+  return [...ownerParts(parent, settings, prefix, registers, seen), value];
+}
+
+/**
+ * The number of each statement in `occurrences`, in the order given.
+ * Shares are resolved before a register steps. A repeated id keeps the later number.
+ * The introduction is a separate call, with its own registers.
+ * When `within` is a depth and the pages are numbered, the prefix is that
+ * page's number through the depth. A page that stops one level short contributes
+ * 0 for the missing depth. The counter begins again when the page at that depth
+ * changes, or, on a shallower page, when the page itself changes.
+ */
+export function numberStatements(
+  occurrences: readonly StatementOccurrence[],
+  roots: readonly NumberNode[],
+  settings: StatementNumbering,
+  numbering?: NumberingSettings,
+): ReadonlyMap<string, StatementNumber> {
+  const registers = new Map<StatementKind, number>();
+  const keys = new Map<StatementKind, string>();
+  for (const kind of statementKinds) {
+    const owner = resolveOwner(kind, settings);
+    if (settings[owner].relation === "share") continue;
+    if (!registers.has(owner)) registers.set(owner, 0);
+    if (settings[owner].relation === "own" && !keys.has(owner)) keys.set(owner, unsetKey);
+  }
+
+  const depth = settings.within;
+  const numbered = depth !== null && numbering !== undefined && numbering.enabled;
+  const sections = depth !== null && !numbered ? sectionIndex(roots, depth) : null;
+  const pages = numbered && numbering !== undefined ? numberTree(roots, numbering) : null;
+  const numbers = new Map<string, StatementNumber>();
+  for (const occurrence of occurrences) {
+    let prefix: readonly number[] = [];
+    let prefixFormats: readonly NumeralFormat[] = [];
+    let join: string | undefined;
+    if (numbered && depth !== null && pages !== null && numbering !== undefined) {
+      const anchor = occurrence.chain.length > depth ? (occurrence.chain[depth] ?? occurrence.pageId) : occurrence.pageId;
+      const lead = indexPrefix(pages.get(occurrence.pageId) ?? null, depth, numbering);
+      prefix = lead.values;
+      prefixFormats = lead.formats;
+      join = numbering.join;
+      resetOwners(settings, registers, keys, anchor);
+    } else if (depth !== null && sections !== null) {
+      let key = missingKey;
+      prefix = [0];
+      prefixFormats = ["arabic"];
+      if (occurrence.chain.length > depth) {
+        const id = occurrence.chain[depth] ?? "";
+        const integer = sections.get(id);
+        if (integer !== undefined) {
+          key = id;
+          prefix = [integer];
+        }
+      }
+      resetOwners(settings, registers, keys, key);
+    }
+
+    const owner = resolveOwner(occurrence.kind, settings);
+    registers.set(owner, (registers.get(owner) ?? 0) + 1);
+    for (const dependent of allDependents(owner, settings)) registers.set(dependent, 0);
+    const parts = ownerParts(owner, settings, prefix, registers, new Set());
+    numbers.set(occurrence.id, {
+      kind: occurrence.kind,
+      parts,
+      formats: parts.map((_, index) => prefixFormats[index] ?? "arabic"),
+      join,
+    });
+  }
+  return numbers;
+}
+
+/** The page number through `depth`, with 0 for each depth the page does not reach. */
+function indexPrefix(
+  page: PageNumber | null,
+  depth: number,
+  numbering: NumberingSettings,
+): { values: number[]; formats: NumeralFormat[] } {
+  if (page === null) return { values: [], formats: [] };
+  const shown = page.parts.filter((part) => part.shown && part.depth <= depth);
+  const values = shown.map((part) => part.value);
+  const formats = shown.map((part) => part.format);
+  const reached = shown.reduce((deepest, part) => Math.max(deepest, part.depth), -1);
+  const rules = page.range === "appendix" ? numbering.appendix : numbering.main;
+  for (let missing = reached + 1; missing <= depth; missing += 1) {
+    values.push(0);
+    formats.push(rules[missing]?.format ?? "arabic");
+  }
+  return { values, formats };
+}
+
+function resetOwners(
+  settings: StatementNumbering,
+  registers: Map<StatementKind, number>,
+  keys: Map<StatementKind, string>,
+  key: string,
+): void {
+  for (const kind of statementKinds) {
+    if (settings[kind].relation !== "own" || keys.get(kind) === key) continue;
+    registers.set(kind, 0);
+    keys.set(kind, key);
+    for (const dependent of allDependents(kind, settings)) registers.set(dependent, 0);
+  }
 }

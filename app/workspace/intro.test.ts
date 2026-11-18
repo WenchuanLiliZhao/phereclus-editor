@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { defaultNumbering } from "../../src/numbering/index.ts";
+import { defaultNumbering, defaultStatementNumbering } from "../../src/numbering/index.ts";
 import { BODY_VERSION, INTRO_FILE, NOTEBOOK_FILE, type BodyFile } from "../contract.ts";
 import { formatBody, newBody } from "./body.ts";
 import { readIntro, writeIntro } from "./intro.ts";
@@ -52,6 +52,7 @@ describe("notebook introduction", () => {
         updated: later.toISOString(),
         style: "mathematics",
         numbering,
+        statements: defaultStatementNumbering(),
       });
       expect(await readIntro(root, id)).toEqual(body);
       expect(await readFile(join(root, id, INTRO_FILE), "utf8")).toBe(formatBody(body));

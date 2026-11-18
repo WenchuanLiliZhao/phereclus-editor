@@ -4,16 +4,21 @@
  */
 
 import type { JSX } from "react";
-import { Button, Dropdown, List, Masthead, Sheet } from "phereclus";
+import { Button, Dropdown, Masthead, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import {
-  numberTree,
+  numberStatements,
+  parseStatementNumbering,
   styleOf,
   type BookStyle,
   type LevelRule,
   type NumberingSettings,
+  type NumberNode,
   type NumeralFormat,
   type Preset,
+  type StatementCounter,
+  type StatementKind,
+  type StatementNumbering,
 } from "../../src/numbering/index.ts";
 import styles from "./notebook-settings.module.scss";
 
@@ -21,8 +26,10 @@ import styles from "./notebook-settings.module.scss";
 export type NotebookSettingsViewProps = {
   style: BookStyle;
   settings: NumberingSettings;
+  statements: StatementNumbering;
   tree: readonly PageNode[];
   onSettings: (next: NumberingSettings) => void;
+  onStatements: (next: StatementNumbering) => void;
 };
 
 const formats: readonly { value: NumeralFormat; label: string }[] = [
@@ -229,11 +236,13 @@ function LevelGroup({
               checked={rule.shownBelow}
               onChange={(shownBelow) => onRules(ruleAt(rules, index, { shownBelow }))}
             />
-            <NativeCheck
-              name="Restarts under the level above"
-              checked={rule.restarts}
-              onChange={(restarts) => onRules(ruleAt(rules, index, { restarts }))}
-            />
+            {index === 0 ? null : (
+              <NativeCheck
+                name="Restarts under the level above"
+                checked={rule.restarts}
+                onChange={(restarts) => onRules(ruleAt(rules, index, { restarts }))}
+              />
+            )}
             {canRemove ? (
               <Button
                 type="button"
@@ -260,45 +269,200 @@ function LevelGroup({
   );
 }
 
-function flatten(nodes: readonly PageNode[], depth: number): { id: string; title: string; depth: number }[] {
-  const rows: { id: string; title: string; depth: number }[] = [];
-  for (const node of nodes) {
-    rows.push({ id: node.id, title: node.title, depth });
-    rows.push(...flatten(node.children, depth + 1));
+const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
+
+function kindWord(kind: StatementKind): string {
+  if (kind === "theorem") return "Theorem";
+  if (kind === "definition") return "Definition";
+  return "Lemma";
+}
+
+function replaceCounter(
+  statements: StatementNumbering,
+  kind: StatementKind,
+  counter: StatementCounter,
+): StatementNumbering {
+  return {
+    within: statements.within,
+    theorem: kind === "theorem" ? counter : statements.theorem,
+    definition: kind === "definition" ? counter : statements.definition,
+    lemma: kind === "lemma" ? counter : statements.lemma,
+  };
+}
+
+function replaceWithin(statements: StatementNumbering, within: number | null): StatementNumbering {
+  return {
+    within,
+    theorem: statements.theorem,
+    definition: statements.definition,
+    lemma: statements.lemma,
+  };
+}
+
+function counterKey(counter: StatementCounter): string {
+  if (counter.relation === "own") return "own";
+  if (counter.relation === "share") return `share:${counter.with}`;
+  return `sub:${counter.of}`;
+}
+
+function counterLabel(counter: StatementCounter): string {
+  if (counter.relation === "own") return "Own counter";
+  if (counter.relation === "share") return `Share with ${kindWord(counter.with)}`;
+  return `Sub of ${kindWord(counter.of)}`;
+}
+
+function counterChoices(
+  statements: StatementNumbering,
+  kind: StatementKind,
+): { key: string; label: string; counter: StatementCounter }[] {
+  const candidates: StatementCounter[] = [{ relation: "own" }];
+  for (const other of statementKinds) {
+    if (other === kind) continue;
+    candidates.push({ relation: "share", with: other });
+    candidates.push({ relation: "sub", of: other });
+  }
+  const rows: { key: string; label: string; counter: StatementCounter }[] = [];
+  for (const counter of candidates) {
+    if (parseStatementNumbering(replaceCounter(statements, kind, counter)) === null) continue;
+    rows.push({ key: counterKey(counter), label: counterLabel(counter), counter });
   }
   return rows;
 }
 
-function Preview({ style, settings, tree }: { style: BookStyle; settings: NumberingSettings; tree: readonly PageNode[] }) {
-  const numbering = styleOf(style);
-  const numbers = numberTree(tree, settings);
+function deepestPage(nodes: readonly PageNode[]): number {
+  let deepest = 0;
+  const walk = (pages: readonly PageNode[], depth: number) => {
+    for (const page of pages) {
+      if (depth > deepest) deepest = depth;
+      walk(page.children, depth + 1);
+    }
+  };
+  walk(nodes, 0);
+  return deepest;
+}
+
+function depthLabel(depth: number): string {
+  return depth === 0 ? "Each root page" : `Each page at depth ${depth}`;
+}
+
+function withinDepths(tree: readonly PageNode[], within: number | null): number[] {
+  const deepest = deepestPage(tree);
+  const depths: number[] = [];
+  for (let depth = 0; depth <= deepest; depth += 1) depths.push(depth);
+  if (within !== null && within > deepest) depths.push(within);
+  return depths;
+}
+
+function schematicPlace(within: number | null): { roots: NumberNode[]; pageId: string; chain: string[] } {
+  const depth = within ?? 0;
+  const ids = Array.from({ length: depth + 1 }, (_, index) => `schematic-${index}`);
+  let node: NumberNode = { id: ids[depth] ?? "schematic-0", children: [] };
+  for (let index = depth - 1; index >= 0; index -= 1) {
+    const id = ids[index];
+    if (id === undefined) continue;
+    node = { id, children: [node] };
+  }
+  return { roots: [node], pageId: ids[depth] ?? node.id, chain: ids };
+}
+
+function schematicLine(statements: StatementNumbering, style: BookStyle, numbering: NumberingSettings): string {
+  const order: readonly StatementKind[] = ["theorem", "lemma", "definition"];
+  const place = schematicPlace(statements.within);
+  const occurrences = order.map((kind) => ({
+    id: kind,
+    kind,
+    pageId: place.pageId,
+    chain: place.chain,
+  }));
+  const numbers = numberStatements(occurrences, place.roots, statements, numbering);
+  const spelling = styleOf(style);
+  return order
+    .map((kind) => {
+      const number = numbers.get(kind);
+      const label = spelling.statementLabel(kind);
+      if (number === undefined) return label;
+      return `${label} ${spelling.formatStatementNumber(number)}`;
+    })
+    .join(", ");
+}
+
+function StatementSettings({
+  style,
+  statements,
+  numbering,
+  tree,
+  onStatements,
+}: {
+  style: BookStyle;
+  statements: StatementNumbering;
+  numbering: NumberingSettings;
+  tree: readonly PageNode[];
+  onStatements: (next: StatementNumbering) => void;
+}) {
+  const within = statements.within;
   return (
-    <List
-      label="Numbering preview"
-      items={flatten(tree, 0).map((row) => {
-        const number = numbers.get(row.id) ?? null;
-        const formatted = number === null ? "" : numbering.formatNumber(number, settings.join);
-        const title = shownTitle(row.title);
-        return {
-          id: row.id,
-          content: (
-            <div className={styles.preview} style={{ paddingLeft: `calc(var(--sp-4) * ${row.depth})` }}>
-              {formatted === "" ? (
-                title
-              ) : (
-                <>
-                  <span className={styles.number}>{formatted}</span> {title}
-                </>
-              )}
-            </div>
-          ),
-        };
+    <div className={styles.group}>
+      <div className={styles.groupName}>Statements</div>
+      <div className={styles.field}>
+        <span className={styles.fieldName}>Within</span>
+        <Dropdown
+          size="medium"
+          items={[
+            {
+              key: "book",
+              label: "Through the book",
+              selected: within === null,
+              onSelect: () => onStatements(replaceWithin(statements, null)),
+            },
+            ...withinDepths(tree, within).map((depth) => ({
+              key: `depth-${depth}`,
+              label: depthLabel(depth),
+              selected: within === depth,
+              onSelect: () => onStatements(replaceWithin(statements, depth)),
+            })),
+          ]}
+          trigger={
+            <Button type="button" variant="outlined" size="medium" aria-label="Within">
+              {within === null ? "Through the book" : depthLabel(within)}
+            </Button>
+          }
+        />
+      </div>
+      {statementKinds.map((kind) => {
+        const current = statements[kind];
+        return (
+          <div key={kind} className={styles.field}>
+            <span className={styles.fieldName}>{kindWord(kind)}</span>
+            <Dropdown
+              size="medium"
+              items={counterChoices(statements, kind).map((row) => ({
+                key: row.key,
+                label: row.label,
+                selected: row.key === counterKey(current),
+                onSelect: () => onStatements(replaceCounter(statements, kind, row.counter)),
+              }))}
+              trigger={
+                <Button type="button" variant="outlined" size="medium" aria-label={kindWord(kind)}>
+                  {counterLabel(current)}
+                </Button>
+              }
+            />
+          </div>
+        );
       })}
-    />
+      <div className={styles.line}>{schematicLine(statements, style, numbering)}</div>
+    </div>
   );
 }
 
-export function NotebookSettingsView({ style, settings, tree, onSettings }: NotebookSettingsViewProps): JSX.Element {
+export function NotebookSettingsView({
+  style,
+  settings,
+  statements,
+  tree,
+  onSettings,
+  onStatements,
+}: NotebookSettingsViewProps): JSX.Element {
   return (
     <div className={styles.folio}>
       <div className={styles.page}>
@@ -358,9 +522,15 @@ export function NotebookSettingsView({ style, settings, tree, onSettings }: Note
                     onChange={(event) => onSettings(nextSettings(settings, { join: event.target.value }))}
                   />
                 </div>
-                <Preview style={style} settings={settings} tree={tree} />
               </>
             ) : null}
+            <StatementSettings
+              style={style}
+              statements={statements}
+              numbering={settings}
+              tree={tree}
+              onStatements={onStatements}
+            />
           </div>
         </Sheet>
       </div>

@@ -54,7 +54,7 @@ export async function readIntro(root: string, notebookId: string): Promise<BodyF
 
 /**
  * Replace the introduction and mark the notebook updated.
- * The title, the style, and the numbering are left as they are.
+ * The title, the style, the numbering, and the statement settings are left as they are.
  * A document this editor cannot store is refused, and a notebook that cannot be parsed is `Unknown notebook.`
  */
 export async function writeIntro(
@@ -75,5 +75,6 @@ export async function writeIntro(
     updated: next.updated,
     style: next.style,
     numbering: next.numbering,
+    statements: next.statements,
   };
 }

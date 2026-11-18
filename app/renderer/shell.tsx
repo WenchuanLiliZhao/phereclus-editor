@@ -5,7 +5,7 @@
  * tab lists the pages moved out of one notebook.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DirectoryItem } from "phereclus";
 import {
   BODY_VERSION,
@@ -17,13 +17,20 @@ import {
   type TrashedPage,
   type WorkspaceListing,
 } from "../contract.ts";
+import { emptyDocument } from "../../src/document/node.ts";
 import { commitPendingEdit, abandonPendingEdit } from "../../src/engines/tiptap/pending.ts";
+import { statementOccurrences, upgradeStatements } from "../../src/engines/tiptap/statements.ts";
 import {
   defaultNumbering,
+  defaultStatementNumbering,
+  numberStatements,
   numberTree,
   styleOf,
   type BookStyle,
   type NumberingSettings,
+  type NumberNode,
+  type StatementNumbering,
+  type StatementOccurrence,
 } from "../../src/numbering/index.ts";
 import { movedPage } from "./tree.ts";
 import { BackForward } from "../../src/components/back-forward/index.tsx";
@@ -83,6 +90,7 @@ type PendingWrite = {
 type PendingNotebook = {
   title?: string;
   numbering?: NumberingSettings;
+  statements?: StatementNumbering;
   timer: number;
 };
 
@@ -201,12 +209,70 @@ function pageTarget(address: string): { notebookId: string; pageId: string } | n
   return { notebookId: location.notebookId, pageId: location.pageId };
 }
 
-function notebookPatch(pending: { title?: string; numbering?: NumberingSettings }): NotebookPatch | null {
+function notebookPatch(pending: {
+  title?: string;
+  numbering?: NumberingSettings;
+  statements?: StatementNumbering;
+}): NotebookPatch | null {
   const patch: NotebookPatch = {};
   if (pending.title !== undefined) patch.title = pending.title;
   if (pending.numbering !== undefined) patch.numbering = pending.numbering;
-  if (patch.title === undefined && patch.numbering === undefined) return null;
+  if (pending.statements !== undefined) patch.statements = pending.statements;
+  if (patch.title === undefined && patch.numbering === undefined && patch.statements === undefined) return null;
   return patch;
+}
+
+const noStatementNumbers: ReadonlyMap<string, string> = new Map();
+
+function numberNodes(nodes: readonly PageNode[]): NumberNode[] {
+  return nodes.map((node) => ({ id: node.id, children: numberNodes(node.children) }));
+}
+
+function sidebarAddresses(notebookId: string, nodes: readonly PageNode[]): string[] {
+  const addresses: string[] = [];
+  const walk = (pages: readonly PageNode[]) => {
+    for (const page of pages) {
+      addresses.push(pageAddress(notebookId, page.id));
+      walk(page.children);
+    }
+  };
+  walk(nodes);
+  return addresses;
+}
+
+function bookOccurrences(
+  notebookId: string,
+  nodes: readonly PageNode[],
+  docs: ReadonlyMap<string, DocNode>,
+  chain: readonly string[],
+): StatementOccurrence[] {
+  const found: StatementOccurrence[] = [];
+  for (const node of nodes) {
+    const next = [...chain, node.id];
+    const doc = docs.get(pageAddress(notebookId, node.id));
+    if (doc !== undefined) {
+      for (const mark of statementOccurrences(upgradeStatements(doc))) {
+        found.push({ id: mark.id, kind: mark.kind, pageId: node.id, chain: next });
+      }
+    }
+    found.push(...bookOccurrences(notebookId, node.children, docs, next));
+  }
+  return found;
+}
+
+function spellStatements(
+  occurrences: readonly StatementOccurrence[],
+  roots: readonly NumberNode[],
+  settings: StatementNumbering,
+  style: BookStyle,
+  numbering: NumberingSettings,
+): ReadonlyMap<string, string> {
+  const format = styleOf(style).formatStatementNumber;
+  const spelled = new Map<string, string>();
+  for (const [id, number] of numberStatements(occurrences, roots, settings, numbering)) {
+    spelled.set(id, format(number));
+  }
+  return spelled;
 }
 
 function pageNumbers(tree: readonly PageNode[], numbering: NumberingSettings, style: BookStyle): Map<string, string> {
@@ -234,6 +300,9 @@ export function Shell() {
   const notebooksEpoch = useRef(0);
   const tabIds = useRef(tabCounter(session));
   const pendingWrites = useRef(new Map<string, PendingWrite>());
+  const requestedBodies = useRef(new Map<string, number>());
+  const requestedEpoch = useRef(-1);
+  const requestedTicket = useRef(0);
   const pendingNotebooks = useRef(new Map<string, PendingNotebook>());
   const pendingIntros = useRef(new Map<string, PendingIntro>());
   const notebookWrites = useRef(new Map<string, Promise<void>>());
@@ -349,7 +418,7 @@ export function Shell() {
   }
 
   function flushPending(keep = true): Promise<void> {
-    // An open formula is stored in the document before a waiting introduction is taken.
+    // An open formula or statement name is stored in the document before a waiting introduction is taken.
     if (keep) commitPendingEdit();
     else abandonPendingEdit();
     const api = window.workspace;
@@ -439,7 +508,7 @@ export function Shell() {
     pendingWrites.current.set(page, { ...existing, patch, metaTimer });
   }
 
-  // A waiting title and a waiting numbering share one patch, so neither write replaces the other.
+  // A waiting title, numbering, and statement setting share one patch, so none of those writes replaces another.
   function scheduleNotebook(id: string, patch: NotebookPatch) {
     const existing = pendingNotebooks.current.get(id);
     if (existing !== undefined) window.clearTimeout(existing.timer);
@@ -452,9 +521,17 @@ export function Shell() {
       if (next === null) return;
       void saveNotebook(id, next, folder);
     }, writeDelay);
+    const summary = notebooks.find((notebook) => notebook.id === id);
+    const statements =
+      patch.statements !== undefined
+        ? patch.statements
+        : existing?.statements !== undefined
+          ? existing.statements
+          : summary?.statements;
     pendingNotebooks.current.set(id, {
       title: patch.title !== undefined ? patch.title : existing?.title,
       numbering: patch.numbering !== undefined ? patch.numbering : existing?.numbering,
+      statements,
       timer,
     });
   }
@@ -489,6 +566,20 @@ export function Shell() {
       return next;
     });
     scheduleNotebook(id, { numbering });
+  }
+
+  // The summary takes the statement settings at once, so the heads can show them before the write returns.
+  function applyStatements(id: string, statements: StatementNumbering) {
+    setNotebooks((current) => {
+      const index = current.findIndex((notebook) => notebook.id === id);
+      if (index < 0) return current;
+      const notebook = current[index];
+      if (notebook === undefined || notebook.statements === statements) return current;
+      const next = current.slice();
+      next[index] = { ...notebook, statements };
+      return next;
+    });
+    scheduleNotebook(id, { statements });
   }
 
   function show(page: PageRef, where: OpenWhere) {
@@ -883,6 +974,49 @@ export function Shell() {
   }, [activePageAddress, bodies]);
 
   useEffect(() => {
+    const notebookId = activeNotebookId;
+    const api = window.workspace;
+    if (notebookId === null || drawn === null || !api) return;
+    const epoch = folderEpoch.current;
+    if (requestedEpoch.current !== epoch) {
+      requestedBodies.current = new Map();
+      requestedEpoch.current = epoch;
+    }
+    for (const address of sidebarAddresses(notebookId, drawn.tree)) {
+      if (bodies.has(address) || requestedBodies.current.has(address)) continue;
+      const target = pageTarget(address);
+      if (target === null) continue;
+      const ticket = ++requestedTicket.current;
+      requestedBodies.current.set(address, ticket);
+      const finish = () => {
+        if (requestedBodies.current.get(address) === ticket) requestedBodies.current.delete(address);
+      };
+      void api.readBody(target.notebookId, target.pageId).then(
+        (body) => {
+          finish();
+          if (folderEpoch.current !== epoch) return;
+          setBodies((current) => {
+            if (current.has(address)) return current;
+            const next = new Map(current);
+            next.set(address, body.doc);
+            return next;
+          });
+        },
+        () => {
+          finish();
+          if (folderEpoch.current !== epoch) return;
+          setBodies((current) => {
+            if (current.has(address)) return current;
+            const next = new Map(current);
+            next.set(address, emptyDocument());
+            return next;
+          });
+        },
+      );
+    }
+  }, [activeNotebookId, drawn, bodies]);
+
+  useEffect(() => {
     const id = coverNotebookId;
     const api = window.workspace;
     if (id === null || !api) return;
@@ -919,7 +1053,31 @@ export function Shell() {
     activeNotebookId === null ? undefined : notebooks.find((notebook) => notebook.id === activeNotebookId);
   const bookStyle = notebookSummary?.style ?? "mathematics";
   const numbering = notebookSummary?.numbering ?? defaultNumbering();
+  const statementSettings = notebookSummary?.statements ?? defaultStatementNumbering();
   const numbers = pageNumbers(drawn?.tree ?? [], numbering, bookStyle);
+  const statementNumbers = useMemo(() => {
+    if (activeNotebookId === null || drawn === null) return noStatementNumbers;
+    const addresses = sidebarAddresses(activeNotebookId, drawn.tree);
+    if (addresses.some((address) => !bodies.has(address))) return noStatementNumbers;
+    return spellStatements(
+      bookOccurrences(activeNotebookId, drawn.tree, bodies, []),
+      numberNodes(drawn.tree),
+      statementSettings,
+      bookStyle,
+      numbering,
+    );
+  }, [activeNotebookId, drawn, bodies, statementSettings, bookStyle, numbering]);
+  const introDoc = activeNotebookId === null ? undefined : intros.get(activeNotebookId);
+  const introStatementNumbers = useMemo(() => {
+    if (introDoc === undefined) return noStatementNumbers;
+    const occurrences = statementOccurrences(upgradeStatements(introDoc)).map((mark) => ({
+      id: mark.id,
+      kind: mark.kind,
+      pageId: "",
+      chain: [] as const,
+    }));
+    return spellStatements(occurrences, [], statementSettings, bookStyle, numbering);
+  }, [introDoc, statementSettings, bookStyle, numbering]);
 
   function toggleNumbered(pageId: string) {
     if (activeNotebookId === null || notebookSummary === undefined) return;
@@ -966,6 +1124,7 @@ export function Shell() {
         title={notebookSummary?.title ?? ""}
         updated={notebookSummary?.updated ?? ""}
         intro={intros.get(notebookId) ?? null}
+        statementNumbers={introStatementNumbers}
         onTitle={onNotebookTitle}
         onIntro={onIntro}
         onOpenSettings={openNotebookSettings}
@@ -980,9 +1139,13 @@ export function Shell() {
       <NotebookSettingsView
         style={bookStyle}
         settings={numbering}
+        statements={statementSettings}
         tree={drawn?.tree ?? []}
         onSettings={(next) => {
           applyNumbering(notebookId, next);
+        }}
+        onStatements={(next) => {
+          applyStatements(notebookId, next);
         }}
       />
     );
@@ -998,6 +1161,7 @@ export function Shell() {
         parents={parents}
         trashed={trashed}
         number={numbers.get(location.pageId) ?? ""}
+        statementNumbers={statementNumbers}
         onDoc={onDoc}
         onTitle={onTitle}
         onDeck={onDeck}

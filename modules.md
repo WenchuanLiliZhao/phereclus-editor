@@ -24,7 +24,7 @@ The document is three modules.
 
 `src/engines/tiptap/` is the TipTap adapter: the extensions, the keys, and the React view. It knows a document. It does not know the folder, the shell, or IPC. It does not import the lab or a fixture. Mentions are an argument the caller passes. When the caller passes none, the view inserts none.
 
-`src/blocks/` holds one kind of block. A block knows its node. It does not know the folder, the shell, or IPC, and it does not import the engine, the lab, or a fixture. When a block needs a value the host has, the block keeps a slot and the host fills it. No kind is registered at present. A kind returns when its view is taken from the `phereclus` package, or written in that package and then imported.
+`src/blocks/` holds one kind of block. A block knows its node. It does not know the folder, the shell, or IPC, and it does not import the engine, the lab, or a fixture. When a block needs a value the host has, the block keeps a slot and the host fills it. The statement kind is registered. Its name is a child node, and its head is a decoration. The number it shows is a value the host supplies. The block does not import the engine.
 
 ## Grammar
 
@@ -34,9 +34,9 @@ The document is three modules.
 
 `src/numbering/` assigns a number to each page of a notebook. It is pure: it does not draw, and it does not read the disk. It does not import `app/`, the engine, the document, or the schema check.
 
-The core walks the page tree, divides the root pages into front matter, main matter, the appendix, and back matter, and keeps the counters. It returns a structured number, not a string, and it does not assume the parts of that number are joined. A style spells the number and offers presets. The mathematics style is the only style this stage has. `styles/index.ts` finds a style by its id. A later style is registered there. Theorem numbering, when it comes, lives in the style, and it does not require the pages to be numbered.
+The core walks the page tree, divides the root pages into front matter, main matter, the appendix, and back matter, and keeps the counters. It returns a structured number, not a string, and it does not assume the parts of that number are joined. A style spells the number and offers presets. The mathematics style is the only style this stage has. `styles/index.ts` finds a style by its id. A later style is registered there. Statement numbering lives in the core. The core returns a structured number, and the mathematics style spells it. It does not require the pages to be numbered.
 
-The contract, the workspace, and the window may import this module. The engine may import it when a later stage numbers a theorem. A design component does not import it.
+The contract, the workspace, and the window may import this module. The engine may import this module. The numbering module does not import the document. A design component does not import it.
 
 ## The product
 

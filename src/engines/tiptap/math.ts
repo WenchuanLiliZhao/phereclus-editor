@@ -7,6 +7,7 @@
 
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
+import { InputRule } from "@tiptap/core";
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
 import { Fragment, Slice, type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
@@ -49,6 +50,44 @@ function showPlaceholder(target: HTMLElement) {
   target.dataset.empty = "true";
 }
 
+/* A short formula is shorter than a line of the reading. The spare room is
+   split above and below the ink, which is the half-leading of that line when
+   the ink is the formula. The formula keeps its own height. A taller formula
+   takes no spare room. */
+function fitBlockLine(wrapper: HTMLElement, target: HTMLElement) {
+  const apply = () => {
+    if (!wrapper.isConnected) return;
+    wrapper.style.paddingTop = "";
+    wrapper.style.paddingBottom = "";
+    target.style.paddingTop = "0px";
+    target.style.paddingBottom = "0px";
+    const ink = target.querySelector("mjx-container") ?? target;
+    if (!(ink instanceof HTMLElement)) return;
+    const line = paragraphLine(wrapper);
+    const height = ink.getBoundingClientRect().height;
+    if (!(line > 0) || !(height > 0)) return;
+    const spare = Math.max(0, line - height);
+    target.style.paddingTop = `${spare / 2}px`;
+    target.style.paddingBottom = `${spare / 2}px`;
+  };
+  apply();
+  requestAnimationFrame(apply);
+}
+
+function paragraphLine(wrapper: HTMLElement): number {
+  const reading = wrapper.closest(".ProseMirror");
+  const sample = reading?.querySelector("p");
+  if (sample instanceof HTMLElement) {
+    const lead = Number.parseFloat(getComputedStyle(sample).lineHeight);
+    if (Number.isFinite(lead) && lead > 0) return lead;
+  }
+  const root = getComputedStyle(document.documentElement);
+  const size = Number.parseFloat(root.getPropertyValue("--scale-body"));
+  const ratio = Number.parseFloat(root.getPropertyValue("--scale-body-line-height"));
+  if (Number.isFinite(size) && Number.isFinite(ratio) && size > 0 && ratio > 0) return size * ratio;
+  return 0;
+}
+
 const tickets = new WeakMap<HTMLElement, number>();
 
 function readingWidth(target: HTMLElement): number | null {
@@ -72,6 +111,7 @@ function paint(wrapper: HTMLElement, target: HTMLElement, latex: string, display
     tickets.set(wrapper, (tickets.get(wrapper) ?? 0) + 1);
     showPlaceholder(target);
     wrapper.dataset.empty = "true";
+    if (displayMode) fitBlockLine(wrapper, target);
     return;
   }
   const mine = (tickets.get(wrapper) ?? 0) + 1;
@@ -83,10 +123,12 @@ function paint(wrapper: HTMLElement, target: HTMLElement, latex: string, display
       if (preview && kept(wrapper, target)) return;
       showPlaceholder(target);
       wrapper.dataset.empty = "true";
+      if (displayMode) fitBlockLine(wrapper, target);
       return;
     }
     target.replaceChildren(drawing.node);
     delete wrapper.dataset.empty;
+    if (displayMode) fitBlockLine(wrapper, target);
   };
   drawFormula(latex, displayMode, readingWidth(target), readingEm(target), place);
 }
@@ -115,9 +157,12 @@ function mathView(displayMode: boolean) {
     if (editor.isEditable) wrapper.classList.add("tiptap-mathematics-render--editable");
     wrapper.dataset.type = displayMode ? "block-math" : "inline-math";
     const target = displayMode ? document.createElement("div") : wrapper;
-    if (displayMode) {
+    const slot = displayMode ? document.createElement("div") : null;
+    if (displayMode && slot) {
       target.className = "block-math-inner";
-      wrapper.append(target);
+      slot.dataset.mathSlot = "";
+      slot.contentEditable = "false";
+      wrapper.append(target, slot);
     }
 
     const draw = (current: ProseNode, outer: readonly { spec: { latex?: unknown } }[]) => {
@@ -129,6 +174,7 @@ function mathView(displayMode: boolean) {
     };
 
     const onClick = (event: Event) => {
+      if (slot && event.target instanceof Node && slot.contains(event.target)) return;
       const pos = getPos();
       if (pos == null || !openMath) return;
       event.preventDefault();
@@ -144,6 +190,13 @@ function mathView(displayMode: boolean) {
         if (current.type.name !== node.type.name) return false;
         draw(current, outer);
         return true;
+      },
+      stopEvent(event: Event) {
+        const target = event.target;
+        return slot !== null && target instanceof Node && slot.contains(target);
+      },
+      ignoreMutation(mutation: { type: string; target: Node }) {
+        return mutation.type !== "selection" && slot !== null && slot.contains(mutation.target);
       },
       destroy() {
         wrapper.removeEventListener("click", onClick);
@@ -214,6 +267,20 @@ export const InlineMathNode = InlineMath.extend({
 export const BlockMathNode = BlockMath.extend({
   addOptions() {
     return { ...this.parent?.(), katexOptions: katexBlock };
+  },
+  addInputRules() {
+    const rules = this.parent?.() ?? [];
+    return rules.map(
+      (rule) =>
+        new InputRule({
+          find: rule.find,
+          undoable: rule.undoable,
+          handler: (props) => {
+            if (props.state.doc.resolve(props.range.from).parent.type.name === "statementName") return null;
+            return rule.handler(props);
+          },
+        }),
+    );
   },
   addNodeView() {
     return mathView(true);

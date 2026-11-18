@@ -9,7 +9,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
-import { parseBookStyle, parseNumbering } from "../../src/numbering/index.ts";
+import { parseBookStyle, parseNumbering, parseStatementNumbering } from "../../src/numbering/index.ts";
 import {
   workspaceChannels,
   workspaceEvents,
@@ -145,6 +145,12 @@ function readNotebookPatch(value: unknown): NotebookPatch {
       const numbering = parseNumbering(value.numbering);
       if (numbering === null) unknownNotebook();
       patch.numbering = numbering;
+      continue;
+    }
+    if (key === "statements") {
+      const statements = parseStatementNumbering(value.statements);
+      if (statements === null) unknownNotebook();
+      patch.statements = statements;
       continue;
     }
     unknownNotebook();

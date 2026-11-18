@@ -1,12 +1,16 @@
 /**
  * The source field of a formula.
- * It stands outside the editor element, under the formula it previews.
+ * An inline formula keeps a menu under the formula, outside the editor.
+ * A block formula keeps its field in the block, under the formula, so the
+ * field takes space in the reading. The block stops the field's keys.
  */
 
-import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import styles from "./math-field.module.scss";
 import { UNREADABLE } from "./math.ts";
+import { texTokens, type TexKind } from "./tex-source.ts";
 
 export type MathSession = {
   pos: number;
@@ -25,6 +29,66 @@ function scrollParent(node: HTMLElement): HTMLElement | null {
     current = current.parentElement;
   }
   return null;
+}
+
+function blockSlot(editor: Editor, pos: number): HTMLElement | null {
+  const dom = editor.view.nodeDOM(pos);
+  if (!(dom instanceof HTMLElement)) return null;
+  const slot = dom.querySelector("[data-math-slot]");
+  return slot instanceof HTMLElement ? slot : null;
+}
+
+const tokenClass: Record<Exclude<TexKind, "text">, string> = {
+  command: styles.command,
+  comment: styles.comment,
+  brace: styles.brace,
+  number: styles.number,
+};
+
+type Span = { start: number; end: number };
+
+function slices(text: string, at: number, span: Span | null): { text: string; marked: boolean }[] {
+  if (!span || span.end <= at || span.start >= at + text.length) return [{ text, marked: false }];
+  const from = Math.max(span.start, at) - at;
+  const to = Math.min(span.end, at + text.length) - at;
+  const parts: { text: string; marked: boolean }[] = [];
+  if (from > 0) parts.push({ text: text.slice(0, from), marked: false });
+  parts.push({ text: text.slice(from, to), marked: true });
+  if (to < text.length) parts.push({ text: text.slice(to), marked: false });
+  return parts;
+}
+
+function lineTokens(line: string, at: number, span: Span | null): ReactNode {
+  const body = line === "" ? "\u200b" : line;
+  let cursor = at;
+  const tokens = line === "" ? [{ kind: "text" as const, text: body }] : texTokens(line);
+  return tokens.flatMap((token) => {
+    const start = cursor;
+    cursor += token.text.length;
+    return slices(token.text, start, span).map((part, index) => {
+      const tone = token.kind === "text" ? "" : tokenClass[token.kind];
+      const name = part.marked ? `${tone} ${styles.mark}`.trim() : tone;
+      if (name === "") return part.text;
+      return (
+        <span key={`${start}-${index}`} className={name}>
+          {part.text}
+        </span>
+      );
+    });
+  });
+}
+
+function highlighted(source: string, span: Span | null): ReactNode {
+  let at = 0;
+  return source.split("\n").map((line, index) => {
+    const start = at;
+    at += line.length + 1;
+    return (
+      <span key={index} className={styles.line}>
+        {lineTokens(line, start, span)}
+      </span>
+    );
+  });
 }
 
 function gapOf(node: HTMLElement): number {
@@ -50,19 +114,23 @@ export function MathSource({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
-  const label = session.kind === "blockMath" ? "Block math" : "Inline math";
+  const [span, setSpan] = useState<Span | null>(null);
+  const block = session.kind === "blockMath";
+  const label = block ? "Block math" : "Inline math";
+  const slot = block ? blockSlot(editor, session.pos) : null;
 
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
+    setSpan(null);
     field.focus();
     const end = field.value.length;
     field.setSelectionRange(end, end);
-  }, [session.pos, session.kind]);
+  }, [session.pos, session.kind, slot]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!panel) return;
+    if (!panel || block) return;
     const place = () => {
       const dom = editor.view.nodeDOM(session.pos);
       if (!(dom instanceof HTMLElement)) return;
@@ -97,7 +165,13 @@ export function MathSource({
       scroller?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
     };
-  }, [editor, session.pos, error, source]);
+  }, [block, editor, session.pos, error, source]);
+
+  const remember = (node: HTMLTextAreaElement) => {
+    const start = node.selectionStart;
+    const end = node.selectionEnd;
+    setSpan(start === end ? null : { start, end });
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (composing(event)) return;
@@ -107,29 +181,65 @@ export function MathSource({
     }
   };
 
-  const fieldProps = {
-    ref: fieldRef as never,
-        className: session.kind === "blockMath" ? `${styles.field} ${styles.block}` : styles.field,
-    "aria-label": label,
-    "aria-invalid": error || undefined,
-    "data-testid": "math-source",
-    value: source,
-    placeholder: "Formula",
-    onChange: (event: { target: { value: string } }) => onSource(event.target.value),
-    onKeyDown,
-    onBlur: (event: { currentTarget: HTMLElement }) => {
-      const node = event.currentTarget;
-      if (node.isConnected) {
-        onLeave("stay");
-        return;
-      }
-      requestAnimationFrame(() => {
-        const back = document.querySelector("[data-testid='math-source']");
-        if (back instanceof HTMLElement && document.activeElement === back) return;
-        onLeave("stay");
-      });
-    },
+  const onBlur = (event: { currentTarget: HTMLElement }) => {
+    const node = event.currentTarget;
+    if (node.isConnected) {
+      onLeave("stay");
+      return;
+    }
+    requestAnimationFrame(() => {
+      const back = document.querySelector("[data-testid='math-source']");
+      if (back instanceof HTMLElement && document.activeElement === back) return;
+      onLeave("stay");
+    });
   };
+
+  const note = error ? (
+    <p className={styles.note} data-testid="math-error">
+      {UNREADABLE}
+    </p>
+  ) : null;
+
+  if (block) {
+    if (!slot) return null;
+    return createPortal(
+      <div
+        className={styles.blockShell}
+        onMouseDown={(event) => {
+          if (event.target === fieldRef.current) return;
+          event.preventDefault();
+        }}
+      >
+        <div className={styles.blockField}>
+          <pre className={styles.mirror} aria-hidden="true">
+            {highlighted(source, span)}
+          </pre>
+          <textarea
+            ref={fieldRef as never}
+            className={styles.blockInput}
+            aria-label={label}
+            aria-invalid={error || undefined}
+            data-testid="math-source"
+            value={source}
+            placeholder="Formula"
+            rows={1}
+            spellCheck={false}
+            onChange={(event) => {
+              onSource(event.target.value);
+              remember(event.target);
+            }}
+            onSelect={(event) => remember(event.currentTarget)}
+            onKeyUp={(event) => remember(event.currentTarget)}
+            onMouseUp={(event) => remember(event.currentTarget)}
+            onKeyDown={onKeyDown}
+            onBlur={onBlur}
+          />
+        </div>
+        {note}
+      </div>,
+      slot,
+    );
+  }
 
   return (
     <div
@@ -140,12 +250,20 @@ export function MathSource({
         event.preventDefault();
       }}
     >
-      {session.kind === "blockMath" ? <textarea {...fieldProps} rows={2} /> : <input {...fieldProps} type="text" />}
-      {error ? (
-        <p className={styles.note} data-testid="math-error">
-          {UNREADABLE}
-        </p>
-      ) : null}
+      <input
+        ref={fieldRef as never}
+        className={styles.field}
+        type="text"
+        aria-label={label}
+        aria-invalid={error || undefined}
+        data-testid="math-source"
+        value={source}
+        placeholder="Formula"
+        onChange={(event) => onSource(event.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={onBlur}
+      />
+      {note}
     </div>
   );
 }

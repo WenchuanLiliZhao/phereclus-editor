@@ -1,8 +1,8 @@
 /**
  * Collects each block kind.
  * A kind is a directory under this folder whose index exports `spec`.
- * No kind is registered at present. A kind returns when its view is taken
- * from the phereclus package, or written in that package and then imported.
+ * The statement kind is registered. Its name is a child node, and the number
+ * it shows is a value the host supplies.
  */
 
 import type { AnyExtension } from "@tiptap/core";

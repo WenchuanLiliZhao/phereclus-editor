@@ -29,7 +29,7 @@ The guide under `design-system/site` is the design guidance. This editor depends
 | `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
 | `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
 | `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
-| `src/blocks/` | A block of the document. No kind is registered at present. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
+| `src/blocks/` | A block of the document. The statement kind is registered. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
 | `src/grammar/` | The grammar of an id and of a mention. |
 | `src/numbering/` | The numbers of a notebook's pages. The core structures a number and does not spell it. A style spells it and offers presets. Mathematics is the only style. |
 | `app/contract.ts` | The seam between the workspace, the shell, and the window. It uses the document shape and the numbering types, and it does not define them. |
@@ -43,7 +43,7 @@ The guide under `design-system/site` is the design guidance. This editor depends
 ## Styles
 
 - Styles are SCSS. A component's styles are a module beside it. A component taken from the guide keeps `s.module.scss`. Class names in a module are camelCase.
-- The product loads the stylesheet of the `phereclus` package, which sets the values and the voice of the document, and `app/renderer/global.scss`. The harness loads `src/index.scss`. A global sheet holds the root of the document, the focus reset, and a class set by a library on an element React does not render, such as `.drag-handle`.
+- The product loads the stylesheet of the `phereclus` package, which sets the values and the voice of the document, and `app/renderer/global.scss`. The harness loads `src/index.scss`. A global sheet holds the root of the document and the focus reset.
 - A color takes a name from that stylesheet, and a length follows the sources in `design-system/site/src/style/AGENTS.md`. A declaration that leaves the spec carries the comment the spec rule requires.
 
 ## Fixtures

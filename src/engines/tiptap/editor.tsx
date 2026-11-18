@@ -1,19 +1,19 @@
 /**
  * The TipTap view shared by the lab and the product window.
- * Mentions, the slash menu, and the formula source are drawn here, outside
- * the editor element, so the editor's own keys do not take them.
+ * Mentions, the slash menu, and the formula source are drawn here, outside the
+ * editor element, so the editor's own keys do not take them.
  */
 
 import type { JSONContent } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
-import { DragHandle } from "@tiptap/extension-drag-handle";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { GripVertical } from "lucide-react";
-import { Dropdown, Icon, Search, type DropdownEntry } from "phereclus";
+import { Dropdown, Search, type DropdownEntry } from "phereclus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { publishStatementNumbers } from "../../blocks/statement/index.ts";
 import type { DocNode } from "../../document/node.ts";
+import type { StatementKind } from "../../numbering/index.ts";
+import { EditorFrame } from "./block-bars.tsx";
 import { tiptapExtensions } from "./extensions.ts";
 import { isImeKey, handleEditorKey } from "./keys.ts";
 import fieldStyles from "./math-field.module.scss";
@@ -31,35 +31,8 @@ import {
   type MathKind,
 } from "./math.ts";
 import { bindPendingEdit } from "./pending.ts";
+import { insertStatement } from "./statements.ts";
 import { storedJSON } from "./stored.ts";
-
-/* The grip.
-
-   The plugin builds the button before it is in the document. Icon reads the
-   stem from the face the button has once it is shown, so the icon is mounted
-   then. */
-
-function mountGrip(mark: HTMLElement, roots: Set<Root>, alive: { current: boolean }) {
-  let frames = 0;
-  const paint = () => {
-    if (!alive.current) return;
-    if (!mark.isConnected) {
-      frames += 1;
-      if (frames > 60) return;
-      requestAnimationFrame(paint);
-      return;
-    }
-    const root = createRoot(mark);
-    roots.add(root);
-    if (!alive.current) {
-      root.unmount();
-      roots.delete(root);
-      return;
-    }
-    root.render(<Icon icon={GripVertical} />);
-  };
-  requestAnimationFrame(paint);
-}
 
 function QuietTrigger() {
   const ref = useRef<HTMLButtonElement>(null);
@@ -79,14 +52,24 @@ const commands: { key: string; label: string; kind: MathKind }[] = [
   { key: "block", label: "Block math", kind: "blockMath" },
 ];
 
+const statementCommands: { key: string; label: string; kind: StatementKind }[] = [
+  { key: "theorem", label: "Theorem", kind: "theorem" },
+  { key: "definition", label: "Definition", kind: "definition" },
+  { key: "lemma", label: "Lemma", kind: "lemma" },
+];
+
+const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
+
 export function TiptapEditor({
   doc,
   onDoc,
   mentions = [],
+  statementNumbers = emptyStatementNumbers,
 }: {
   doc: DocNode;
   onDoc: (doc: DocNode) => void;
   mentions?: readonly { id: string }[];
+  statementNumbers?: ReadonlyMap<string, string>;
 }) {
   const onDocRef = useRef(onDoc);
   onDocRef.current = onDoc;
@@ -97,9 +80,6 @@ export function TiptapEditor({
   const [mentionOpen, setMentionOpen] = useState(false);
   const mentionRef = useRef(false);
   mentionRef.current = mentionOpen;
-  const gripRoots = useRef(new Set<Root>());
-  const gripAlive = useRef(true);
-
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashAt, setSlashAt] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -117,34 +97,15 @@ export function TiptapEditor({
   const leaving = useRef(false);
   const frame = useRef(0);
   const editorRef = useRef<Editor | null>(null);
+  const numbersRef = useRef(statementNumbers);
+  numbersRef.current = statementNumbers;
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      ...tiptapExtensions({ nodeViews: true }),
-      DragHandle.configure({
-        render() {
-          const handle = document.createElement("button");
-          handle.type = "button";
-          handle.className = "drag-handle";
-          handle.dataset.testid = "drag-handle";
-          handle.tabIndex = -1;
-          handle.setAttribute("aria-label", "Move block");
-          const mark = document.createElement("span");
-          mark.className = "drag-handle-mark";
-          mark.setAttribute("aria-hidden", "true");
-          handle.appendChild(mark);
-          // The plugin shows this only after a block is under the pointer, and
-          // until then the handle sits at the origin of its box.
-          handle.style.visibility = "hidden";
-          handle.style.pointerEvents = "none";
-          mountGrip(mark, gripRoots.current, gripAlive);
-          return handle;
-        },
-      }),
-    ],
+    extensions: tiptapExtensions({ nodeViews: true }),
     content: doc as JSONContent,
     onCreate: ({ editor: created }) => {
+      publishStatementNumbers(created, numbersRef.current);
       syncMenus(created);
     },
     onUpdate: ({ editor: updated }) => {
@@ -236,6 +197,7 @@ export function TiptapEditor({
   function begin(kind: MathKind) {
     const current = editorRef.current;
     if (!current) return;
+    if (kind === "blockMath" && current.state.selection.$from.parent.type.name === "statementName") return;
     const pos = insertMath(current, kind);
     if (pos == null) return;
     openAt(pos);
@@ -252,6 +214,19 @@ export function TiptapEditor({
     if (pos != null) openAt(pos);
   }
 
+  function chooseStatement(kind: StatementKind) {
+    const current = editorRef.current;
+    if (!current) return;
+    if (sessionRef.current) closeField("stay");
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    const pos = insertStatement(current, kind, range);
+    if (pos == null) return;
+    current.view.focus();
+  }
+
   const openAtRef = useRef(openAt);
   const closeRef = useRef(closeField);
   const abandonRef = useRef(abandonField);
@@ -261,20 +236,17 @@ export function TiptapEditor({
 
   useLayoutEffect(() => {
     const current = editorRef.current;
-    if (slashWas.current && !slashOpen && !sessionRef.current && current && !current.isDestroyed) {
+    if (
+      slashWas.current &&
+      !slashOpen &&
+      !sessionRef.current &&
+      current &&
+      !current.isDestroyed
+    ) {
       current.view.focus();
     }
     slashWas.current = slashOpen;
   }, [slashOpen]);
-
-  useEffect(() => {
-    gripAlive.current = true;
-    return () => {
-      gripAlive.current = false;
-      for (const root of gripRoots.current) root.unmount();
-      gripRoots.current.clear();
-    };
-  }, [editor]);
 
   useEffect(() => {
     bindMathOpen((pos) => openAtRef.current(pos));
@@ -290,13 +262,20 @@ export function TiptapEditor({
   }, []);
 
   useEffect(() => {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    publishStatementNumbers(current, statementNumbers);
+  }, [editor, statementNumbers]);
+
+  useEffect(() => {
     if (!editor) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isImeKey(event) && event.code === "KeyE" && event.metaKey && !event.altKey && !event.ctrlKey) {
         event.preventDefault();
         event.stopPropagation();
         if (sessionRef.current) closeField("after");
-        begin(event.shiftKey ? "blockMath" : "inlineMath");
+        const inName = editor.state.selection.$from.parent.type.name === "statementName";
+        if (!(event.shiftKey && inName)) begin(event.shiftKey ? "blockMath" : "inlineMath");
         setMentionOpen(false);
         setSlashOpen(false);
         return;
@@ -324,9 +303,21 @@ export function TiptapEditor({
     return () => editor.view.dom.removeEventListener("keydown", onKeyDown, true);
   }, [editor]);
 
-  const items: DropdownEntry[] = commands
-    .filter((command) => command.label.toLowerCase().includes(query.trim().toLowerCase()))
+  const needle = query.trim().toLowerCase();
+  const matches = (label: string) => label.toLowerCase().includes(needle);
+  const inName = editor?.state.selection.$from.parent.type.name === "statementName";
+  const mathItems = commands
+    .filter((command) => matches(command.label) && (!inName || command.kind === "inlineMath"))
     .map((command) => ({ key: command.key, label: command.label, onSelect: () => choose(command.kind) }));
+  const statementItems = inName
+    ? []
+    : statementCommands
+        .filter((command) => matches(command.label))
+        .map((command) => ({ key: command.key, label: command.label, onSelect: () => chooseStatement(command.kind) }));
+  const items: DropdownEntry[] = [...mathItems];
+  if (statementItems.length > 0) {
+    items.push({ key: "statements", label: "Statements", items: statementItems });
+  }
 
   return (
     <>
@@ -361,7 +352,9 @@ export function TiptapEditor({
           onLeave={closeField}
         />
       ) : null}
-      <EditorContent editor={editor} />
+      <EditorFrame editor={editor} editingPos={session?.kind === "blockMath" ? session.pos : null}>
+        <EditorContent editor={editor} />
+      </EditorFrame>
     </>
   );
 }

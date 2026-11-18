@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import "phereclus/style.css";
 import "./index.scss";
 import App from './App.tsx'
 

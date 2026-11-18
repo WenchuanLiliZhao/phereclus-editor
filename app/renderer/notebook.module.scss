@@ -27,13 +27,19 @@
 
 .title {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  resize: none;
+  min-height: 1lh;
   color: inherit;
   font: inherit;
   letter-spacing: inherit;
+  line-height: inherit;
   text-transform: inherit;
   background: transparent;
 

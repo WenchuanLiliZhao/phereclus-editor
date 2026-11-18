@@ -71,15 +71,6 @@ textarea {
   color: #8d1d1d;
 }
 
-/* The product window styles this control in app/renderer/global.scss.
-   The harness only clears the native button. */
-.drag-handle {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: grab;
-}
-
 .mention-menu {
   margin: 0 0 0.5rem;
   padding: 0.25rem 0;

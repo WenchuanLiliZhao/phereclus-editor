@@ -4,7 +4,14 @@
  */
 
 import type { IsoInstant, NotebookMeta, NotebookPatch } from "../contract.ts";
-import { defaultNumbering, parseBookStyle, parseNumbering } from "../../src/numbering/index.ts";
+import type { StatementCounter } from "../../src/numbering/index.ts";
+import {
+  defaultNumbering,
+  defaultStatementNumbering,
+  parseBookStyle,
+  parseNumbering,
+  parseStatementNumbering,
+} from "../../src/numbering/index.ts";
 
 function invalid(): never {
   throw new Error("Invalid notebook.");
@@ -14,11 +21,21 @@ function invalidNumbering(): never {
   throw new Error("Invalid numbering.");
 }
 
+function invalidStatements(): never {
+  throw new Error("Invalid statements.");
+}
+
+function formatCounter(counter: StatementCounter): { relation: string; with?: string; of?: string } {
+  if (counter.relation === "share") return { relation: "share", with: counter.with };
+  if (counter.relation === "sub") return { relation: "sub", of: counter.of };
+  return { relation: "own" };
+}
+
 function instant(now: Date): IsoInstant {
   return now.toISOString();
 }
 
-/** The metadata of a notebook created at `now`, with an empty title, the mathematics style, and the default numbering. */
+/** The metadata of a notebook created at `now`, with an empty title, the mathematics style, the default numbering, and the default statement settings. */
 export function newNotebook(now: Date): NotebookMeta {
   const stamp = instant(now);
   return {
@@ -27,6 +44,7 @@ export function newNotebook(now: Date): NotebookMeta {
     updated: stamp,
     style: "mathematics",
     numbering: defaultNumbering(),
+    statements: defaultStatementNumbering(),
   };
 }
 
@@ -34,6 +52,8 @@ export function newNotebook(now: Date): NotebookMeta {
  * Apply a patch and set `updated` to `now`.
  * A title is trimmed. A style is read by `parseBookStyle`.
  * A numbering that does not parse is `Invalid numbering.`
+ * A statements value that does not parse is `Invalid statements.`
+ * Numbering is checked first.
  * A field the patch does not name is left as it is.
  */
 export function applyNotebookPatch(
@@ -47,12 +67,19 @@ export function applyNotebookPatch(
     if (parsed === null) invalidNumbering();
     numbering = parsed;
   }
+  let statements = meta.statements;
+  if (patch.statements !== undefined) {
+    const parsed = parseStatementNumbering(patch.statements);
+    if (parsed === null) invalidStatements();
+    statements = parsed;
+  }
   return {
     title: patch.title === undefined ? meta.title : patch.title.trim(),
     created: meta.created,
     updated: instant(now),
     style: patch.style === undefined ? meta.style : parseBookStyle(patch.style),
     numbering,
+    statements,
   };
 }
 
@@ -61,7 +88,8 @@ export function applyNotebookPatch(
  * with string `title`, `created`, and `updated`.
  * A missing style, or a style this editor does not know, is mathematics.
  * A missing numbering, or a numbering that does not parse, is the default numbering.
- * An invalid numbering does not reject the notebook.
+ * A missing statements value, or one that does not parse, is the default statement numbering.
+ * An invalid numbering does not reject the notebook, and neither does an invalid statements value.
  */
 export function parseNotebook(text: string): NotebookMeta {
   let parsed: unknown;
@@ -77,6 +105,7 @@ export function parseNotebook(text: string): NotebookMeta {
     updated?: unknown;
     style?: unknown;
     numbering?: unknown;
+    statements?: unknown;
   };
   if (
     typeof record.title !== "string" ||
@@ -86,18 +115,20 @@ export function parseNotebook(text: string): NotebookMeta {
     invalid();
   }
   const numbering = parseNumbering(record.numbering);
+  const statements = parseStatementNumbering(record.statements);
   return {
     title: record.title,
     created: record.created,
     updated: record.updated,
     style: parseBookStyle(record.style),
     numbering: numbering === null ? defaultNumbering() : numbering,
+    statements: statements === null ? defaultStatementNumbering() : statements,
   };
 }
 
 /**
  * The text of a notebook file, with a trailing newline.
- * The keys are title, created, updated, style, and numbering, in that order.
+ * The keys are title, created, updated, style, numbering, and statements, in that order.
  */
 export function formatNotebook(meta: NotebookMeta): string {
   return (
@@ -124,6 +155,12 @@ export function formatNotebook(meta: NotebookMeta): string {
             restarts: rule.restarts,
           })),
           unnumbered: meta.numbering.unnumbered,
+        },
+        statements: {
+          within: meta.statements.within,
+          theorem: formatCounter(meta.statements.theorem),
+          definition: formatCounter(meta.statements.definition),
+          lemma: formatCounter(meta.statements.lemma),
         },
       },
       null,

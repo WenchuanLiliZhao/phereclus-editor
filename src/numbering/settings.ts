@@ -1,5 +1,5 @@
 /**
- * The numbering of a notebook, and the style that will later print it.
+ * The numbering of a notebook's pages and statements.
  * A style owns presets and the spelling of a numeral. The core does not.
  */
 
@@ -78,16 +78,67 @@ export type Preset = {
   appendix: readonly LevelRule[];
 };
 
+/** A statement this editor numbers. */
+export type StatementKind = "theorem" | "definition" | "lemma";
+
+/**
+ * How one kind takes its number.
+ * `own` keeps a register. `share` uses another kind's register.
+ * `sub` keeps a register under another kind.
+ */
+export type StatementCounter =
+  | { readonly relation: "own" }
+  | { readonly relation: "share"; readonly with: StatementKind }
+  | { readonly relation: "sub"; readonly of: StatementKind };
+
+/**
+ * The statement numbering stored with a notebook.
+ * `within` is the depth of the index, or null when the counters run through
+ * the book. At depth \(n\), a statement's number begins with the page number
+ * through that depth. A statement on a page at depth \(n-1\) has 0 in the
+ * missing place. Each kind has one counter.
+ */
+export type StatementNumbering = {
+  readonly within: number | null;
+  readonly theorem: StatementCounter;
+  readonly definition: StatementCounter;
+  readonly lemma: StatementCounter;
+};
+
+/** One statement, as much of it as numbering needs. */
+export type StatementOccurrence = {
+  readonly id: string;
+  readonly kind: StatementKind;
+  readonly pageId: string;
+  readonly chain: readonly string[];
+};
+
+/**
+ * The number of one statement, before a style spells it.
+ * `formats` spells each part. A missing format is arabic. `join` is the mark
+ * between parts. A missing join is a point. When the prefix is a page number,
+ * the leading formats and the join are that page's.
+ */
+export type StatementNumber = {
+  readonly kind: StatementKind;
+  readonly parts: readonly number[];
+  readonly formats?: readonly NumeralFormat[];
+  readonly join?: string;
+};
+
 /**
  * What a style contributes.
- * Page numbering and a later theorem numbering are separate: nothing here
- * requires pages to be numbered before a theorem can be.
+ * Page numbering and statement numbering are separate. A statement can be
+ * numbered when no page is. The core returns the structured number, and the
+ * style spells it.
  */
 export type Style = {
   id: BookStyle;
   presets: readonly Preset[];
   formatNumeral: (value: number, format: NumeralFormat) => string;
   formatNumber: (number: PageNumber, join: string) => string;
+  formatStatementNumber: (number: StatementNumber) => string;
+  statementLabel: (kind: StatementKind) => string;
   matchingPreset: (settings: NumberingSettings) => PresetName | "custom";
 };
 

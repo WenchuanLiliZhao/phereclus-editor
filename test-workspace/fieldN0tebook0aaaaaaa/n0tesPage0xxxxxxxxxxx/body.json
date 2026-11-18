@@ -11,6 +11,57 @@
             "text": "Another page."
           }
         ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "aaa"
+          }
+        ]
+      },
+      {
+        "type": "statement",
+        "attrs": {
+          "kind": "theorem",
+          "id": "dxIbrVdSQrSLXqpl3vo-u"
+        },
+        "content": [
+          {
+            "type": "statementName",
+            "content": [
+              {
+                "type": "text",
+                "text": "ssss"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "ssss"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "sssss"
+              }
+            ]
+          },
+          {
+            "type": "paragraph"
+          }
+        ]
+      },
+      {
+        "type": "paragraph"
       }
     ]
   }

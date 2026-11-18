@@ -1,31 +1,36 @@
 {
   "title": "Field notes",
   "created": "2026-11-13T01:00:00.000Z",
-  "updated": "2026-11-18T00:39:04.037Z",
+  "updated": "2026-11-18T06:17:42.695Z",
   "style": "mathematics",
   "numbering": {
     "enabled": true,
     "mainFrom": "n0tesPage0xxxxxxxxxxx",
-    "appendixFrom": "Wk3mN8pQ_1aBcDeFgHiJx",
+    "appendixFrom": "jCTX72lvrrk6vCF-M4BEz",
     "backFrom": null,
     "join": ".",
     "main": [
       {
         "format": "Roman",
         "shownBelow": true,
-        "restarts": true
+        "restarts": false
       },
       {
         "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      },
+      {
+        "format": "alph",
         "shownBelow": true,
         "restarts": true
       }
     ],
     "appendix": [
       {
-        "format": "arabic",
+        "format": "Alph",
         "shownBelow": true,
-        "restarts": true
+        "restarts": false
       },
       {
         "format": "arabic",
@@ -34,5 +39,18 @@
       }
     ],
     "unnumbered": []
+  },
+  "statements": {
+    "within": 2,
+    "theorem": {
+      "relation": "own"
+    },
+    "definition": {
+      "relation": "own"
+    },
+    "lemma": {
+      "relation": "share",
+      "with": "theorem"
+    }
   }
 }

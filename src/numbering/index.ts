@@ -1,9 +1,17 @@
 /**
- * Numbering for the pages of a notebook.
+ * Numbering for the pages of a notebook, and for its statements.
  * Callers that spell a number go through a style. The core only structures it.
  */
 
-export { defaultNumbering, numberTree, parseBookStyle, parseNumbering } from "./core.ts";
+export {
+  defaultNumbering,
+  defaultStatementNumbering,
+  numberStatements,
+  numberTree,
+  parseBookStyle,
+  parseNumbering,
+  parseStatementNumbering,
+} from "./core.ts";
 export { styleOf } from "./styles/index.ts";
 export type {
   BookStyle,
@@ -16,5 +24,10 @@ export type {
   PageNumber,
   Preset,
   PresetName,
+  StatementCounter,
+  StatementKind,
+  StatementNumber,
+  StatementNumbering,
+  StatementOccurrence,
   Style,
 } from "./settings.ts";

@@ -497,17 +497,17 @@ test("opening a page leaves the block handle hidden", async () => {
     }
     expect(Math.abs(folioBox.width - pageBox.width)).toBeLessThan(2);
     expect(Math.abs(folioBox.height - pageBox.height)).toBeLessThan(2);
-    const handle = window.getByTestId("drag-handle");
-    await expect(handle).toBeAttached();
-    await expect
-      .poll(async () => handle.evaluate((element) => getComputedStyle(element).visibility))
-      .toBe("hidden");
+    await window.evaluate(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+    });
+    await expect(window.getByTestId("block-bar")).toHaveCount(0);
   } finally {
     await app?.close();
   }
 });
 
-test("the block handle stands clear of its line", async () => {
+test("the block bar stands clear of its line", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
@@ -518,49 +518,159 @@ test("the block handle stands clear of its line", async () => {
     await sidebar(window).getByText("Overview", { exact: true }).click();
     const line = window.locator(".ProseMirror p").first();
     await expect(line).toContainText("Nunc gravida magna");
-    await line.hover();
-    const handle = window.getByRole("button", { name: "Move block" });
-    await expect(handle).toBeVisible();
+    await line.click();
+    const bar = window.locator("[data-testid='block-bar'][data-bar-depth='1']").first();
+    await expect(bar).toBeVisible();
     const place = await window.evaluate(() => {
-      const button = document.querySelector<HTMLElement>("[data-testid='drag-handle']");
-      const mark = button?.querySelector<HTMLElement>(".drag-handle-mark") ?? null;
+      const button = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-tone='strong']");
+      const ink = button?.querySelector<HTMLElement>("[data-ink]") ?? null;
       const paragraph = document.querySelector<HTMLElement>(".ProseMirror p");
       const sheet = document.querySelector<HTMLElement>("[data-sheet]");
-      if (button === null || mark === null || paragraph === null || sheet === null) return null;
-      const buttonBox = button.getBoundingClientRect();
-      const markBox = mark.getBoundingClientRect();
+      if (button === null || ink === null || paragraph === null || sheet === null) return null;
+      const probe = document.createElement("div");
+      const colorOf = (name: string) => {
+        probe.style.background = `var(${name})`;
+        document.body.append(probe);
+        const color = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return color;
+      };
+      const inkBox = ink.getBoundingClientRect();
       const lineBox = paragraph.getBoundingClientRect();
       const sheetBox = sheet.getBoundingClientRect();
-      const markStyle = getComputedStyle(mark);
+      const root = getComputedStyle(document.documentElement);
+      const inkStyle = getComputedStyle(ink);
+      const away = Number.parseFloat(root.getPropertyValue("--sp-2"));
+      const column = Number.parseFloat(root.getPropertyValue("--sp-1"));
       return {
-        gap: lineBox.left - markBox.right,
-        reach: Math.abs(buttonBox.right - lineBox.left),
-        outer: markBox.left - sheetBox.left,
-        height: markBox.height,
-        radius: markStyle.borderRadius,
-        ground: markStyle.backgroundColor,
-        edge: markStyle.borderTopWidth,
+        gap: lineBox.left - inkBox.right,
+        step: away + (column - 2),
+        ink: inkBox.width,
+        reach: button.getBoundingClientRect().width,
+        column: column + away,
+        height: Math.abs(inkBox.height - lineBox.height),
+        radius: inkStyle.borderRadius,
+        round: root.getPropertyValue("--radius-round").trim(),
+        inside: inkBox.left >= sheetBox.left - 1,
+        tone: inkStyle.backgroundColor,
+        strong: colorOf("--color-border-darken"),
       };
     });
-    if (place === null) throw new Error("The handle has no box.");
-    expect(place.gap).toBeGreaterThan(12);
-    expect(place.gap).toBeLessThan(16);
-    expect(place.reach).toBeLessThan(2);
-    expect(place.outer).toBeGreaterThan(2);
-    expect(place.outer).toBeLessThan(6);
-    expect(place.height).toBeGreaterThan(21);
-    expect(place.height).toBeLessThan(23);
-    expect(place.radius === "6px" || place.radius.startsWith("6px ")).toBe(true);
-    expect(place.ground).toBe("rgba(0, 0, 0, 0)");
-    expect(place.edge).toBe("0px");
-    const mark = handle.locator(".drag-handle-mark");
-    const markBox = await mark.boundingBox();
-    if (markBox === null) throw new Error("The grip has no box.");
-    await window.mouse.move(markBox.x + markBox.width / 2, markBox.y + markBox.height / 2);
-    await expect(handle).toBeVisible();
+    if (place === null) throw new Error("The bar has no box.");
+    expect(Math.abs(place.gap - place.step)).toBeLessThan(1.5);
+    expect(Math.abs(place.ink - 2)).toBeLessThan(0.5);
+    expect(Math.abs(place.reach - place.column)).toBeLessThan(1.5);
+    expect(place.height).toBeLessThan(1.5);
+    expect(place.radius === place.round || place.radius.startsWith(`${place.round} `)).toBe(true);
+    expect(place.inside).toBe(true);
+    expect(place.tone).toBe(place.strong);
+    const other = window.locator(".ProseMirror p").nth(1);
+    await other.hover();
+    const quiet = window.locator("[data-testid='block-bar'][data-tone='quiet'] [data-ink]");
+    await expect(quiet).toBeVisible();
+    const quietColor = await quiet.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const primary = await window.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--color-border-primary)";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+    expect(quietColor).toBe(primary);
+    expect(quietColor).not.toBe(place.tone);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a statement's block bar stands one column further left", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await window.setViewportSize({ width: 1440, height: 900 });
+    await openFieldNotes(window);
+    await sidebar(window).getByText("Overview", { exact: true }).click();
+    await expect(window.locator(".ProseMirror")).toBeVisible();
+    await expect(window.locator("[data-live-reading]")).toHaveCount(1);
+    await expect(window.locator("[data-sheet]")).toBeVisible();
+    const line = window.locator(".ProseMirror p").first();
+    await expect(line).toContainText("Nunc gravida magna");
+    await line.click({ clickCount: 3 });
+    await window.keyboard.press("ArrowRight");
+    await window.keyboard.type("/");
+    await expect(window.getByRole("menu")).toBeVisible();
+    await window.getByPlaceholder("Search").fill("Theorem");
+    await expect(window.getByRole("menuitem", { name: "Theorem", exact: true })).toBeVisible();
+    await window.keyboard.press("ArrowDown");
+    await window.keyboard.press("Enter");
+    await expect(window.locator("[data-statement-name]")).toBeVisible();
     await expect
-      .poll(async () => mark.evaluate((element) => getComputedStyle(element).backgroundColor))
-      .not.toBe("rgba(0, 0, 0, 0)");
+      .poll(() =>
+        window.evaluate(() => {
+          const node = document.getSelection()?.anchorNode ?? null;
+          const element = node instanceof Element ? node : (node?.parentElement ?? null);
+          return Boolean(element?.closest("[data-statement-name]"));
+        }),
+      )
+      .toBe(true);
+    await window.keyboard.type("Named");
+    await window.keyboard.press("Enter");
+    await window.keyboard.type("First");
+    await window.keyboard.press("Enter");
+    await window.keyboard.type("Second");
+
+    const paragraphs = window.locator("[data-statement] > p");
+    await expect(paragraphs).toHaveCount(2);
+    await test.step("the second paragraph is indented", async () => {
+      const firstIndent = await paragraphs.nth(0).evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent));
+      const secondIndent = await paragraphs.nth(1).evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent));
+      expect(secondIndent).toBeGreaterThan(firstIndent);
+    });
+
+    await paragraphs.nth(1).hover();
+    const depth1 = window.locator("[data-testid='block-bar'][data-bar-depth='1']");
+    const depth2 = window.locator("[data-testid='block-bar'][data-bar-depth='2']");
+    await expect(depth1).toHaveAttribute("aria-label", "Move statement");
+    await expect(depth2).toHaveAttribute("aria-label", "Move block");
+    const place = await window.evaluate(() => {
+      const ink1 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='1'] [data-ink]");
+      const ink2 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='2'] [data-ink]");
+      const block = [...document.querySelectorAll<HTMLElement>("[data-statement] > p")].find((paragraph) =>
+        paragraph.textContent?.includes("Second"),
+      );
+      const sheet = document.querySelector<HTMLElement>("[data-sheet]");
+      if (ink1 === null || ink2 === null || block === null || sheet === null) return null;
+      const box1 = ink1.getBoundingClientRect();
+      const box2 = ink2.getBoundingClientRect();
+      const blockBox = block.getBoundingClientRect();
+      const sheetBox = sheet.getBoundingClientRect();
+      const root = getComputedStyle(document.documentElement);
+      const inside = (ink: DOMRect) =>
+        ink.left >= sheetBox.left - 1 &&
+        ink.right <= sheetBox.right + 1 &&
+        ink.top >= sheetBox.top - 1 &&
+        ink.bottom <= sheetBox.bottom + 1;
+      const column = Number.parseFloat(root.getPropertyValue("--sp-1"));
+      return {
+        gap: box1.left - box2.right,
+        step: column + (column - 2),
+        ink1: box1.width,
+        ink2: box2.width,
+        height: Math.abs(box2.height - blockBox.height),
+        depth1Inside: inside(box1),
+        depth2Inside: inside(box2),
+      };
+    });
+    if (place === null) throw new Error("The statement bars have no box.");
+    expect(Math.abs(place.gap - place.step)).toBeLessThan(1.5);
+    expect(Math.abs(place.ink1 - 2)).toBeLessThan(0.5);
+    expect(Math.abs(place.ink2 - 2)).toBeLessThan(0.5);
+    expect(place.height).toBeLessThan(1.5);
+    expect(place.depth1Inside).toBe(true);
+    expect(place.depth2Inside).toBe(true);
   } finally {
     await app?.close();
   }

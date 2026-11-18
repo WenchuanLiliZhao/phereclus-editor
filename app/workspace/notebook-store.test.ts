@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
-import { defaultNumbering } from "../../src/numbering/index.ts";
+import { defaultNumbering, defaultStatementNumbering } from "../../src/numbering/index.ts";
 import {
   BODY_FILE,
   BODY_VERSION,
@@ -40,6 +40,7 @@ function storedMeta(title: string, created: string, updated: string) {
     updated,
     style: "mathematics" as const,
     numbering: defaultNumbering(),
+    statements: defaultStatementNumbering(),
   };
 }
 
@@ -256,6 +257,7 @@ describe("notebook store", () => {
         updated: "2026-11-13T01:00:00.000Z",
         style: "mathematics",
         numbering: defaultNumbering(),
+        statements: defaultStatementNumbering(),
       },
       {
         id: sketchId,
@@ -264,6 +266,7 @@ describe("notebook store", () => {
         updated: "2026-11-14T01:00:00.000Z",
         style: "mathematics",
         numbering: defaultNumbering(),
+        statements: defaultStatementNumbering(),
       },
       {
         id: curveId,
@@ -272,6 +275,7 @@ describe("notebook store", () => {
         updated: "2026-11-15T01:00:00.000Z",
         style: curveMeta.style,
         numbering: curveMeta.numbering,
+        statements: curveMeta.statements,
       },
     ]);
     expect(await readFile(join(fixtureRoot, sketchId, marginId, META_FILE), "utf8")).toBe(
