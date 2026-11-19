@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { parseBookStyle, parseNumbering, parseStatementNumbering } from "../../src/numbering/index.ts";
+import { parseNotation } from "../../src/notation/notation.ts";
 import {
   workspaceChannels,
   workspaceEvents,
@@ -151,6 +152,12 @@ function readNotebookPatch(value: unknown): NotebookPatch {
       const statements = parseStatementNumbering(value.statements);
       if (statements === null) unknownNotebook();
       patch.statements = statements;
+      continue;
+    }
+    if (key === "notation") {
+      const notation = parseNotation(value.notation);
+      if (notation === null) unknownNotebook();
+      patch.notation = notation;
       continue;
     }
     unknownNotebook();

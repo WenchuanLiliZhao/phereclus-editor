@@ -12,6 +12,7 @@ import {
   parseNumbering,
   parseStatementNumbering,
 } from "../../src/numbering/index.ts";
+import { defaultNotation, parseNotation } from "../../src/notation/notation.ts";
 
 function invalid(): never {
   throw new Error("Invalid notebook.");
@@ -23,6 +24,10 @@ function invalidNumbering(): never {
 
 function invalidStatements(): never {
   throw new Error("Invalid statements.");
+}
+
+function invalidNotation(): never {
+  throw new Error("Invalid notation.");
 }
 
 function formatCounter(counter: StatementCounter): { relation: string; with?: string; of?: string } {
@@ -45,6 +50,7 @@ export function newNotebook(now: Date): NotebookMeta {
     style: "mathematics",
     numbering: defaultNumbering(),
     statements: defaultStatementNumbering(),
+    notation: defaultNotation(),
   };
 }
 
@@ -73,6 +79,12 @@ export function applyNotebookPatch(
     if (parsed === null) invalidStatements();
     statements = parsed;
   }
+  let notation = meta.notation;
+  if (patch.notation !== undefined) {
+    const parsed = parseNotation(patch.notation);
+    if (parsed === null) invalidNotation();
+    notation = parsed;
+  }
   return {
     title: patch.title === undefined ? meta.title : patch.title.trim(),
     created: meta.created,
@@ -80,6 +92,7 @@ export function applyNotebookPatch(
     style: patch.style === undefined ? meta.style : parseBookStyle(patch.style),
     numbering,
     statements,
+    notation,
   };
 }
 
@@ -106,6 +119,7 @@ export function parseNotebook(text: string): NotebookMeta {
     style?: unknown;
     numbering?: unknown;
     statements?: unknown;
+    notation?: unknown;
   };
   if (
     typeof record.title !== "string" ||
@@ -116,6 +130,7 @@ export function parseNotebook(text: string): NotebookMeta {
   }
   const numbering = parseNumbering(record.numbering);
   const statements = parseStatementNumbering(record.statements);
+  const notation = record.notation === undefined ? defaultNotation() : parseNotation(record.notation);
   return {
     title: record.title,
     created: record.created,
@@ -123,12 +138,13 @@ export function parseNotebook(text: string): NotebookMeta {
     style: parseBookStyle(record.style),
     numbering: numbering === null ? defaultNumbering() : numbering,
     statements: statements === null ? defaultStatementNumbering() : statements,
+    notation: notation === null ? defaultNotation() : notation,
   };
 }
 
 /**
  * The text of a notebook file, with a trailing newline.
- * The keys are title, created, updated, style, numbering, and statements, in that order.
+ * The keys are title, created, updated, style, numbering, statements, and notation, in that order.
  */
 export function formatNotebook(meta: NotebookMeta): string {
   return (
@@ -161,6 +177,20 @@ export function formatNotebook(meta: NotebookMeta): string {
           theorem: formatCounter(meta.statements.theorem),
           definition: formatCounter(meta.statements.definition),
           lemma: formatCounter(meta.statements.lemma),
+        },
+        notation: {
+          environments: meta.notation.environments.map((item) => ({
+            id: item.id,
+            label: item.label,
+            description: item.description,
+            counter: formatCounter(item.counter),
+          })),
+          macros: meta.notation.macros.map((item) => ({
+            name: item.name,
+            arguments: item.arguments,
+            definition: item.definition,
+            description: item.description,
+          })),
         },
       },
       null,

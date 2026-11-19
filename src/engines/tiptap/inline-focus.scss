@@ -1,0 +1,12 @@
+/* The cursor on an inline atom, and the caret inside inline code.
+
+   An atom draws no caret, so the outline is the focus. Inline code is a mark,
+   and the caret inside it takes the same outline.
+   A selected block is not an inline atom, and it is not marked. */
+
+.ProseMirror .inline-focus {
+  // outline: 1px solid var(--blue-2);
+  background-color: var(--blue-3);
+  outline-offset: 1px;
+  border-bottom: 1px solid var(--blue-2);
+}

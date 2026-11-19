@@ -27,9 +27,18 @@ import {
   type BookStyle,
   type NumberingSettings,
   type NumberNode,
+  type ExtraStatementCounter,
   type StatementNumbering,
   type StatementOccurrence,
 } from "../../src/numbering/index.ts";
+import {
+  bindCustomLabels,
+  defaultNotation,
+  macroPreface,
+  statementKindSet,
+  type NotebookNotation,
+} from "../../src/notation/notation.ts";
+import { setFormulaMacros } from "../../src/engines/tiptap/math-face.ts";
 import { movedPage } from "./tree.ts";
 import { BackForward } from "../../src/components/back-forward/index.tsx";
 import { TabRow } from "../../src/components/tab-row/index.tsx";
@@ -89,6 +98,7 @@ type PendingNotebook = {
   title?: string;
   numbering?: NumberingSettings;
   statements?: StatementNumbering;
+  notation?: NotebookNotation;
   timer: number;
 };
 
@@ -192,12 +202,21 @@ function notebookPatch(pending: {
   title?: string;
   numbering?: NumberingSettings;
   statements?: StatementNumbering;
+  notation?: NotebookNotation;
 }): NotebookPatch | null {
   const patch: NotebookPatch = {};
   if (pending.title !== undefined) patch.title = pending.title;
   if (pending.numbering !== undefined) patch.numbering = pending.numbering;
   if (pending.statements !== undefined) patch.statements = pending.statements;
-  if (patch.title === undefined && patch.numbering === undefined && patch.statements === undefined) return null;
+  if (pending.notation !== undefined) patch.notation = pending.notation;
+  if (
+    patch.title === undefined &&
+    patch.numbering === undefined &&
+    patch.statements === undefined &&
+    patch.notation === undefined
+  ) {
+    return null;
+  }
   return patch;
 }
 
@@ -225,17 +244,18 @@ function bookOccurrences(
   nodes: readonly PageNode[],
   docs: ReadonlyMap<string, DocNode>,
   chain: readonly string[],
+  allowed: ReadonlySet<string>,
 ): StatementOccurrence[] {
   const found: StatementOccurrence[] = [];
   for (const node of nodes) {
     const next = [...chain, node.id];
     const doc = docs.get(pageAddress(notebookId, node.id));
     if (doc !== undefined) {
-      for (const mark of statementOccurrences(upgradeStatements(doc))) {
+      for (const mark of statementOccurrences(upgradeStatements(doc), allowed)) {
         found.push({ id: mark.id, kind: mark.kind, pageId: node.id, chain: next });
       }
     }
-    found.push(...bookOccurrences(notebookId, node.children, docs, next));
+    found.push(...bookOccurrences(notebookId, node.children, docs, next, allowed));
   }
   return found;
 }
@@ -246,10 +266,11 @@ function spellStatements(
   settings: StatementNumbering,
   style: BookStyle,
   numbering: NumberingSettings,
+  extras: readonly ExtraStatementCounter[] = [],
 ): ReadonlyMap<string, string> {
   const format = styleOf(style).formatStatementNumber;
   const spelled = new Map<string, string>();
-  for (const [id, number] of numberStatements(occurrences, roots, settings, numbering)) {
+  for (const [id, number] of numberStatements(occurrences, roots, settings, numbering, extras)) {
     spelled.set(id, format(number));
   }
   return spelled;
@@ -500,10 +521,17 @@ export function Shell() {
         : existing?.statements !== undefined
           ? existing.statements
           : summary?.statements;
+    const notation =
+      patch.notation !== undefined
+        ? patch.notation
+        : existing?.notation !== undefined
+          ? existing.notation
+          : summary?.notation;
     pendingNotebooks.current.set(id, {
       title: patch.title !== undefined ? patch.title : existing?.title,
       numbering: patch.numbering !== undefined ? patch.numbering : existing?.numbering,
       statements,
+      notation,
       timer,
     });
   }
@@ -552,6 +580,19 @@ export function Shell() {
       return next;
     });
     scheduleNotebook(id, { statements });
+  }
+
+  function applyNotation(id: string, notation: NotebookNotation) {
+    setNotebooks((current) => {
+      const index = current.findIndex((notebook) => notebook.id === id);
+      if (index < 0) return current;
+      const notebook = current[index];
+      if (notebook === undefined || notebook.notation === notation) return current;
+      const next = current.slice();
+      next[index] = { ...notebook, notation };
+      return next;
+    });
+    scheduleNotebook(id, { notation });
   }
 
   function show(page: PageRef, where: OpenWhere) {
@@ -986,36 +1027,41 @@ export function Shell() {
   const bookStyle = notebookSummary?.style ?? "mathematics";
   const numbering = notebookSummary?.numbering ?? defaultNumbering();
   const statementSettings = notebookSummary?.statements ?? defaultStatementNumbering();
+  const notation = notebookSummary?.notation ?? defaultNotation();
+  bindCustomLabels(notation.environments);
+  setFormulaMacros(macroPreface(notation.macros));
+  const kinds = useMemo(() => statementKindSet(notation.environments), [notation]);
   const numbers = pageNumbers(drawn?.tree ?? [], numbering, bookStyle);
   const statementNumbers = useMemo(() => {
     if (activeNotebookId === null || drawn === null) return noStatementNumbers;
     const addresses = sidebarAddresses(activeNotebookId, drawn.tree);
     if (addresses.some((address) => !bodies.has(address))) return noStatementNumbers;
     return spellStatements(
-      bookOccurrences(activeNotebookId, drawn.tree, bodies, []),
+      bookOccurrences(activeNotebookId, drawn.tree, bodies, [], kinds),
       numberNodes(drawn.tree),
       statementSettings,
       bookStyle,
       numbering,
+      notation.environments,
     );
-  }, [activeNotebookId, drawn, bodies, statementSettings, bookStyle, numbering]);
+  }, [activeNotebookId, drawn, bodies, statementSettings, bookStyle, numbering, kinds, notation]);
   const statementTargets = useMemo(() => {
     if (activeNotebookId === null || drawn === null) return noStatementTargets;
     const addresses = sidebarAddresses(activeNotebookId, drawn.tree);
     if (addresses.some((address) => !bodies.has(address))) return noStatementTargets;
-    return notebookTargets(activeNotebookId, drawn.tree, bodies, statementNumbers);
-  }, [activeNotebookId, drawn, bodies, statementNumbers]);
+    return notebookTargets(activeNotebookId, drawn.tree, bodies, statementNumbers, kinds);
+  }, [activeNotebookId, drawn, bodies, statementNumbers, kinds]);
   const introDoc = activeNotebookId === null ? undefined : intros.get(activeNotebookId);
   const introStatementNumbers = useMemo(() => {
     if (introDoc === undefined) return noStatementNumbers;
-    const occurrences = statementOccurrences(upgradeStatements(introDoc)).map((mark) => ({
+    const occurrences = statementOccurrences(upgradeStatements(introDoc), kinds).map((mark) => ({
       id: mark.id,
       kind: mark.kind,
       pageId: "",
       chain: [] as const,
     }));
-    return spellStatements(occurrences, [], statementSettings, bookStyle, numbering);
-  }, [introDoc, statementSettings, bookStyle, numbering]);
+    return spellStatements(occurrences, [], statementSettings, bookStyle, numbering, notation.environments);
+  }, [introDoc, statementSettings, bookStyle, numbering, kinds, notation]);
 
   function toggleNumbered(pageId: string) {
     if (activeNotebookId === null || notebookSummary === undefined) return;
@@ -1073,6 +1119,7 @@ export function Shell() {
         intro={intros.get(notebookId) ?? null}
         statementNumbers={introStatementNumbers}
         statementTargets={statementTargets}
+        notation={notation}
         pageId=""
         onOpenStatement={openStatement}
         reveal={reveal}
@@ -1093,12 +1140,16 @@ export function Shell() {
         style={bookStyle}
         settings={numbering}
         statements={statementSettings}
+        notation={notation}
         tree={drawn?.tree ?? []}
         onSettings={(next) => {
           applyNumbering(notebookId, next);
         }}
         onStatements={(next) => {
           applyStatements(notebookId, next);
+        }}
+        onNotation={(next) => {
+          applyNotation(notebookId, next);
         }}
         onDelete={() => {
           void deleteNotebook(notebookId);
@@ -1118,6 +1169,7 @@ export function Shell() {
         number={numbers.get(location.pageId) ?? ""}
         statementNumbers={statementNumbers}
         statementTargets={statementTargets}
+        notation={notation}
         pageId={location.pageId}
         onOpenStatement={openStatement}
         reveal={reveal}

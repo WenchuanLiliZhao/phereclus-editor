@@ -133,6 +133,19 @@ function paint(wrapper: HTMLElement, target: HTMLElement, latex: string, display
   drawFormula(latex, displayMode, readingWidth(target), readingEm(target), place);
 }
 
+/** Draw the formulas under `root` again. A change of macros does not change the node, so the view does not draw them itself. */
+export function repaintFormulas(root: ParentNode): void {
+  const nodes = root.querySelectorAll(".tiptap-mathematics-render");
+  for (let index = 0; index < nodes.length; index += 1) {
+    const wrapper = nodes.item(index);
+    if (!(wrapper instanceof HTMLElement)) continue;
+    const display = wrapper.dataset.type === "block-math";
+    const found = display ? wrapper.querySelector(".block-math-inner") : wrapper;
+    if (!(found instanceof HTMLElement)) continue;
+    paint(wrapper, found, wrapper.getAttribute("data-latex") ?? "", display, false);
+  }
+}
+
 function previewOf(decorations: readonly { spec: { latex?: unknown } }[]): string | null {
   for (const decoration of decorations) {
     if (typeof decoration.spec.latex === "string") return decoration.spec.latex;

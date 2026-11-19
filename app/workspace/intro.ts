@@ -76,5 +76,6 @@ export async function writeIntro(
     style: next.style,
     numbering: next.numbering,
     statements: next.statements,
+    notation: next.notation,
   };
 }

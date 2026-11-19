@@ -86,8 +86,9 @@ function formatStatementNumber(number: StatementNumber): string {
     .join(join);
 }
 
-function statementLabel(kind: StatementKind): string {
-  return statementLabels[kind];
+function statementLabel(kind: string): string {
+  if (kind === "theorem" || kind === "definition" || kind === "lemma") return statementLabels[kind];
+  return kind;
 }
 
 function sameRules(left: NumberingSettings["main"], right: NumberingSettings["main"]): boolean {

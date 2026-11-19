@@ -95,18 +95,24 @@ function forbidden(rel: string, target: string): string | null {
   }
   if (
     rel.startsWith("src/numbering/") &&
+    under(target, ["app", "src/engines", "src/document", "src/components", "src/blocks", "src/lab", "fixtures", "src/grammar", "src/notation"])
+  ) {
+    return "app, the engine, the document, a design component, a block, the harness, a fixture, the grammar, or the notation";
+  }
+  if (
+    rel.startsWith("src/notation/") &&
     under(target, ["app", "src/engines", "src/document", "src/components", "src/blocks", "src/lab", "fixtures", "src/grammar"])
   ) {
     return "app, the engine, the document, a design component, a block, the harness, a fixture, or the grammar";
   }
-  if (rel === "app/contract.ts" && target !== "src/document/node" && !starts(target, "src/numbering")) {
-    return "anything other than the document shape or the numbering";
+  if (rel === "app/contract.ts" && target !== "src/document/node" && !starts(target, "src/numbering") && !starts(target, "src/notation")) {
+    return "anything other than the document shape, the numbering, or the notation";
   }
   if (
     rel.startsWith("app/renderer/") &&
-    !under(target, ["app/contract", "app/renderer", "src/components", "src/document", "src/engines", "src/numbering"])
+    !under(target, ["app/contract", "app/renderer", "src/components", "src/document", "src/engines", "src/numbering", "src/notation"])
   ) {
-    return "outside the window, the contract, the design components, the document, the engine, and the numbering";
+    return "outside the window, the contract, the design components, the document, the engine, the numbering, and the notation";
   }
   if (
     rel.startsWith("app/workspace/") &&
@@ -148,6 +154,7 @@ describe("modules", () => {
       "engines",
       "grammar",
       "lab",
+      "notation",
       "numbering",
     ]);
 

@@ -6,6 +6,7 @@
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DocNode } from "../contract.ts";
+import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
@@ -40,6 +41,7 @@ export function Page({
   number,
   statementNumbers,
   statementTargets,
+  notation,
   pageId,
   onOpenStatement,
   reveal,
@@ -58,6 +60,7 @@ export function Page({
   number: string;
   statementNumbers: ReadonlyMap<string, string>;
   statementTargets: StatementTargets;
+  notation: NotebookNotation;
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
   reveal: string | null;
@@ -190,6 +193,7 @@ export function Page({
                 onDoc={(next) => onDoc(activeId, next)}
                 statementNumbers={statementNumbers}
                 statementTargets={statementTargets}
+                notation={notation}
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
                 onOpenLink={(url) => {

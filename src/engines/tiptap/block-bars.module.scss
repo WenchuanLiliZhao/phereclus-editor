@@ -1,7 +1,9 @@
 /* The bars beside a block.
 
    The ink is a rule, so it takes a border color. The quiet tone is the hover,
-   and the strong tone is the focus and the bar under the pointer. The ink is
+   and the strong tone is the focus and the bar under the pointer. The selected
+   tone is the block the reading has selected. The commented tone is the block
+   whose comment is chosen. The ink is
    2px wide and stands at the outer edge of its column. The column that
    receives the pointer is unchanged. The ends are round. A measured place is
    an inline style. */
@@ -51,4 +53,9 @@
 .bar[data-tone="selected"] .ink {
   /* Departs from the spec. The blue sets no text and no control. A rule inside the spec takes a border name. */
   background: var(--blue);
+}
+
+.bar[data-tone="commented"] .ink {
+  /* Departs from the spec. A rule takes a border name. The bar of the block whose comment is chosen takes the accent, the ink of the mark and the index of a note, so that the bar reads as the anchor of that comment. A rule inside the spec would take the strong tone, a border name, which also marks the focus and is too faint to mark the comment. */
+  background: var(--color-accent);
 }

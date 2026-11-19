@@ -11,14 +11,13 @@ import { drawStatementId } from "../../blocks/statement/id.ts";
 import { statementBody } from "../../blocks/statement/index.ts";
 import { aliasesOf, type NameRun } from "../../blocks/statement/targets.ts";
 import type { DocNode } from "../../document/node.ts";
-import type { StatementKind } from "../../numbering/index.ts";
 
 export type { NameRun, StatementTarget, StatementTargets } from "../../blocks/statement/targets.ts";
 export { publishStatementTargets, readStatementTargets } from "../../blocks/statement/targets.ts";
 
-const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
-
-function isKind(value: unknown): value is StatementKind {
+function isKind(value: unknown, allowed?: ReadonlySet<string>): value is string {
+  if (typeof value !== "string" || value.length === 0) return false;
+  if (allowed) return allowed.has(value);
   return value === "theorem" || value === "definition" || value === "lemma";
 }
 
@@ -54,16 +53,19 @@ function nameOf(node: DocNode): { name: NameRun[]; nameText: string } {
  * A nested statement follows its parent. A statement whose kind or id is not
  * usable is skipped, and its children are still walked.
  */
-export function statementOccurrences(doc: DocNode): {
+export function statementOccurrences(
+  doc: DocNode,
+  allowed?: ReadonlySet<string>,
+): {
   id: string;
-  kind: StatementKind;
+  kind: string;
   name: NameRun[];
   nameText: string;
   aliases: string[];
 }[] {
   const found: {
     id: string;
-    kind: StatementKind;
+    kind: string;
     name: NameRun[];
     nameText: string;
     aliases: string[];
@@ -72,7 +74,7 @@ export function statementOccurrences(doc: DocNode): {
     if (node.type === "statement") {
       const kind = node.attrs?.kind;
       const id = node.attrs?.id;
-      if (isKind(kind) && typeof id === "string" && id.length > 0) {
+      if (isKind(kind, allowed) && typeof id === "string" && id.length > 0) {
         found.push({ id, kind, ...nameOf(node), aliases: aliasesOf(node.attrs?.aliases) });
       }
     }
@@ -91,7 +93,7 @@ function holds(tr: Transaction): boolean {
   }
 }
 
-function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind: StatementKind): ProseNode {
+function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind: string): ProseNode {
   return type.create({ kind, id: drawStatementId() }, [name.create(), paragraph.create()]);
 }
 
@@ -107,7 +109,7 @@ function statementTransaction(
   type: NodeType,
   name: NodeType,
   paragraph: NodeType,
-  kind: StatementKind,
+  kind: string,
   range?: { from: number; to: number },
 ): Transaction | null {
   const selection = state.selection;
@@ -157,13 +159,14 @@ function statementTransaction(
  */
 export function insertStatement(
   editor: Editor,
-  kind: StatementKind,
+  kind: string,
   range?: { from: number; to: number },
+  allowed?: ReadonlySet<string>,
 ): number | null {
   const type = editor.state.schema.nodes.statement;
   const name = editor.state.schema.nodes.statementName;
   const paragraph = editor.state.schema.nodes.paragraph;
-  if (!type || !name || !paragraph || !statementKinds.includes(kind)) return null;
+  if (!type || !name || !paragraph || !isKind(kind, allowed)) return null;
   const tr = statementTransaction(editor.state, type, name, paragraph, kind, range);
   if (!tr) return null;
   editor.view.dispatch(tr);
@@ -193,11 +196,21 @@ function extractStatements(node: DocNode): { node: DocNode | null; lifted: DocNo
   return { node: { ...node, content }, lifted };
 }
 
+function commentStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const list: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === "string") list.push(entry);
+  }
+  return list;
+}
+
 function statementAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
   const next: Record<string, unknown> = { kind: attrs.kind, id: attrs.id };
   const aliases = aliasesOf(attrs.aliases);
   if (aliases.length > 0) next.aliases = aliases;
-  if (typeof attrs.comment === "string" && attrs.comment !== "") next.comment = attrs.comment;
+  const comments = commentStrings(attrs.comments);
+  if (comments.length > 0) next.comments = comments;
   return next;
 }
 
@@ -236,8 +249,8 @@ function upgradeStatement(node: DocNode): DocNode[] {
  * A name attribute becomes the text of the name node. A block the body cannot
  * hold, and a nested statement, move to after the statement. An empty body
  * gains an empty paragraph. A non-empty aliases list is kept, and an empty
- * list is not stored. A comment is kept when it is not empty. A document
- * already in the current shape is unchanged.
+ * list is not stored. A comments list is kept when it has a string, and only
+ * the string entries are kept. A document already in the current shape is unchanged.
  */
 export function upgradeStatements(doc: DocNode): DocNode {
   if (doc.type !== "doc") return doc;

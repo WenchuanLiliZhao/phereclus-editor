@@ -10,12 +10,11 @@ function text(inline: CommentInline): string {
 }
 
 describe("comment blocks", () => {
-  test("a field line stands alone and a blank line separates paragraphs", () => {
-    const blocks = parseComment("mk-tex:link lean=a.lean\n\nOne\nline\n\nTwo");
-    expect(blocks.map((block) => block.type)).toEqual(["field", "paragraph", "paragraph"]);
-    expect(blocks[0]).toEqual({ type: "field", text: "mk-tex:link lean=a.lean" });
-    expect(textOf(blocks[1])).toBe("One\nline");
-    expect(textOf(blocks[2])).toBe("Two");
+  test("a blank line separates paragraphs", () => {
+    const blocks = parseComment("One\nline\n\nTwo");
+    expect(blocks.map((block) => block.type)).toEqual(["paragraph", "paragraph"]);
+    expect(textOf(blocks[0])).toBe("One\nline");
+    expect(textOf(blocks[1])).toBe("Two");
   });
 
   test("a hyphen and a number each open one list, and the list has no second level", () => {
@@ -33,8 +32,8 @@ describe("comment blocks", () => {
   test("a display formula may run over more than one line, and an unclosed one stays text", () => {
     const closed = parseComment("$$\nx\n+ y\n$$");
     expect(closed).toEqual([{ type: "display", latex: "x\n+ y" }]);
-    const open = parseComment("$$ x\nmk-tex:link lean=a");
-    expect(open).toEqual([{ type: "paragraph", children: [{ type: "text", text: "$$ x\nmk-tex:link lean=a" }] }]);
+    const open = parseComment("$$ x\nstill open");
+    expect(open).toEqual([{ type: "paragraph", children: [{ type: "text", text: "$$ x\nstill open" }] }]);
   });
 });
 
@@ -66,9 +65,8 @@ describe("comment lines", () => {
     expect(rest).toContain("[open](https://example.org");
   });
 
-  test("the source colors a field prefix and a link target", () => {
-    const tokens = commentTokens(`mk-tex:link lean=a\nsee [Kelley](https://example.org)`);
-    expect(tokens[0]).toEqual({ kind: "field", text: "mk-tex:" });
+  test("the source colors a link target", () => {
+    const tokens = commentTokens("see [Kelley](https://example.org)");
     expect(tokens.some((token) => token.kind === "link" && token.text === "(https://example.org)")).toBe(true);
     expect(tokens.some((token) => token.kind === "link" && token.text.includes("javascript"))).toBe(false);
   });

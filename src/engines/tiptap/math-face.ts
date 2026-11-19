@@ -76,6 +76,16 @@ let ready = false;
 let tex: TeX<HTMLElement, Text, Document> | null = null;
 let chtml: CHTML<HTMLElement, Text, Document> | null = null;
 let html: ReturnType<typeof mathjax.document> | null = null;
+let preface = "";
+
+/** The notebook's macros, written in front of every formula. */
+export function setFormulaMacros(source: string): void {
+  preface = source;
+}
+
+function prepared(latex: string): string {
+  return preface === "" ? latex : `${preface}${latex}`;
+}
 
 function fontRoot(): string {
   const base = import.meta.env.BASE_URL;
@@ -157,7 +167,7 @@ function deliver(node: unknown, place: Place) {
 /** Why a source did not draw. `retry` means a face file is still due. `error` is the text MathJax reports. */
 export function formulaDiagnosis(latex: string): string {
   try {
-    const node = elementOf(engine().convert(latex, { display: false }));
+    const node = elementOf(engine().convert(prepared(latex), { display: false }));
     mountStyles();
     if (!node) return "no-node";
     if (failed(node)) return `error: ${(node.textContent ?? "").replace(/\s+/g, " ").slice(0, 160)}`;
@@ -175,7 +185,7 @@ export function formulaReads(latex: string, display: boolean): boolean {
   if (latex.trim() === "") return true;
   const options = { display };
   try {
-    const node = elementOf(engine().convert(latex, options));
+    const node = elementOf(engine().convert(prepared(latex), options));
     mountStyles();
     return node != null && !failed(node) && visible(node);
   } catch {
@@ -193,13 +203,13 @@ export function drawFormula(latex: string, display: boolean, width: number | nul
   };
   const documentMath = engine();
   try {
-    deliver(documentMath.convert(latex, options), place);
+    deliver(documentMath.convert(prepared(latex), options), place);
   } catch (error) {
     if (!isRetry(error)) {
       place({ ok: false });
       return;
     }
-    void documentMath.convertPromise(latex, options).then(
+    void documentMath.convertPromise(prepared(latex), options).then(
       (node) => deliver(node, place),
       () => place({ ok: false }),
     );

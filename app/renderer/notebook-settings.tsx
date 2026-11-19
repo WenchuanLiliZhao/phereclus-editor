@@ -1,6 +1,7 @@
 /**
  * The settings of one notebook.
- * The sheet holds the numbering of its pages. The window owns the saved value.
+ * The sheet holds the numbering of its pages, the statements it may make,
+ * and the macros its formulas may use. The window owns the saved value.
  */
 
 import { useState, type JSX, type KeyboardEvent } from "react";
@@ -8,7 +9,6 @@ import { Button, Dropdown, Masthead, Pop, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import {
   numberStatements,
-  parseStatementNumbering,
   styleOf,
   type BookStyle,
   type LevelRule,
@@ -20,6 +20,12 @@ import {
   type StatementKind,
   type StatementNumbering,
 } from "../../src/numbering/index.ts";
+import {
+  builtinEnvironments,
+  type CustomEnvironment,
+  type NotebookMacro,
+  type NotebookNotation,
+} from "../../src/notation/notation.ts";
 import styles from "./notebook-settings.module.scss";
 import warning from "./warning.module.scss";
 
@@ -32,9 +38,11 @@ export type NotebookSettingsViewProps = {
   style: BookStyle;
   settings: NumberingSettings;
   statements: StatementNumbering;
+  notation: NotebookNotation;
   tree: readonly PageNode[];
   onSettings: (next: NumberingSettings) => void;
   onStatements: (next: StatementNumbering) => void;
+  onNotation: (next: NotebookNotation) => void;
   onDelete: () => void;
 };
 
@@ -275,12 +283,10 @@ function LevelGroup({
   );
 }
 
-const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
-
-function kindWord(kind: StatementKind): string {
-  if (kind === "theorem") return "Theorem";
-  if (kind === "definition") return "Definition";
-  return "Lemma";
+function statementName(id: string, environments: readonly CustomEnvironment[]): string {
+  const builtin = builtinEnvironments.find((item) => item.id === id);
+  if (builtin !== undefined) return builtin.label;
+  return environments.find((item) => item.id === id)?.label ?? id;
 }
 
 function replaceCounter(
@@ -305,34 +311,72 @@ function replaceWithin(statements: StatementNumbering, within: number | null): S
   };
 }
 
+function releaseCounter(counter: StatementCounter, id: string): StatementCounter {
+  if (counter.relation === "share" && counter.with === id) return { relation: "own" };
+  if (counter.relation === "sub" && counter.of === id) return { relation: "own" };
+  return counter;
+}
+
 function counterKey(counter: StatementCounter): string {
   if (counter.relation === "own") return "own";
   if (counter.relation === "share") return `share:${counter.with}`;
   return `sub:${counter.of}`;
 }
 
-function counterLabel(counter: StatementCounter): string {
+function counterLabel(counter: StatementCounter, environments: readonly CustomEnvironment[]): string {
   if (counter.relation === "own") return "Own counter";
-  if (counter.relation === "share") return `Share with ${kindWord(counter.with)}`;
-  return `Sub of ${kindWord(counter.of)}`;
+  if (counter.relation === "share") return `Share with ${statementName(counter.with, environments)}`;
+  return `Sub of ${statementName(counter.of, environments)}`;
+}
+
+type CounterRow = { id: string; counter: StatementCounter };
+
+function counterRows(statements: StatementNumbering, environments: readonly CustomEnvironment[]): CounterRow[] {
+  return [
+    { id: "theorem", counter: statements.theorem },
+    { id: "definition", counter: statements.definition },
+    { id: "lemma", counter: statements.lemma },
+    ...environments.map((item) => ({ id: item.id, counter: item.counter })),
+  ];
+}
+
+function counterRepeats(rows: readonly CounterRow[]): boolean {
+  const byId = new Map(rows.map((row) => [row.id, row.counter]));
+  for (const start of rows) {
+    const seen = new Set<string>();
+    let current = start.id;
+    for (let guard = 0; guard < rows.length + 1; guard += 1) {
+      if (seen.has(current)) return true;
+      seen.add(current);
+      const counter = byId.get(current);
+      if (counter === undefined || counter.relation === "own") break;
+      const next = counter.relation === "share" ? counter.with : counter.of;
+      if (!byId.has(next)) break;
+      current = next;
+    }
+  }
+  return false;
 }
 
 function counterChoices(
   statements: StatementNumbering,
-  kind: StatementKind,
+  environments: readonly CustomEnvironment[],
+  id: string,
 ): { key: string; label: string; counter: StatementCounter }[] {
+  const rows = counterRows(statements, environments);
   const candidates: StatementCounter[] = [{ relation: "own" }];
-  for (const other of statementKinds) {
-    if (other === kind) continue;
-    candidates.push({ relation: "share", with: other });
-    candidates.push({ relation: "sub", of: other });
+  for (const other of rows) {
+    if (other.id === id) continue;
+    candidates.push({ relation: "share", with: other.id });
+    candidates.push({ relation: "sub", of: other.id });
   }
-  const rows: { key: string; label: string; counter: StatementCounter }[] = [];
+  const found: { key: string; label: string; counter: StatementCounter }[] = [];
   for (const counter of candidates) {
-    if (parseStatementNumbering(replaceCounter(statements, kind, counter)) === null) continue;
-    rows.push({ key: counterKey(counter), label: counterLabel(counter), counter });
+    const next = rows.map((row) => (row.id === id ? { id, counter } : row));
+    if (counterRepeats(next)) continue;
+    found.push({ key: counterKey(counter), label: counterLabel(counter, environments), counter });
   }
-  return rows;
+  return found;
 }
 
 function deepestPage(nodes: readonly PageNode[]): number {
@@ -371,8 +415,13 @@ function schematicPlace(within: number | null): { roots: NumberNode[]; pageId: s
   return { roots: [node], pageId: ids[depth] ?? node.id, chain: ids };
 }
 
-function schematicLine(statements: StatementNumbering, style: BookStyle, numbering: NumberingSettings): string {
-  const order: readonly StatementKind[] = ["theorem", "lemma", "definition"];
+function schematicLine(
+  statements: StatementNumbering,
+  environments: readonly CustomEnvironment[],
+  style: BookStyle,
+  numbering: NumberingSettings,
+): string {
+  const order = ["theorem", "lemma", "definition", ...environments.map((item) => item.id)];
   const place = schematicPlace(statements.within);
   const occurrences = order.map((kind) => ({
     id: kind,
@@ -380,32 +429,101 @@ function schematicLine(statements: StatementNumbering, style: BookStyle, numberi
     pageId: place.pageId,
     chain: place.chain,
   }));
-  const numbers = numberStatements(occurrences, place.roots, statements, numbering);
+  const numbers = numberStatements(occurrences, place.roots, statements, numbering, environments);
   const spelling = styleOf(style);
   return order
     .map((kind) => {
       const number = numbers.get(kind);
-      const label = spelling.statementLabel(kind);
+      const label = statementName(kind, environments);
       if (number === undefined) return label;
       return `${label} ${spelling.formatStatementNumber(number)}`;
     })
     .join(", ");
 }
 
+function CounterMenu({
+  name,
+  current,
+  choices,
+  environments,
+  onSelect,
+}: {
+  name: string;
+  current: StatementCounter;
+  choices: { key: string; label: string; counter: StatementCounter }[];
+  environments: readonly CustomEnvironment[];
+  onSelect: (counter: StatementCounter) => void;
+}) {
+  return (
+    <Dropdown
+      size="medium"
+      items={choices.map((row) => ({
+        key: row.key,
+        label: row.label,
+        selected: row.key === counterKey(current),
+        onSelect: () => onSelect(row.counter),
+      }))}
+      trigger={
+        <Button type="button" variant="outlined" size="medium" aria-label={`${name} counter`}>
+          {counterLabel(current, environments)}
+        </Button>
+      }
+    />
+  );
+}
+
 function StatementSettings({
   style,
   statements,
+  notation,
   numbering,
   tree,
   onStatements,
+  onNotation,
 }: {
   style: BookStyle;
   statements: StatementNumbering;
+  notation: NotebookNotation;
   numbering: NumberingSettings;
   tree: readonly PageNode[];
   onStatements: (next: StatementNumbering) => void;
+  onNotation: (next: NotebookNotation) => void;
 }) {
+  const environments = notation.environments;
   const within = statements.within;
+
+  function replaceCustom(index: number, next: CustomEnvironment) {
+    onNotation({
+      environments: environments.map((item, place) => (place === index ? next : item)),
+      macros: notation.macros,
+    });
+  }
+
+  function removeCustom(id: string) {
+    const released = {
+      within: statements.within,
+      theorem: releaseCounter(statements.theorem, id),
+      definition: releaseCounter(statements.definition, id),
+      lemma: releaseCounter(statements.lemma, id),
+    };
+    if (
+      released.theorem !== statements.theorem ||
+      released.definition !== statements.definition ||
+      released.lemma !== statements.lemma
+    ) {
+      onStatements(released);
+    }
+    onNotation({
+      environments: environments
+        .filter((item) => item.id !== id)
+        .map((item) => {
+          const counter = releaseCounter(item.counter, id);
+          return counter === item.counter ? item : { ...item, counter };
+        }),
+      macros: notation.macros,
+    });
+  }
+
   return (
     <div className={styles.group}>
       <div className={styles.groupName}>Statements</div>
@@ -434,29 +552,47 @@ function StatementSettings({
           }
         />
       </div>
-      {statementKinds.map((kind) => {
-        const current = statements[kind];
-        return (
-          <div key={kind} className={styles.field}>
-            <span className={styles.fieldName}>{kindWord(kind)}</span>
-            <Dropdown
-              size="medium"
-              items={counterChoices(statements, kind).map((row) => ({
-                key: row.key,
-                label: row.label,
-                selected: row.key === counterKey(current),
-                onSelect: () => onStatements(replaceCounter(statements, kind, row.counter)),
-              }))}
-              trigger={
-                <Button type="button" variant="outlined" size="medium" aria-label={kindWord(kind)}>
-                  {counterLabel(current)}
-                </Button>
-              }
-            />
-          </div>
-        );
-      })}
-      <div className={styles.line}>{schematicLine(statements, style, numbering)}</div>
+      {builtinEnvironments.map((item) => (
+        <div key={item.id} className={styles.entry}>
+          <span className={styles.fieldName}>{item.label}</span>
+          <p className={styles.accountCopy}>{item.description}</p>
+          <CounterMenu
+            name={item.label}
+            current={statements[item.id]}
+            choices={counterChoices(statements, environments, item.id)}
+            environments={environments}
+            onSelect={(counter) => onStatements(replaceCounter(statements, item.id, counter))}
+          />
+        </div>
+      ))}
+      {environments.map((item, index) => (
+        <CustomStatementRow
+          key={item.id}
+          item={item}
+          choices={counterChoices(statements, environments, item.id)}
+          environments={environments}
+          onChange={(next) => replaceCustom(index, next)}
+          onRemove={() => removeCustom(item.id)}
+        />
+      ))}
+      <Button
+        type="button"
+        variant="outlined"
+        size="medium"
+        onClick={() => {
+          const id = freshStatementId(environments);
+          onNotation({
+            environments: [
+              ...environments,
+              { id, label: freshStatementLabel(id), description: "", counter: { relation: "own" } },
+            ],
+            macros: notation.macros,
+          });
+        }}
+      >
+        New statement
+      </Button>
+      <div className={styles.line}>{schematicLine(statements, environments, style, numbering)}</div>
     </div>
   );
 }
@@ -528,14 +664,234 @@ function NotebookDelete({ title, onDelete }: { title: string; onDelete: () => vo
   );
 }
 
+/** The next statement id. The id stays when the label changes, so a statement keeps its kind. */
+function freshStatementId(environments: readonly CustomEnvironment[]): string {
+  const used = new Set(environments.map((item) => item.id));
+  if (!used.has("statement")) return "statement";
+  let index = 2;
+  while (used.has(`statement${index}`)) index += 1;
+  return `statement${index}`;
+}
+
+function freshStatementLabel(id: string): string {
+  if (id === "statement") return "Statement";
+  return `Statement ${id.slice("statement".length)}`;
+}
+
+function CustomStatementRow({
+  item,
+  choices,
+  environments,
+  onChange,
+  onRemove,
+}: {
+  item: CustomEnvironment;
+  choices: { key: string; label: string; counter: StatementCounter }[];
+  environments: readonly CustomEnvironment[];
+  onChange: (next: CustomEnvironment) => void;
+  onRemove: () => void;
+}) {
+  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  return (
+    <div className={styles.entry}>
+      {/* Departs from the spec. The package exports no text field, so these controls are native. A rule inside the spec would use a control the package exports. */}
+      <input
+        className={styles.text}
+        type="text"
+        aria-label="Statement"
+        value={labelDraft ?? item.label}
+        onChange={(event) => {
+          const value = event.target.value.trim();
+          if (value === "") {
+            setLabelDraft(event.target.value);
+            return;
+          }
+          setLabelDraft(null);
+          if (value !== item.label) onChange({ ...item, label: value });
+        }}
+        onBlur={() => setLabelDraft(null)}
+      />
+      <textarea
+        className={styles.account}
+        aria-label="Statement account"
+        rows={2}
+        value={item.description}
+        onChange={(event) => onChange({ ...item, description: event.target.value })}
+      />
+      <CounterMenu
+        name={item.label}
+        current={item.counter}
+        choices={choices}
+        environments={environments}
+        onSelect={(counter) => onChange({ ...item, counter })}
+      />
+      <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
+        Remove
+      </Button>
+    </div>
+  );
+}
+
+/** The next macro name. A name is letters, and it is the command without a backslash. */
+function freshMacroName(macros: readonly NotebookMacro[]): string {
+  const used = new Set(macros.map((item) => item.name));
+  let name = "macro";
+  while (used.has(name)) name += "a";
+  return name;
+}
+
+function MacroRow({
+  item,
+  taken,
+  onChange,
+  onRemove,
+}: {
+  item: NotebookMacro;
+  taken: ReadonlySet<string>;
+  onChange: (next: NotebookMacro) => void;
+  onRemove: () => void;
+}) {
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [countDraft, setCountDraft] = useState<string | null>(null);
+  return (
+    <div className={styles.entry}>
+      {/* Departs from the spec. The package exports no text field, so these controls are native. A rule inside the spec would use a control the package exports. */}
+      <label className={styles.field}>
+        <span className={styles.fieldName}>Command</span>
+        <input
+          className={`${styles.text} ${styles.code}`}
+          type="text"
+          aria-label="Command"
+          placeholder="Letters, no backslash"
+          spellCheck={false}
+          value={nameDraft ?? item.name}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!/^[A-Za-z]+$/.test(value) || taken.has(value)) {
+              setNameDraft(value);
+              return;
+            }
+            setNameDraft(null);
+            onChange({ ...item, name: value });
+          }}
+          onBlur={() => setNameDraft(null)}
+        />
+      </label>
+      <label className={styles.field}>
+        <span className={styles.fieldName}>Arguments</span>
+        <input
+          className={`${styles.text} ${styles.code} ${styles.count}`}
+          type="text"
+          inputMode="numeric"
+          aria-label="Arguments"
+          placeholder="0–9"
+          spellCheck={false}
+          value={countDraft ?? String(item.arguments)}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!/^[0-9]$/.test(value)) {
+              setCountDraft(value);
+              return;
+            }
+            setCountDraft(null);
+            onChange({ ...item, arguments: Number(value) });
+          }}
+          onBlur={() => setCountDraft(null)}
+        />
+      </label>
+      <label className={styles.field}>
+        <span className={styles.fieldName}>Renders as</span>
+        <textarea
+          className={`${styles.account} ${styles.code}`}
+          aria-label="Render target"
+          placeholder="TeX, with #1 for the first argument"
+          spellCheck={false}
+          rows={2}
+          value={item.definition}
+          onChange={(event) => onChange({ ...item, definition: event.target.value })}
+        />
+      </label>
+      <label className={styles.field}>
+        <span className={styles.fieldName}>Account</span>
+        <textarea
+          className={styles.account}
+          aria-label="Macro account"
+          placeholder="What this command is"
+          rows={2}
+          value={item.description}
+          onChange={(event) => onChange({ ...item, description: event.target.value })}
+        />
+      </label>
+      <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
+        Remove
+      </Button>
+    </div>
+  );
+}
+
+function NotationSettings({
+  notation,
+  onNotation,
+}: {
+  notation: NotebookNotation;
+  onNotation: (next: NotebookNotation) => void;
+}) {
+  function replaceMacro(index: number, next: NotebookMacro) {
+    onNotation({
+      environments: notation.environments,
+      macros: notation.macros.map((item, place) => (place === index ? next : item)),
+    });
+  }
+
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupName}>Macros</div>
+      <p className={styles.line}>A macro is a command in a formula. The command, the number of arguments, and the TeX it renders as are set apart.</p>
+      {/* The command is typed in the row, so the row is keyed by its place. A key taken from the command would remount the row on each letter, and the field would lose focus. */}
+      {notation.macros.map((item, index) => (
+        <MacroRow
+          key={index}
+          item={item}
+          taken={new Set(notation.macros.filter((_, place) => place !== index).map((macro) => macro.name))}
+          onChange={(next) => replaceMacro(index, next)}
+          onRemove={() =>
+            onNotation({
+              environments: notation.environments,
+              macros: notation.macros.filter((_, place) => place !== index),
+            })
+          }
+        />
+      ))}
+      <Button
+        type="button"
+        variant="outlined"
+        size="medium"
+        onClick={() =>
+          onNotation({
+            environments: notation.environments,
+            macros: [
+              ...notation.macros,
+              { name: freshMacroName(notation.macros), arguments: 0, definition: "", description: "" },
+            ],
+          })
+        }
+      >
+        New macro
+      </Button>
+    </div>
+  );
+}
+
 export function NotebookSettingsView({
   title,
   style,
   settings,
   statements,
+  notation,
   tree,
   onSettings,
   onStatements,
+  onNotation,
   onDelete,
 }: NotebookSettingsViewProps): JSX.Element {
   return (
@@ -602,10 +958,13 @@ export function NotebookSettingsView({
             <StatementSettings
               style={style}
               statements={statements}
+              notation={notation}
               numbering={settings}
               tree={tree}
               onStatements={onStatements}
+              onNotation={onNotation}
             />
+            <NotationSettings notation={notation} onNotation={onNotation} />
             <NotebookDelete title={title} onDelete={onDelete} />
           </div>
         </Sheet>

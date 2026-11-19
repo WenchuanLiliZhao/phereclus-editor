@@ -24,6 +24,7 @@ export type {
   PageNumber,
   Preset,
   PresetName,
+  ExtraStatementCounter,
   StatementCounter,
   StatementKind,
   StatementNumber,

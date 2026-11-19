@@ -94,11 +94,16 @@ test("dragging a text selection across paragraphs stays a text selection", async
   await setDoc(page, alphaBeta);
   const paragraphs = page.getByTestId("tiptap-editor").locator("p");
   const first = await paragraphs.nth(0).boundingBox();
-  const second = await paragraphs.nth(1).boundingBox();
-  if (!first || !second) throw new Error("missing paragraphs");
-  await page.mouse.move(first.x + 8, first.y + 8);
+  if (!first) throw new Error("missing paragraphs");
+  const into = await paragraphs.nth(1).evaluate((paragraph) => {
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const box = range.getBoundingClientRect();
+    return { x: box.x + Math.max(box.width - 1, 0), y: box.y + box.height / 2 };
+  });
+  await page.mouse.move(first.x + 8, first.y + first.height / 2);
   await page.mouse.down();
-  await page.mouse.move(second.x + 24, second.y + 8);
+  await page.mouse.move(into.x, into.y);
   await page.mouse.up();
   const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
   expect(selected).toMatch(/Alpha|lpha/);

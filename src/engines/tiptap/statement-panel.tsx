@@ -12,12 +12,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { commitTags, Tags } from "phereclus";
 import { bindStatementPanel, readStatementNumbers } from "../../blocks/statement/numbers.ts";
 import { aliasesOf, readStatementTargets } from "../../blocks/statement/targets.ts";
-import { styleOf, type StatementKind } from "../../numbering/index.ts";
+import { environmentWord } from "../../notation/notation.ts";
 import { isImeKey } from "./keys.ts";
 import styles from "./statement-panel.module.scss";
 
-function isKind(value: unknown): value is StatementKind {
-  return value === "theorem" || value === "definition" || value === "lemma";
+function knownKind(value: unknown): value is string {
+  return typeof value === "string" && environmentWord(value) !== "";
 }
 
 function sameAliases(left: readonly string[], right: readonly string[]): boolean {
@@ -72,8 +72,8 @@ export function referenceHtml(id: string): string {
  * The result is null when the node is not a statement of a known kind.
  */
 export function referencePlain(state: EditorState, node: ProseNode): string | null {
-  if (node.type.name !== "statement" || !isKind(node.attrs.kind)) return null;
-  const label = styleOf("mathematics").statementLabel(node.attrs.kind);
+  if (node.type.name !== "statement" || !knownKind(node.attrs.kind)) return null;
+  const label = environmentWord(node.attrs.kind);
   const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
   if (id === "") return label;
   const targets = readStatementTargets(state);

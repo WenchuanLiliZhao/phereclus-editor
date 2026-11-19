@@ -8,6 +8,7 @@ import { blockExtensions } from "../../blocks/registry.ts";
 import { OnlyBodyDrop } from "./block-bars.ts";
 import { BlockComment } from "./comment.ts";
 import { Subsection } from "./heading.ts";
+import { InlineFocus } from "./inline-focus.ts";
 import { BlockMathNode, InlineMathNode, MathPreview, ParagraphOpens } from "./math.ts";
 import { Mention } from "./mention.ts";
 
@@ -24,6 +25,7 @@ export function tiptapExtensions(options?: { nodeViews?: boolean }) {
     MathPreview,
     ParagraphOpens,
     Mention,
+    InlineFocus,
     Table.configure({ resizable: false }),
     TableRow,
     TableHeader,

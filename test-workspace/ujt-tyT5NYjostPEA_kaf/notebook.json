@@ -1,7 +1,7 @@
 {
   "title": "Notes on General Physics",
   "created": "2026-11-19T03:56:50.619Z",
-  "updated": "2026-11-19T03:57:07.531Z",
+  "updated": "2026-11-19T11:29:40.200Z",
   "style": "mathematics",
   "numbering": {
     "enabled": false,
@@ -47,5 +47,37 @@
       "relation": "share",
       "with": "theorem"
     }
+  },
+  "notation": {
+    "environments": [
+      {
+        "id": "statement",
+        "label": "Axiom",
+        "description": "",
+        "counter": {
+          "relation": "own"
+        }
+      }
+    ],
+    "macros": [
+      {
+        "name": "Emptyclass",
+        "arguments": 0,
+        "definition": "\\varnothing",
+        "description": ""
+      },
+      {
+        "name": "Tuple",
+        "arguments": 1,
+        "definition": "\\left\\langle #1 \\right\\rangle",
+        "description": ""
+      },
+      {
+        "name": "IsElement",
+        "arguments": 0,
+        "definition": "\\mathfrak{M}",
+        "description": ""
+      }
+    ]
   }
 }

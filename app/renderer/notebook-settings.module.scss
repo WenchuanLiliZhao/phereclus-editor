@@ -97,6 +97,69 @@
   border-radius: var(--radius);
 }
 
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.entry .field {
+  width: 100%;
+}
+
+.accountCopy {
+  margin: 0;
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-line-height);
+  color: var(--color-text-secondary);
+}
+
+.text {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-medium);
+  margin: 0;
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
+.code {
+  font-family: var(--font-mono);
+}
+
+.count {
+  width: calc(4 * var(--control-height-medium));
+}
+
+.account {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(2 * var(--control-height-medium));
+  margin: 0;
+  padding: var(--sp-2) var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  line-height: var(--scale-line-height);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+
+.account.code {
+  font-family: var(--font-mono);
+}
+
 /* A short field for the joiner. It takes the height of a medium control. */
 
 .separator {

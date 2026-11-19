@@ -1,0 +1,304 @@
+/* The comments beside the reading.
+
+   When the sheet holds its twelve cells, each comment is a note in the last
+   three. When the sheet is narrower, a mark at the first line opens a window.
+   The source is drawn as the source of a block formula is drawn. */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.layer[data-placed] .footnote {
+  /* Departs from the spec. The sheet names no duration. This note takes the sheet's own note transition. A rule inside the spec would not move the note. */
+  transition: top 0.18s ease;
+}
+
+.footnote {
+  position: absolute;
+  display: flow-root;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--fn-pad) 0;
+  font-family: var(--font-sans);
+  font-size: var(--fn-size);
+  font-weight: 400;
+  font-style: normal;
+  line-height: var(--fn-line);
+  color: var(--color-text-negative);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.footnote:hover {
+  color: var(--color-text-secondary);
+}
+
+.footnote[data-state="chosen"],
+.footnote[data-state="source"] {
+  color: var(--color-text-primary);
+  z-index: 1;
+}
+
+.window {
+  position: static;
+  width: auto;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.window + .window {
+  margin-top: var(--sp-2);
+}
+
+/* The passage.
+
+   The block the window was opened on, in the face of the reading. It keeps
+   three lines, and the rest is cut with an ellipsis. */
+
+.subject {
+  margin: 0 0 var(--sp-4);
+  font-family: var(--font-serif);
+  font-size: var(--fn-size);
+  font-weight: 400;
+  font-style: normal;
+  line-height: var(--fn-line);
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reading {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.clamp {
+  max-height: calc(5 * var(--fn-line) * var(--fn-size));
+  overflow: clip;
+}
+
+.clamp[data-clipped="true"] {
+  /* Departs from the spec. The sheet names no fade. A note cut at five lines fades over its last two lines, so the cut reads as a continuation and not as an ending. A rule inside the spec would cut the note at the edge of a line, or show it in full. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--fn-line) * var(--fn-size)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2 * var(--fn-line) * var(--fn-size)), transparent);
+}
+
+.reading p,
+.reading ul,
+.reading ol {
+  margin: 0;
+}
+
+.reading > * + * {
+  margin-top: var(--sp-2);
+}
+
+.reading p + p {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+.reading ul,
+.reading ol {
+  padding-left: var(--article-indent);
+  list-style: none;
+}
+
+.reading li {
+  position: relative;
+}
+
+.reading ol {
+  counter-reset: item;
+}
+
+.reading ol > li {
+  counter-increment: item;
+}
+
+.reading ul > li::before,
+.reading ol > li::before {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.5em);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.reading ul > li::before {
+  content: "\2022";
+}
+
+.reading ol > li::before {
+  content: counter(item) ".";
+}
+
+.reading strong {
+  font-weight: 700;
+}
+
+.reading em {
+  font-style: italic;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.missing,
+.bad {
+  color: var(--color-text-negative);
+}
+
+.mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-negative);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.mark:hover {
+  color: var(--color-text-secondary);
+}
+
+.mark[data-open="true"] {
+  color: var(--color-text-primary);
+}
+
+.mark svg {
+  color: inherit;
+}
+
+.source {
+  display: flow-root;
+}
+
+.field {
+  position: relative;
+  box-sizing: border-box;
+  width: auto;
+  /* Departs from the spec. The edge is 1px, and no step of space is 1px. The margin draws that edge back, so the text stays on the note's line. A rule inside the spec would take a step of space, and the text would move by that step. */
+  margin: calc(-1 * (var(--sp-1) + 1px));
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+  /* Departs from the spec. The edge is 1px, and no step of space is 1px. The field takes that edge. A rule inside the spec would take a step of space, and the edge would be at least 4px. */
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
+.preview {
+  /* Departs from the spec. The edge is 1px, and no step of space is 1px. The preview's room includes that edge, so the drawing keeps its gap under the field. A rule inside the spec would take a step of space, and the drawing would sit a step further down. */
+  margin-top: calc(var(--sp-2) + var(--sp-1) + 1px);
+  color: var(--color-text-primary);
+}
+
+.mirror,
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  /* Departs from the spec. No step of space is zero, and the lab sheet gives every textarea and pre a minimum of 16rem. The field cancels that minimum so the source stands on the note's line. A rule inside the spec would keep a step of space, and the field would be at least that tall. */
+  min-height: 0;
+  margin: 0;
+  padding: var(--sp-1);
+  background: var(--color-bg-pale);
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fn-size);
+  font-weight: inherit;
+  line-height: var(--fn-line);
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  tab-size: 2;
+}
+
+.line {
+  display: block;
+  min-height: calc(var(--fn-size) * var(--fn-line));
+}
+
+.input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  /* Departs from the spec. The sheet names no transparent ink. The field is clear so the highlighted source shows through it. A rule inside the spec would paint the field with an ink, and the source underneath would be hidden. */
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-text-primary);
+  outline: none;
+}
+
+.input::selection {
+  background: transparent;
+  color: transparent;
+}
+
+.selection {
+  /* Departs from the spec. The sheet names no selection. This mark takes Highlight, the platform's selection. A rule inside the spec would take a background name. */
+  background: Highlight;
+}
+
+.command {
+  color: var(--color-accent);
+}
+
+.comment {
+  color: var(--color-text-tertiary);
+}
+
+.brace,
+.number {
+  color: var(--color-text-secondary);
+}
+
+.target {
+  color: var(--color-text-emph);
+}
+
+.error {
+  margin: var(--sp-2) 0 0;
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-caption-line-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer[data-placed] .footnote {
+    transition: none;
+  }
+}

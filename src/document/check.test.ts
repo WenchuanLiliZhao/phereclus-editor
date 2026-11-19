@@ -205,9 +205,9 @@ describe("statement shape", () => {
     ).not.toBeNull();
   });
 
-  test("stores kind, id, and aliases on a statement, and the comment defaults to empty", () => {
+  test("stores kind, id, and aliases on a statement, and comments default to an empty list", () => {
     const schema = editorSchema();
-    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["comment", "kind", "id", "aliases"]);
+    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["comments", "kind", "id", "aliases"]);
     const doc: DocNode = {
       type: "doc",
       content: [
@@ -220,10 +220,10 @@ describe("statement shape", () => {
     };
     expect(checkDoc(doc)).toBeNull();
     expect(Node.fromJSON(schema, doc).child(0).attrs).toEqual({
+      comments: [],
       kind: "definition",
       id: "s",
       aliases: [],
-      comment: "",
     });
   });
 

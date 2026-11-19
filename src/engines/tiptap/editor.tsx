@@ -12,14 +12,23 @@ import { Dropdown, Search, type DropdownEntry } from "phereclus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { publishStatementNumbers } from "../../blocks/statement/index.ts";
 import type { DocNode } from "../../document/node.ts";
-import type { StatementKind } from "../../numbering/index.ts";
+import {
+  bindCustomLabels,
+  builtinEnvironments,
+  defaultNotation,
+  macroPreface,
+  statementKindSet,
+  type NotebookNotation,
+} from "../../notation/notation.ts";
 import { EditorFrame } from "./block-bars.tsx";
-import { abandonCommentSession, commentTarget, commitCommentSession, requestComment } from "./comment.ts";
+import { abandonCommentSession, addComment, commentTarget, commitCommentSession } from "./comment.ts";
 import { tiptapExtensions } from "./extensions.ts";
 import { isImeKey, handleEditorKey } from "./keys.ts";
 import fieldStyles from "./math-field.module.scss";
+import { setFormulaMacros } from "./math-face.ts";
 import { MathSource, type MathSession } from "./math-field.tsx";
 import { StatementPanelHost } from "./statement-panel.tsx";
+import "./inline-focus.scss";
 import "./math.scss";
 import {
   atRange,
@@ -31,6 +40,7 @@ import {
   latexRenders,
   showPreview,
   slashRange,
+  repaintFormulas,
   type MathKind,
 } from "./math.ts";
 import { bindPendingEdit } from "./pending.ts";
@@ -76,14 +86,9 @@ const commands: { key: string; label: string; kind: MathKind }[] = [
   { key: "block", label: "Block math", kind: "blockMath" },
 ];
 
-const statementCommands: { key: string; label: string; kind: StatementKind }[] = [
-  { key: "theorem", label: "Theorem", kind: "theorem" },
-  { key: "definition", label: "Definition", kind: "definition" },
-  { key: "lemma", label: "Lemma", kind: "lemma" },
-];
-
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
 const emptyStatementTargets: StatementTargets = new Map();
+const emptyNotation: NotebookNotation = defaultNotation();
 
 export function TiptapEditor({
   doc,
@@ -91,6 +96,7 @@ export function TiptapEditor({
   mentions = [],
   statementNumbers = emptyStatementNumbers,
   statementTargets = emptyStatementTargets,
+  notation = emptyNotation,
   pageId = "",
   onOpenStatement,
   onOpenLink,
@@ -102,6 +108,7 @@ export function TiptapEditor({
   mentions?: readonly { id: string }[];
   statementNumbers?: ReadonlyMap<string, string>;
   statementTargets?: StatementTargets;
+  notation?: NotebookNotation;
   pageId?: string;
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
   onOpenLink?: (url: string) => void;
@@ -181,6 +188,14 @@ export function TiptapEditor({
     },
   });
   editorRef.current = editor;
+
+  useLayoutEffect(() => {
+    bindCustomLabels(notation.environments);
+    setFormulaMacros(macroPreface(notation.macros));
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
+    repaintFormulas(editor.view.dom);
+  }, [editor, notation]);
 
   function closeReference() {
     const current = editorRef.current;
@@ -312,7 +327,7 @@ export function TiptapEditor({
     if (pos != null) openAt(pos);
   }
 
-  function chooseStatement(kind: StatementKind) {
+  function chooseStatement(kind: string) {
     const current = editorRef.current;
     if (!current) return;
     if (sessionRef.current) closeField("stay");
@@ -320,7 +335,7 @@ export function TiptapEditor({
     setSlashOpen(false);
     setQuery("");
     if (!range) return;
-    const pos = insertStatement(current, kind, range);
+    const pos = insertStatement(current, kind, range, statementKindSet(notation.environments));
     if (pos == null) return;
     current.view.focus();
   }
@@ -337,7 +352,7 @@ export function TiptapEditor({
     setSlashOpen(false);
     setQuery("");
     if (pos == null) return;
-    requestComment(pos, "source");
+    addComment(current, pos);
   }
 
   function chooseReference() {
@@ -455,7 +470,7 @@ export function TiptapEditor({
         commentHold.current = true;
         setSlashOpen(false);
         closeReference();
-        requestComment(pos, "source");
+        addComment(editor, pos);
         return;
       }
       if (!isImeKey(event) && event.code === "KeyE" && event.metaKey && !event.altKey && !event.ctrlKey) {
@@ -498,15 +513,19 @@ export function TiptapEditor({
     .map((command) => ({ key: command.key, label: command.label, onSelect: () => choose(command.kind) }));
   const statementItems = inName
     ? []
-    : statementCommands
+    : [...builtinEnvironments, ...notation.environments]
         .filter((command) => matches(command.label))
-        .map((command) => ({ key: command.key, label: command.label, onSelect: () => chooseStatement(command.kind) }));
+        .map((command) => ({
+          key: command.id,
+          label: command.label,
+          onSelect: () => chooseStatement(command.id),
+        }));
   const referenceRow =
     !inName && matches("Reference")
       ? [{ key: "reference", label: "Reference", onSelect: chooseReference }]
       : [];
   const commentRow =
-    !inName && matches("Comment") ? [{ key: "comment", label: "Comment", onSelect: chooseComment }] : [];
+    !inName && matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: chooseComment }] : [];
   const items: DropdownEntry[] = [...mathItems, ...referenceRow, ...commentRow];
   if (statementItems.length > 0) {
     items.push({ key: "statements", label: "Statements", items: statementItems });

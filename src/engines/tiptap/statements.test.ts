@@ -11,6 +11,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "../../document/node.ts";
 import { ENTITY_ID_PATTERN } from "../../grammar/mentions.ts";
+import { statementKindSet } from "../../notation/notation.ts";
 import { tiptapExtensions } from "./extensions.ts";
 import { storedJSON } from "./stored.ts";
 import {
@@ -134,9 +135,44 @@ describe("statementOccurrences", () => {
       { id: "alias", kind: "definition", name: [{ text: "Limit" }], nameText: "Limit", aliases: ["CS"] },
     ]);
   });
+
+  test("indexes a custom environment when the notebook allows it, and skips it otherwise", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "proposition", id: "p1" },
+          content: [{ type: "statementName" }, { type: "paragraph" }],
+        },
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t1" },
+          content: [{ type: "statementName" }, { type: "paragraph" }],
+        },
+      ],
+    };
+    const allowed = statementKindSet([
+      { id: "proposition", label: "Proposition", description: "", counter: { relation: "own" } },
+    ]);
+    expect(statementOccurrences(doc, allowed).map((item) => item.id)).toEqual(["p1", "t1"]);
+    expect(statementOccurrences(doc).map((item) => item.id)).toEqual(["t1"]);
+  });
 });
 
 describe("insertStatement", () => {
+  test("inserts a custom environment when the notebook allows that kind", () => {
+    const allowed = statementKindSet([
+      { id: "proposition", label: "Proposition", description: "", counter: { relation: "own" } },
+    ]);
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(insertStatement(editor, "proposition")).toBeNull();
+    const pos = insertStatement(editor, "proposition", undefined, allowed);
+    expect(pos).not.toBeNull();
+    const inserted = pos === null ? null : editor.state.doc.nodeAt(pos);
+    expect(inserted?.attrs.kind).toBe("proposition");
+  });
+
   test("replaces an empty paragraph and leaves the caret in the name", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     const pos = insertStatement(editor, "theorem");
@@ -302,12 +338,12 @@ describe("upgradeStatements", () => {
       content: [
         {
           type: "statement",
-          attrs: { kind: "theorem", id: "t", comment: " a note " },
+          attrs: { kind: "theorem", id: "t", comments: [" a note "] },
           content: [{ type: "statementName" }, { type: "paragraph" }],
         },
       ],
     };
-    expect(upgradeStatements(doc).content?.[0]?.attrs?.comment).toBe(" a note ");
+    expect(upgradeStatements(doc).content?.[0]?.attrs?.comments).toEqual([" a note "]);
   });
 });
 

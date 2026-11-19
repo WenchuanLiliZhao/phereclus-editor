@@ -8,10 +8,10 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { blockBarChain, blockDom, focusBarChain, type BarTarget } from "./block-bars.ts";
-import { CommentChrome } from "./comment-panel.tsx";
+import { CommentNotes } from "./comment-notes.tsx";
 import styles from "./block-bars.module.scss";
 
-type Placed = BarTarget & { top: number; left: number; width: number; height: number; tone: "quiet" | "strong" | "selected" };
+type Placed = BarTarget & { top: number; left: number; width: number; height: number; tone: "quiet" | "strong" | "selected" | "commented" };
 
 function lengthOf(name: string): number {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -45,12 +45,18 @@ function placeBars(
   pointer: number | null,
   selectedPos: number | null,
   editingPos: number | null,
+  commentedPos: number | null,
 ): Placed[] {
   const frameBox = frame.getBoundingClientRect();
   const step = lengthOf("--sp-1");
   const gap = lengthOf("--sp-2");
+  const targets = union(hover, focus, showFocus);
+  if (commentedPos !== null && !targets.some((item) => item.pos === commentedPos)) {
+    const own = blockBarChain(editor.state.doc, commentedPos + 1).find((bar) => bar.pos === commentedPos);
+    if (own) targets.push(own);
+  }
   const placed: Placed[] = [];
-  for (const target of union(hover, focus, showFocus)) {
+  for (const target of targets) {
     const dom = blockDom(editor.view, target.pos);
     if (!dom) continue;
     const box = dom.getBoundingClientRect();
@@ -62,13 +68,14 @@ function placeBars(
     const pointed = pointer === target.pos;
     const focused = showFocus && focus.some((item) => item.pos === target.pos);
     const selected = showFocus && selectedPos === target.pos && selectedPos !== editingPos;
+    const commented = commentedPos === target.pos;
     placed.push({
       ...target,
       top: box.top - frameBox.top,
       left,
       width,
       height: box.height,
-      tone: selected ? "selected" : pointed || focused ? "strong" : "quiet",
+      tone: commented ? "commented" : selected ? "selected" : pointed || focused ? "strong" : "quiet",
     });
   }
   return placed;
@@ -120,10 +127,12 @@ function BlockBars({
   editor,
   frame,
   editingPos,
+  commentedPos,
 }: {
   editor: Editor;
   frame: RefObject<HTMLDivElement | null>;
   editingPos: number | null;
+  commentedPos: number | null;
 }) {
   const hoverRef = useRef<BarTarget[]>([]);
   const focusRef = useRef<BarTarget[]>([]);
@@ -142,7 +151,17 @@ function BlockBars({
       const selectedPos = editor.state.selection instanceof NodeSelection ? editor.state.selection.from : null;
       focusRef.current = nextFocus;
       setBars(
-        placeBars(editor, frame.current, hoverRef.current, nextFocus, focused, pointerRef.current, selectedPos, editingPos),
+        placeBars(
+          editor,
+          frame.current,
+          hoverRef.current,
+          nextFocus,
+          focused,
+          pointerRef.current,
+          selectedPos,
+          editingPos,
+          commentedPos,
+        ),
       );
     };
 
@@ -197,7 +216,7 @@ function BlockBars({
       scroller?.removeEventListener("scroll", paint);
       observer.disconnect();
     };
-  }, [editor, frame, editingPos]);
+  }, [commentedPos, editor, frame, editingPos]);
 
   return (
     <div className={styles.layer}>
@@ -212,6 +231,7 @@ function BlockBars({
           data-bar-depth={bar.depth}
           data-pos={bar.pos}
           data-tone={bar.tone}
+          data-commented={commentedPos === bar.pos ? "true" : undefined}
           data-dragging={dragging === bar.pos ? "true" : undefined}
           style={{ top: bar.top, left: bar.left, width: bar.width, height: bar.height }}
           onDragStart={(event) => {
@@ -246,10 +266,11 @@ export function EditorFrame({
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
+  const [commented, setCommented] = useState<number | null>(null);
   return (
     <div className={styles.frame} ref={frame}>
-      {editor ? <BlockBars editor={editor} frame={frame} editingPos={editingPos} /> : null}
-      {editor ? <CommentChrome editor={editor} frame={frame} onOpenLink={onOpenLink} /> : null}
+      {editor ? <BlockBars editor={editor} frame={frame} editingPos={editingPos} commentedPos={commented} /> : null}
+      {editor ? <CommentNotes editor={editor} frame={frame} onOpenLink={onOpenLink} onChosen={setCommented} /> : null}
       {children}
     </div>
   );

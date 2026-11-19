@@ -2,12 +2,21 @@
  * The document handed to the host.
  * A paragraph stores `opens` only when it is true, so a body that never
  * opened a paragraph is not rewritten. A statement stores `aliases` only
- * when the list is not empty. A block stores `comment` only when it is not
- * empty.
+ * when the list is not empty. A block stores `comments` only when the list
+ * is not empty.
  */
 
 import type { Editor, JSONContent } from "@tiptap/core";
 import { aliasesOf } from "../../blocks/statement/targets.ts";
+
+function commentStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const list: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === "string") list.push(entry);
+  }
+  return list;
+}
 
 function storedNode(node: JSONContent): JSONContent {
   const next: JSONContent = { ...node };
@@ -20,7 +29,11 @@ function storedNode(node: JSONContent): JSONContent {
     if (aliases.length === 0) delete attrs.aliases;
     else attrs.aliases = aliases;
   }
-  if (attrs.comment === "") delete attrs.comment;
+  if (Object.prototype.hasOwnProperty.call(attrs, "comments")) {
+    const comments = commentStrings(attrs.comments);
+    if (comments.length === 0) delete attrs.comments;
+    else attrs.comments = comments;
+  }
   if (Object.keys(attrs).length === 0) delete next.attrs;
   else next.attrs = attrs;
   return next;

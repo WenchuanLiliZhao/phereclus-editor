@@ -9,7 +9,7 @@ import { mergeAttributes, Node } from "@tiptap/core";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { styleOf } from "../../numbering/index.ts";
+import { environmentWord } from "../../notation/notation.ts";
 import {
   readStatementTargets,
   type NameRun,
@@ -50,7 +50,7 @@ export function openStatementTarget(id: string, where: "current" | "new-tab"): v
 }
 
 function fullText(target: StatementTarget): string {
-  const word = styleOf("mathematics").statementLabel(target.kind);
+  const word = environmentWord(target.kind);
   if (target.numeral === "") return word;
   return `${word} ${target.numeral}`;
 }

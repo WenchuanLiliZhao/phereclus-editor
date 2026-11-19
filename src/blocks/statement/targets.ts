@@ -7,7 +7,6 @@
 import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
-import type { StatementKind } from "../../numbering/index.ts";
 
 export type NameRun = { readonly text: string } | { readonly latex: string };
 
@@ -18,7 +17,7 @@ export type NameRun = { readonly text: string } | { readonly latex: string };
  */
 export type StatementTarget = {
   readonly id: string;
-  readonly kind: StatementKind;
+  readonly kind: string;
   readonly numeral: string;
   readonly name: readonly NameRun[];
   readonly nameText: string;

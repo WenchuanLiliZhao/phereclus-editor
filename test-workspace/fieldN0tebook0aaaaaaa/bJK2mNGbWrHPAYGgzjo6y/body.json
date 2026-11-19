@@ -8,19 +8,28 @@
         "content": [
           {
             "type": "text",
-            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum. In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies."
+            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum. In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies. "
+          },
+          {
+            "type": "statementRef",
+            "attrs": {
+              "target": "_lehy7A8RvBb9-VkIRXVr",
+              "form": "full"
+            }
           }
         ]
       },
       {
         "type": "statement",
         "attrs": {
+          "comments": [
+            "The witness is a choice function on $\\mathcal{P}(X) \\setminus \\{\\emptyset\\}$.\n- uniqueness is not claimed;\n- see [Overview](@statement-dxIbrVdSQrSLXqpl3vo-u);\n- the article is [Kelley 1955](https://en.wikipedia.org/wiki/Morse%E2%80%93Kelley_set_theory)."
+          ],
           "kind": "theorem",
           "id": "_lehy7A8RvBb9-VkIRXVr",
           "aliases": [
             "sss"
-          ],
-          "comment": "mk-tex:link lean=lean/MkTex/SetTheory/Theorems/Choice.lean\n\nThe witness is a choice function on $\\mathcal{P}(X) \\setminus \\{\\emptyset\\}$.\n- uniqueness is not claimed;\n- see [Overview](@statement-dxIbrVdSQrSLXqpl3vo-u);\n- the article is [Kelley 1955](https://en.wikipedia.org/wiki/Morse%E2%80%93Kelley_set_theory)."
+          ]
         },
         "content": [
           {

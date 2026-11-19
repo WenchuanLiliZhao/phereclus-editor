@@ -10,8 +10,7 @@ import type { Editor } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import type { StatementKind } from "../../numbering/index.ts";
-import { styleOf } from "../../numbering/index.ts";
+import { environmentWord } from "../../notation/notation.ts";
 
 const emptyNumbers: ReadonlyMap<string, string> = new Map();
 
@@ -48,8 +47,8 @@ function sameNumbers(left: ReadonlyMap<string, string>, right: ReadonlyMap<strin
   return true;
 }
 
-function isKind(value: unknown): value is StatementKind {
-  return value === "theorem" || value === "definition" || value === "lemma";
+function knownKind(value: unknown): value is string {
+  return typeof value === "string" && environmentWord(value) !== "";
 }
 
 function caretInName(state: EditorState, namePos: number): boolean {
@@ -69,7 +68,7 @@ function headDecorations(state: EditorState): DecorationSet {
     const namePos = pos + 1;
     const kind = node.attrs.kind;
     const id = typeof node.attrs.id === "string" ? node.attrs.id : "";
-    const label = isKind(kind) ? styleOf("mathematics").statementLabel(kind) : "";
+    const label = knownKind(kind) ? environmentWord(kind) : "";
     const numeral = id === "" ? undefined : numbers.get(id);
     const text = numeral ? `${label} ${numeral}` : label;
     decorations.push(

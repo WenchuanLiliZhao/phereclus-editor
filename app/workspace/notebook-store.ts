@@ -10,6 +10,7 @@ import { lstat, mkdir, readdir, readFile, realpath, rename, writeFile } from "no
 import { isAbsolute, join, relative } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { defaultNumbering, defaultStatementNumbering } from "../../src/numbering/index.ts";
+import { defaultNotation } from "../../src/notation/notation.ts";
 import {
   NOTEBOOK_FILE,
   type NotebookMeta,
@@ -68,6 +69,7 @@ function unread(id: string): NotebookSummary {
     style: "mathematics",
     numbering: defaultNumbering(),
     statements: defaultStatementNumbering(),
+    notation: defaultNotation(),
   };
 }
 
@@ -82,6 +84,7 @@ async function readSummary(directory: string, id: string): Promise<NotebookSumma
       style: meta.style,
       numbering: meta.numbering,
       statements: meta.statements,
+      notation: meta.notation,
     };
   } catch {
     return unread(id);
@@ -197,6 +200,7 @@ export async function updateNotebook(
     style: next.style,
     numbering: next.numbering,
     statements: next.statements,
+    notation: next.notation,
   };
 }
 

@@ -1,7 +1,6 @@
 /**
  * A reading of a comment, and the tokens of its source.
  * The comment is a small part of Markdown together with the dollars of TeX.
- * A line that begins with `mk-tex:` is a field and is not read as Markdown.
  * A structure that is not closed is text, and so is a link whose target is
  * neither an address nor a statement.
  */
@@ -19,7 +18,6 @@ export type CommentInline =
   | { type: "link"; text: string; kind: "statement"; id: string };
 
 export type CommentBlock =
-  | { type: "field"; text: string }
   | { type: "paragraph"; children: CommentInline[] }
   | { type: "bullet"; items: CommentInline[][] }
   | { type: "ordered"; items: CommentInline[][] }
@@ -46,7 +44,7 @@ export function externalLink(target: string): string | null {
 }
 
 function isBlockStart(line: string): boolean {
-  return line.startsWith("mk-tex:") || line.startsWith("$$") || line.startsWith("- ") || /^\d+\. /.test(line);
+  return line.startsWith("$$") || line.startsWith("- ") || /^\d+\. /.test(line);
 }
 
 function closingDollar(source: string, from: number): number {
@@ -199,11 +197,6 @@ export function parseComment(source: string): CommentBlock[] {
       if (taken.rest.trim() !== "") blocks.push({ type: "paragraph", children: parseInline(taken.rest) });
       continue;
     }
-    if (line.startsWith("mk-tex:")) {
-      blocks.push({ type: "field", text: line });
-      index += 1;
-      continue;
-    }
     if (line.startsWith("- ")) {
       const items: CommentInline[][] = [];
       while (index < lines.length && (lines[index] ?? "").startsWith("- ")) {
@@ -235,11 +228,11 @@ export function parseComment(source: string): CommentBlock[] {
   return blocks;
 }
 
-export type CommentTokenKind = TexKind | "field" | "link";
+export type CommentTokenKind = TexKind | "link";
 
 export type CommentToken = { kind: CommentTokenKind; text: string };
 
-/** The source, split for color. A field prefix and a link target stand apart from the TeX tokens. */
+/** The source, split for color. A link target stands apart from the TeX tokens. */
 export function commentTokens(source: string): CommentToken[] {
   const out: CommentToken[] = [];
   let plain = "";
@@ -250,13 +243,6 @@ export function commentTokens(source: string): CommentToken[] {
     plain = "";
   };
   while (index < source.length) {
-    const lineStart = index === 0 || source[index - 1] === "\n";
-    if (lineStart && source.startsWith("mk-tex:", index)) {
-      flush();
-      out.push({ kind: "field", text: "mk-tex:" });
-      index += "mk-tex:".length;
-      continue;
-    }
     if (source[index] === "[") {
       const found = linkRange(source, index);
       if (found?.valid) {

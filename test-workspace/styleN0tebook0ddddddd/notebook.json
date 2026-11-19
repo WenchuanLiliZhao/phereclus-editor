@@ -1,7 +1,7 @@
 {
   "title": "Styles",
   "created": "2026-11-16T01:00:00.000Z",
-  "updated": "2026-11-16T01:00:00.000Z",
+  "updated": "2026-11-19T11:18:32.253Z",
   "style": "mathematics",
   "numbering": {
     "enabled": false,
@@ -34,5 +34,22 @@
       }
     ],
     "unnumbered": []
+  },
+  "statements": {
+    "within": null,
+    "theorem": {
+      "relation": "own"
+    },
+    "definition": {
+      "relation": "own"
+    },
+    "lemma": {
+      "relation": "share",
+      "with": "theorem"
+    }
+  },
+  "notation": {
+    "environments": [],
+    "macros": []
   }
 }

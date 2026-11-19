@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { defaultNumbering, defaultStatementNumbering, type BookStyle } from "../../src/numbering/index.ts";
+import { defaultNotation } from "../../src/notation/notation.ts";
 import { applyNotebookPatch, formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
 
 const earlier = new Date("2026-11-13T01:00:00.000Z");
@@ -54,6 +55,10 @@ const fieldNotes = `{
       "relation": "share",
       "with": "theorem"
     }
+  },
+  "notation": {
+    "environments": [],
+    "macros": []
   }
 }
 `;
@@ -67,6 +72,7 @@ describe("notebook metadata", () => {
       style: "mathematics",
       numbering: defaultNumbering(),
       statements: defaultStatementNumbering(),
+      notation: defaultNotation(),
     });
   });
 
@@ -80,6 +86,7 @@ describe("notebook metadata", () => {
       style: "mathematics",
       numbering: created.numbering,
       statements: created.statements,
+      notation: created.notation,
     });
     expect(created.title).toBe("");
     expect(created.updated).toBe(earlier.toISOString());
@@ -121,6 +128,7 @@ describe("notebook metadata", () => {
       style: "mathematics" as const,
       numbering: defaultNumbering(),
       statements: defaultStatementNumbering(),
+      notation: defaultNotation(),
     };
     expect(formatNotebook(meta)).toBe(fieldNotes);
     expect(parseNotebook(formatNotebook(meta))).toEqual(meta);
@@ -140,6 +148,7 @@ describe("notebook metadata", () => {
       style: "mathematics",
       numbering: defaultNumbering(),
       statements: defaultStatementNumbering(),
+      notation: defaultNotation(),
     });
   });
 
@@ -154,6 +163,7 @@ describe("notebook metadata", () => {
       style: "mathematics",
       numbering: defaultNumbering(),
       statements: defaultStatementNumbering(),
+      notation: defaultNotation(),
     });
     const saved = formatNotebook(meta);
     expect(saved.length).toBeGreaterThan(old.length);
@@ -175,6 +185,7 @@ describe("notebook metadata", () => {
       style: "mathematics",
       numbering: defaultNumbering(),
       statements: defaultStatementNumbering(),
+      notation: defaultNotation(),
     });
   });
 

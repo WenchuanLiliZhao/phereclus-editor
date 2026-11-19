@@ -82,14 +82,21 @@ export type Preset = {
 export type StatementKind = "theorem" | "definition" | "lemma";
 
 /**
- * How one kind takes its number.
- * `own` keeps a register. `share` uses another kind's register.
- * `sub` keeps a register under another kind.
+ * How one statement takes its number.
+ * `own` keeps a register. `share` uses another statement's register.
+ * `sub` keeps a register under another statement. The other statement is named
+ * by its kind, which may be one this notebook adds.
  */
 export type StatementCounter =
   | { readonly relation: "own" }
-  | { readonly relation: "share"; readonly with: StatementKind }
-  | { readonly relation: "sub"; readonly of: StatementKind };
+  | { readonly relation: "share"; readonly with: string }
+  | { readonly relation: "sub"; readonly of: string };
+
+/** The counter of a statement this notebook adds. `id` is the kind stored on the statement. */
+export type ExtraStatementCounter = {
+  readonly id: string;
+  readonly counter: StatementCounter;
+};
 
 /**
  * The statement numbering stored with a notebook.
@@ -105,10 +112,10 @@ export type StatementNumbering = {
   readonly lemma: StatementCounter;
 };
 
-/** One statement, as much of it as numbering needs. */
+/** One statement, as much of it as numbering needs. A kind this notebook adds uses the counter stored with that statement. */
 export type StatementOccurrence = {
   readonly id: string;
-  readonly kind: StatementKind;
+  readonly kind: string;
   readonly pageId: string;
   readonly chain: readonly string[];
 };
@@ -120,7 +127,7 @@ export type StatementOccurrence = {
  * the leading formats and the join are that page's.
  */
 export type StatementNumber = {
-  readonly kind: StatementKind;
+  readonly kind: string;
   readonly parts: readonly number[];
   readonly formats?: readonly NumeralFormat[];
   readonly join?: string;
@@ -138,7 +145,7 @@ export type Style = {
   formatNumeral: (value: number, format: NumeralFormat) => string;
   formatNumber: (number: PageNumber, join: string) => string;
   formatStatementNumber: (number: StatementNumber) => string;
-  statementLabel: (kind: StatementKind) => string;
+  statementLabel: (kind: string) => string;
   matchingPreset: (settings: NumberingSettings) => PresetName | "custom";
 };
 

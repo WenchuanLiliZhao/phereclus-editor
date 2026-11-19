@@ -7,7 +7,7 @@
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { styleOf } from "../../numbering/index.ts";
+import { environmentWord } from "../../notation/notation.ts";
 import type { StatementTarget, StatementTargets } from "./statements.ts";
 
 const rowLimit = 30;
@@ -21,7 +21,7 @@ const rowLimit = 30;
 const referenceComposition = Symbol("reference");
 
 export function statementHead(target: StatementTarget): string {
-  const word = styleOf("mathematics").statementLabel(target.kind);
+  const word = environmentWord(target.kind);
   if (target.numeral === "") return word;
   return `${word} ${target.numeral}`;
 }

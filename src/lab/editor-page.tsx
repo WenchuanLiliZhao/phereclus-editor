@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Sheet } from "phereclus";
 import type { DocNode } from "../document/node.ts";
 import { statementOccurrences, upgradeStatements, type StatementTarget } from "../engines/tiptap/statements.ts";
 import basic from "../../fixtures/docs/basic.json";
@@ -101,28 +102,32 @@ export function EditorPage() {
     <main className="page">
       <h1>Editor</h1>
       <section>
-        <div data-testid="tiptap-editor">
-          <TiptapEditor
-            key={JSON.stringify(source)}
-            doc={upgradeStatements(source)}
-            onDoc={setDoc}
-            mentions={labMentions}
-            statementNumbers={statementIndex.spelled}
-            statementTargets={statementIndex.targets}
-            pageId="page"
-            onOpenStatement={(id, where) => {
-              opens.current.push({ id, where });
-            }}
-            onOpenLink={(url) => {
-              window.open(url, "_blank", "noopener");
-            }}
-            reveal={reveal}
-            onRevealed={() => {
-              revealed.current = true;
-              setReveal(null);
-            }}
-          />
-        </div>
+        <Sheet variant="documentation">
+          <div data-live-reading="">
+            <div data-testid="tiptap-editor">
+              <TiptapEditor
+                key={JSON.stringify(source)}
+                doc={upgradeStatements(source)}
+                onDoc={setDoc}
+                mentions={labMentions}
+                statementNumbers={statementIndex.spelled}
+                statementTargets={statementIndex.targets}
+                pageId="page"
+                onOpenStatement={(id, where) => {
+                  opens.current.push({ id, where });
+                }}
+                onOpenLink={(url) => {
+                  window.open(url, "_blank", "noopener");
+                }}
+                reveal={reveal}
+                onRevealed={() => {
+                  revealed.current = true;
+                  setReveal(null);
+                }}
+              />
+            </div>
+          </div>
+        </Sheet>
         <pre data-testid="doc-json">{JSON.stringify(doc)}</pre>
       </section>
     </main>

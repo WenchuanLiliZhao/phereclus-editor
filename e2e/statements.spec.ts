@@ -317,8 +317,7 @@ test("Enter in an empty middle paragraph does not split the statement", async ({
   await page.keyboard.type("X");
   await page.keyboard.press("Enter");
   await page.keyboard.type("End");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowRight");
+  await page.locator("[data-statement] > p").nth(1).click();
   await page.keyboard.press("Backspace");
   const opened = statementOf(await readDoc(page));
   const id = String(opened.attrs?.id);

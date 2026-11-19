@@ -6,7 +6,9 @@
       {
         "type": "paragraph",
         "attrs": {
-          "comment": "A note on the paragraph, with $x \\in X$."
+          "comments": [
+            "A note on the paragraph, with $x \\in X$."
+          ]
         },
         "content": [
           {
@@ -38,6 +40,11 @@
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "sss"
+          ]
+        },
         "content": [
           {
             "type": "text",
@@ -191,9 +198,19 @@
       },
       {
         "type": "bulletList",
+        "attrs": {
+          "comments": [
+            "ddd"
+          ]
+        },
         "content": [
           {
             "type": "listItem",
+            "attrs": {
+              "comments": [
+                "ddd"
+              ]
+            },
             "content": [
               {
                 "type": "paragraph",

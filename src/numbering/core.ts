@@ -15,6 +15,7 @@ import {
   type NumberPart,
   type NumeralFormat,
   type PageNumber,
+  type ExtraStatementCounter,
   type StatementCounter,
   type StatementKind,
   type StatementNumber,
@@ -234,8 +235,17 @@ const unsetKey = "\0unset";
 /** A section that the within map does not hold. */
 const missingKey = "\0";
 
-function isKind(value: unknown): value is StatementKind {
-  return value === "theorem" || value === "definition" || value === "lemma";
+function counterOf(
+  settings: StatementNumbering,
+  kind: string,
+  extras: readonly ExtraStatementCounter[],
+): StatementCounter {
+  if (kind === "theorem" || kind === "definition" || kind === "lemma") return settings[kind];
+  return extras.find((item) => item.id === kind)?.counter ?? { relation: "own" };
+}
+
+function counterTarget(value: unknown, self: string): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9]*$/.test(value) && value !== self;
 }
 
 function copyCounter(counter: StatementCounter): StatementCounter {
@@ -244,18 +254,18 @@ function copyCounter(counter: StatementCounter): StatementCounter {
   return { relation: "own" };
 }
 
-function parseCounter(value: unknown, self: StatementKind): StatementCounter | null {
+function parseCounter(value: unknown, self: string): StatementCounter | null {
   if (!isRecord(value)) return null;
   if (value.relation === "own") {
     if ("with" in value || "of" in value) return null;
     return { relation: "own" };
   }
   if (value.relation === "share") {
-    if ("of" in value || !isKind(value.with) || value.with === self) return null;
+    if ("of" in value || !counterTarget(value.with, self)) return null;
     return { relation: "share", with: value.with };
   }
   if (value.relation === "sub") {
-    if ("with" in value || !isKind(value.of) || value.of === self) return null;
+    if ("with" in value || !counterTarget(value.of, self)) return null;
     return { relation: "sub", of: value.of };
   }
   return null;
@@ -271,13 +281,17 @@ function parseWithin(value: unknown): number | null | undefined {
  * Follow `with` while the counter is a share.
  * The first own or sub is the owner. A repeated kind stops the walk.
  */
-function resolveOwner(kind: StatementKind, settings: StatementNumbering): StatementKind {
+function resolveOwner(
+  kind: string,
+  settings: StatementNumbering,
+  extras: readonly ExtraStatementCounter[],
+): string {
   let current = kind;
-  const seen = new Set<StatementKind>();
-  while (settings[current].relation === "share") {
+  const seen = new Set<string>();
+  while (counterOf(settings, current, extras).relation === "share") {
     if (seen.has(current)) return current;
     seen.add(current);
-    const counter = settings[current];
+    const counter = counterOf(settings, current, extras);
     if (counter.relation !== "share") break;
     current = counter.with;
   }
@@ -287,11 +301,12 @@ function resolveOwner(kind: StatementKind, settings: StatementNumbering): Statem
 /** Whether a walk from any kind repeats a kind. The numbering is then not legal. */
 function shareOrSubRepeats(settings: StatementNumbering): boolean {
   for (const start of statementKinds) {
-    const seen = new Set<StatementKind>();
-    let current: StatementKind = start;
+    const seen = new Set<string>();
+    let current: string = start;
     for (let guard = 0; guard < statementKinds.length + 1; guard += 1) {
       if (seen.has(current)) return true;
       seen.add(current);
+      if (current !== "theorem" && current !== "definition" && current !== "lemma") break;
       const counter = settings[current];
       if (counter.relation === "own") break;
       current = counter.relation === "share" ? counter.with : counter.of;
@@ -351,43 +366,60 @@ function sectionIndex(roots: readonly NumberNode[], depth: number): Map<string, 
   return index;
 }
 
-function directDependents(owner: StatementKind, settings: StatementNumbering): StatementKind[] {
-  const found: StatementKind[] = [];
-  for (const kind of statementKinds) {
-    const counter = settings[kind];
+function listedKinds(extras: readonly ExtraStatementCounter[]): string[] {
+  const kinds: string[] = [...statementKinds];
+  for (const extra of extras) {
+    if (!kinds.includes(extra.id)) kinds.push(extra.id);
+  }
+  return kinds;
+}
+
+function directDependents(
+  owner: string,
+  settings: StatementNumbering,
+  extras: readonly ExtraStatementCounter[],
+): string[] {
+  const found: string[] = [];
+  for (const kind of listedKinds(extras)) {
+    const counter = counterOf(settings, kind, extras);
     if (counter.relation !== "sub") continue;
-    if (resolveOwner(counter.of, settings) === owner) found.push(kind);
+    if (resolveOwner(counter.of, settings, extras) === owner) found.push(kind);
   }
   return found;
 }
 
-function allDependents(owner: StatementKind, settings: StatementNumbering): StatementKind[] {
-  const found: StatementKind[] = [];
-  const seen = new Set<StatementKind>();
-  const queue = directDependents(owner, settings);
+function allDependents(
+  owner: string,
+  settings: StatementNumbering,
+  extras: readonly ExtraStatementCounter[],
+): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const queue = directDependents(owner, settings, extras);
   while (queue.length > 0) {
     const current = queue.shift();
     if (current === undefined || seen.has(current)) continue;
     seen.add(current);
     found.push(current);
-    queue.push(...directDependents(current, settings));
+    queue.push(...directDependents(current, settings, extras));
   }
   return found;
 }
 
 function ownerParts(
-  owner: StatementKind,
+  owner: string,
   settings: StatementNumbering,
   prefix: readonly number[],
-  registers: ReadonlyMap<StatementKind, number>,
-  seen: Set<StatementKind>,
+  registers: ReadonlyMap<string, number>,
+  seen: Set<string>,
+  extras: readonly ExtraStatementCounter[],
 ): number[] {
-  const counter = settings[owner];
+  const counter = counterOf(settings, owner, extras);
   const value = registers.get(owner) ?? 0;
   if (counter.relation !== "sub" || seen.has(owner)) return [...prefix, value];
   seen.add(owner);
-  const parent = resolveOwner(counter.of, settings);
-  return [...ownerParts(parent, settings, prefix, registers, seen), value];
+  const parent = resolveOwner(counter.of, settings, extras);
+  return [...ownerParts(parent, settings, prefix, registers, seen, extras), value];
 }
 
 /**
@@ -404,14 +436,22 @@ export function numberStatements(
   roots: readonly NumberNode[],
   settings: StatementNumbering,
   numbering?: NumberingSettings,
+  extras: readonly ExtraStatementCounter[] = [],
 ): ReadonlyMap<string, StatementNumber> {
-  const registers = new Map<StatementKind, number>();
-  const keys = new Map<StatementKind, string>();
-  for (const kind of statementKinds) {
-    const owner = resolveOwner(kind, settings);
-    if (settings[owner].relation === "share") continue;
+  const registers = new Map<string, number>();
+  const keys = new Map<string, string>();
+  const kinds: string[] = [...statementKinds];
+  for (const extra of extras) {
+    if (!kinds.includes(extra.id)) kinds.push(extra.id);
+  }
+  for (const occurrence of occurrences) {
+    if (!kinds.includes(occurrence.kind)) kinds.push(occurrence.kind);
+  }
+  for (const kind of kinds) {
+    const owner = resolveOwner(kind, settings, extras);
+    if (counterOf(settings, owner, extras).relation === "share") continue;
     if (!registers.has(owner)) registers.set(owner, 0);
-    if (settings[owner].relation === "own" && !keys.has(owner)) keys.set(owner, unsetKey);
+    if (counterOf(settings, owner, extras).relation === "own" && !keys.has(owner)) keys.set(owner, unsetKey);
   }
 
   const depth = settings.within;
@@ -429,7 +469,7 @@ export function numberStatements(
       prefix = lead.values;
       prefixFormats = lead.formats;
       join = numbering.join;
-      resetOwners(settings, registers, keys, anchor);
+      resetOwners(settings, registers, keys, anchor, kinds, extras);
     } else if (depth !== null && sections !== null) {
       let key = missingKey;
       prefix = [0];
@@ -442,13 +482,13 @@ export function numberStatements(
           prefix = [integer];
         }
       }
-      resetOwners(settings, registers, keys, key);
+      resetOwners(settings, registers, keys, key, kinds, extras);
     }
 
-    const owner = resolveOwner(occurrence.kind, settings);
+    const owner = resolveOwner(occurrence.kind, settings, extras);
     registers.set(owner, (registers.get(owner) ?? 0) + 1);
-    for (const dependent of allDependents(owner, settings)) registers.set(dependent, 0);
-    const parts = ownerParts(owner, settings, prefix, registers, new Set());
+    for (const dependent of allDependents(owner, settings, extras)) registers.set(dependent, 0);
+    const parts = ownerParts(owner, settings, prefix, registers, new Set(), extras);
     numbers.set(occurrence.id, {
       kind: occurrence.kind,
       parts,
@@ -480,14 +520,16 @@ function indexPrefix(
 
 function resetOwners(
   settings: StatementNumbering,
-  registers: Map<StatementKind, number>,
-  keys: Map<StatementKind, string>,
+  registers: Map<string, number>,
+  keys: Map<string, string>,
   key: string,
+  kinds: readonly string[],
+  extras: readonly ExtraStatementCounter[],
 ): void {
-  for (const kind of statementKinds) {
-    if (settings[kind].relation !== "own" || keys.get(kind) === key) continue;
+  for (const kind of kinds) {
+    if (counterOf(settings, kind, extras).relation !== "own" || keys.get(kind) === key) continue;
     registers.set(kind, 0);
     keys.set(kind, key);
-    for (const dependent of allDependents(kind, settings)) registers.set(dependent, 0);
+    for (const dependent of allDependents(kind, settings, extras)) registers.set(dependent, 0);
   }
 }

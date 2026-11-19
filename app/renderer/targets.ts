@@ -22,13 +22,14 @@ export function notebookTargets(
   tree: readonly PageNode[],
   bodies: ReadonlyMap<string, DocNode>,
   numbers: ReadonlyMap<string, string>,
+  allowed?: ReadonlySet<string>,
 ): StatementTargets {
   const targets = new Map<string, StatementTarget>();
   const walk = (pages: readonly PageNode[]) => {
     for (const page of pages) {
       const doc = bodies.get(pageAddress(notebookId, page.id));
       if (doc !== undefined) {
-        for (const occurrence of statementOccurrences(upgradeStatements(doc))) {
+        for (const occurrence of statementOccurrences(upgradeStatements(doc), allowed)) {
           targets.delete(occurrence.id);
           targets.set(occurrence.id, {
             id: occurrence.id,

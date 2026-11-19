@@ -5,15 +5,185 @@
     "content": [
       {
         "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Let "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "I"
+            }
+          },
+          {
+            "type": "text",
+            "text": " be a time interval, and let "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\mathbf r : I \\to \\mathbb R^3"
+            }
+          },
+          {
+            "type": "text",
+            "text": " define the motion of a particle. The "
+          },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "italic"
+              }
+            ],
+            "text": "trajectory"
+          },
+          {
+            "type": "text",
+            "text": " of the particle is the image "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\mathbf r[I]"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", and, for any "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "t \\in I"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", the "
+          },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "italic"
+              }
+            ],
+            "text": "position"
+          },
+          {
+            "type": "text",
+            "text": " of the particle is "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\mathbf r(t)"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". In components:"
+          }
+        ]
+      },
+      {
+        "type": "blockMath",
         "attrs": {
-          "comment": "ssss $x$ sss “x” s"
+          "latex": "\\mathbf r(t) = \\Tuple{r_x(t), r_y(t), r_{z}(t)}."
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "opens": true
         },
         "content": [
           {
             "type": "text",
-            "text": "ssss"
+            "text": "For any "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "t_1, t_2 \\in I"
+            }
+          },
+          {
+            "type": "text",
+            "text": " with "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "t_1 < t_2"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", the "
+          },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "italic"
+              }
+            ],
+            "text": "displacement"
+          },
+          {
+            "type": "text",
+            "text": " of the particle is "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\mathbf r(t_2) - \\mathbf r(t_1)"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". The "
+          },
+          {
+            "type": "text",
+            "marks": [
+              {
+                "type": "italic"
+              }
+            ],
+            "text": "average velocity"
+          },
+          {
+            "type": "text",
+            "text": " in the interval "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "[t_1, t_2]"
+            }
+          },
+          {
+            "type": "text",
+            "text": " is "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\frac{\\mathbf{r}(t_2) - \\mathbf{r}(t_1)}{t_2 - t_1}"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
           }
         ]
+      },
+      {
+        "type": "paragraph"
       }
     ]
   }
