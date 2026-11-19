@@ -295,6 +295,20 @@ describe("upgradeStatements", () => {
     });
     expect(older.content?.[0]?.attrs).toEqual({ kind: "theorem", id: "only" });
   });
+
+  test("keeps a comment on a statement", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t", comment: " a note " },
+          content: [{ type: "statementName" }, { type: "paragraph" }],
+        },
+      ],
+    };
+    expect(upgradeStatements(doc).content?.[0]?.attrs?.comment).toBe(" a note ");
+  });
 });
 
 describe("statement keys", () => {

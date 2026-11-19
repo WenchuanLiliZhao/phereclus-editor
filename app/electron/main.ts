@@ -181,6 +181,23 @@ function requireFolder(): string {
   return openedFolder;
 }
 
+function externalAddress(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:") return url.href;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+ipcMain.handle(workspaceChannels.openExternal, async (_event, value: unknown) => {
+  const url = externalAddress(value);
+  if (url === null) return;
+  await shell.openExternal(url);
+});
+
 ipcMain.handle(workspaceChannels.openFolder, async () => {
   const chosen = await dialog.showOpenDialog({
     properties: ["openDirectory"],

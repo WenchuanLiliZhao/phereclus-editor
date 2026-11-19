@@ -1,0 +1,51 @@
+{
+  "title": "Notes on General Physics",
+  "created": "2026-11-19T03:56:50.619Z",
+  "updated": "2026-11-19T03:57:07.531Z",
+  "style": "mathematics",
+  "numbering": {
+    "enabled": false,
+    "mainFrom": null,
+    "appendixFrom": null,
+    "backFrom": null,
+    "join": ".",
+    "main": [
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "appendix": [
+      {
+        "format": "Alph",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "unnumbered": []
+  },
+  "statements": {
+    "within": null,
+    "theorem": {
+      "relation": "own"
+    },
+    "definition": {
+      "relation": "own"
+    },
+    "lemma": {
+      "relation": "share",
+      "with": "theorem"
+    }
+  }
+}

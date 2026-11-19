@@ -19,7 +19,8 @@
           "id": "_lehy7A8RvBb9-VkIRXVr",
           "aliases": [
             "sss"
-          ]
+          ],
+          "comment": "mk-tex:link lean=lean/MkTex/SetTheory/Theorems/Choice.lean\n\nThe witness is a choice function on $\\mathcal{P}(X) \\setminus \\{\\emptyset\\}$.\n- uniqueness is not claimed;\n- see [Overview](@statement-dxIbrVdSQrSLXqpl3vo-u);\n- the article is [Kelley 1955](https://en.wikipedia.org/wiki/Morse%E2%80%93Kelley_set_theory)."
         },
         "content": [
           {

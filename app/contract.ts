@@ -151,6 +151,8 @@ export type WorkspaceApi = {
   movePage(notebookId: string, move: PageMove): Promise<WorkspaceListing>;
   deletePage(notebookId: string, id: string): Promise<WorkspaceListing>;
   deleteNotebook(notebookId: string): Promise<readonly NotebookSummary[]>;
+  /** Opens an `http`, `https`, or `mailto` address. Any other address is ignored. */
+  openExternal(url: string): Promise<void>;
 };
 
 export const workspaceChannels = {
@@ -169,6 +171,7 @@ export const workspaceChannels = {
   movePage: "workspace:move-page",
   deletePage: "workspace:delete-page",
   deleteNotebook: "workspace:delete-notebook",
+  openExternal: "workspace:open-external",
 } as const;
 
 /** Messages the shell sends to the window. They are not requests the window invokes. */

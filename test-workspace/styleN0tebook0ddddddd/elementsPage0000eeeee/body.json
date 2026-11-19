@@ -5,6 +5,9 @@
     "content": [
       {
         "type": "paragraph",
+        "attrs": {
+          "comment": "A note on the paragraph, with $x \\in X$."
+        },
         "content": [
           {
             "type": "text",

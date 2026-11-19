@@ -33,6 +33,7 @@ const api: WorkspaceApi = {
   movePage: (notebookId, move) => ipcRenderer.invoke(workspaceChannels.movePage, notebookId, move),
   deletePage: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.deletePage, notebookId, id),
   deleteNotebook: (notebookId) => ipcRenderer.invoke(workspaceChannels.deleteNotebook, notebookId),
+  openExternal: (url) => ipcRenderer.invoke(workspaceChannels.openExternal, url),
 };
 
 contextBridge.exposeInMainWorld("workspace", api);

@@ -8,6 +8,7 @@ import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { blockBarChain, blockDom, focusBarChain, type BarTarget } from "./block-bars.ts";
+import { CommentChrome } from "./comment-panel.tsx";
 import styles from "./block-bars.module.scss";
 
 type Placed = BarTarget & { top: number; left: number; width: number; height: number; tone: "quiet" | "strong" | "selected" };
@@ -236,16 +237,19 @@ function BlockBars({
 export function EditorFrame({
   editor,
   editingPos = null,
+  onOpenLink,
   children,
 }: {
   editor: Editor | null;
   editingPos?: number | null;
+  onOpenLink?: (url: string) => void;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   return (
     <div className={styles.frame} ref={frame}>
       {editor ? <BlockBars editor={editor} frame={frame} editingPos={editingPos} /> : null}
+      {editor ? <CommentChrome editor={editor} frame={frame} onOpenLink={onOpenLink} /> : null}
       {children}
     </div>
   );

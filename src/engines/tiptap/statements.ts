@@ -197,6 +197,7 @@ function statementAttrs(attrs: Record<string, unknown>): Record<string, unknown>
   const next: Record<string, unknown> = { kind: attrs.kind, id: attrs.id };
   const aliases = aliasesOf(attrs.aliases);
   if (aliases.length > 0) next.aliases = aliases;
+  if (typeof attrs.comment === "string" && attrs.comment !== "") next.comment = attrs.comment;
   return next;
 }
 
@@ -235,7 +236,8 @@ function upgradeStatement(node: DocNode): DocNode[] {
  * A name attribute becomes the text of the name node. A block the body cannot
  * hold, and a nested statement, move to after the statement. An empty body
  * gains an empty paragraph. A non-empty aliases list is kept, and an empty
- * list is not stored. A document already in the current shape is unchanged.
+ * list is not stored. A comment is kept when it is not empty. A document
+ * already in the current shape is unchanged.
  */
 export function upgradeStatements(doc: DocNode): DocNode {
   if (doc.type !== "doc") return doc;

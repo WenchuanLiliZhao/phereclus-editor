@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "comment": "ssss $x$ sss “x” s"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "ssss"
+          }
+        ]
+      }
+    ]
+  }
+}

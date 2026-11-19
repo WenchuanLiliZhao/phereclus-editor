@@ -14,6 +14,7 @@ import { publishStatementNumbers } from "../../blocks/statement/index.ts";
 import type { DocNode } from "../../document/node.ts";
 import type { StatementKind } from "../../numbering/index.ts";
 import { EditorFrame } from "./block-bars.tsx";
+import { abandonCommentSession, commentTarget, commitCommentSession, requestComment } from "./comment.ts";
 import { tiptapExtensions } from "./extensions.ts";
 import { isImeKey, handleEditorKey } from "./keys.ts";
 import fieldStyles from "./math-field.module.scss";
@@ -92,6 +93,7 @@ export function TiptapEditor({
   statementTargets = emptyStatementTargets,
   pageId = "",
   onOpenStatement,
+  onOpenLink,
   reveal = null,
   onRevealed,
 }: {
@@ -102,6 +104,7 @@ export function TiptapEditor({
   statementTargets?: StatementTargets;
   pageId?: string;
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
+  onOpenLink?: (url: string) => void;
   reveal?: string | null;
   onRevealed?: () => void;
 }) {
@@ -129,6 +132,7 @@ export function TiptapEditor({
   refSourceRef.current = refSource;
   const refWas = useRef(false);
   const dismissedAt = useRef<string | null>(null);
+  const commentHold = useRef(false);
 
   const [session, setSession] = useState<MathSession | null>(null);
   const [source, setSource] = useState("");
@@ -321,6 +325,21 @@ export function TiptapEditor({
     current.view.focus();
   }
 
+  function chooseComment() {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    if (current.state.selection.$from.parent.type.name === "statementName") return;
+    const range = slashRange(current.state);
+    if (!range) return;
+    commentHold.current = true;
+    current.view.dispatch(slashDeletion(current.state, range));
+    const pos = commentTarget(current.state.doc, current.state.selection);
+    setSlashOpen(false);
+    setQuery("");
+    if (pos == null) return;
+    requestComment(pos, "source");
+  }
+
   function chooseReference() {
     const current = editorRef.current;
     if (!current || current.isDestroyed) return;
@@ -376,11 +395,13 @@ export function TiptapEditor({
       slashWas.current &&
       !slashOpen &&
       !sessionRef.current &&
+      !commentHold.current &&
       current &&
       !current.isDestroyed
     ) {
       current.view.focus();
     }
+    commentHold.current = false;
     slashWas.current = slashOpen;
   }, [slashOpen]);
 
@@ -395,8 +416,14 @@ export function TiptapEditor({
   useEffect(() => {
     bindMathOpen((pos) => openAtRef.current(pos));
     bindPendingEdit({
-      commit: () => closeRef.current("stay"),
-      abandon: () => abandonRef.current(),
+      commit: () => {
+        commitCommentSession();
+        closeRef.current("stay");
+      },
+      abandon: () => {
+        abandonCommentSession();
+        abandonRef.current();
+      },
     });
     return () => {
       bindMathOpen(null);
@@ -420,6 +447,17 @@ export function TiptapEditor({
   useEffect(() => {
     if (!editor) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!isImeKey(event) && event.code === "KeyM" && event.altKey && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+        const pos = commentTarget(editor.state.doc, editor.state.selection);
+        if (pos == null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        commentHold.current = true;
+        setSlashOpen(false);
+        closeReference();
+        requestComment(pos, "source");
+        return;
+      }
       if (!isImeKey(event) && event.code === "KeyE" && event.metaKey && !event.altKey && !event.ctrlKey) {
         event.preventDefault();
         event.stopPropagation();
@@ -467,7 +505,9 @@ export function TiptapEditor({
     !inName && matches("Reference")
       ? [{ key: "reference", label: "Reference", onSelect: chooseReference }]
       : [];
-  const items: DropdownEntry[] = [...mathItems, ...referenceRow];
+  const commentRow =
+    !inName && matches("Comment") ? [{ key: "comment", label: "Comment", onSelect: chooseComment }] : [];
+  const items: DropdownEntry[] = [...mathItems, ...referenceRow, ...commentRow];
   if (statementItems.length > 0) {
     items.push({ key: "statements", label: "Statements", items: statementItems });
   }
@@ -547,7 +587,11 @@ export function TiptapEditor({
         />
       ) : null}
       <StatementPanelHost editor={editor} />
-      <EditorFrame editor={editor} editingPos={session?.kind === "blockMath" ? session.pos : null}>
+      <EditorFrame
+        editor={editor}
+        editingPos={session?.kind === "blockMath" ? session.pos : null}
+        onOpenLink={onOpenLink}
+      >
         <EditorContent editor={editor} />
       </EditorFrame>
     </>

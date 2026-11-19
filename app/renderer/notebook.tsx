@@ -100,6 +100,9 @@ export function NotebookView({
                 statementTargets={statementTargets}
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
+                onOpenLink={(url) => {
+                  void window.workspace.openExternal(url);
+                }}
                 reveal={reveal}
                 onRevealed={onRevealed}
                 onDoc={(doc) => onIntro(notebookId, doc)}

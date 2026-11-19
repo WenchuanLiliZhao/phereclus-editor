@@ -113,6 +113,9 @@ export function EditorPage() {
             onOpenStatement={(id, where) => {
               opens.current.push({ id, where });
             }}
+            onOpenLink={(url) => {
+              window.open(url, "_blank", "noopener");
+            }}
             reveal={reveal}
             onRevealed={() => {
               revealed.current = true;

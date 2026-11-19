@@ -44,6 +44,11 @@ export function bindOpenStatement(open: ((id: string, where: "current" | "new-ta
   openStatement = open;
 }
 
+/** A comment link uses the same opener a reference click uses. */
+export function openStatementTarget(id: string, where: "current" | "new-tab"): void {
+  openStatement?.(id, where);
+}
+
 function fullText(target: StatementTarget): string {
   const word = styleOf("mathematics").statementLabel(target.kind);
   if (target.numeral === "") return word;

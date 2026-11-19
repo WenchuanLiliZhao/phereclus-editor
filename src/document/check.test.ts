@@ -16,6 +16,16 @@ function load(name: string): DocNode {
 }
 
 describe("stored documents", () => {
+  test("the axiom of choice page matches the editor schema", () => {
+    const doc = JSON.parse(
+      readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/fieldN0tebook0aaaaaaa/bJK2mNGbWrHPAYGgzjo6y/body.json"),
+        "utf8",
+      ),
+    ).doc as DocNode;
+    expect(checkDoc(doc)).toBeNull();
+  });
+
   test("the styles notebook matches the editor schema", () => {
     const doc = JSON.parse(
       readFileSync(
@@ -195,9 +205,9 @@ describe("statement shape", () => {
     ).not.toBeNull();
   });
 
-  test("stores only kind and id on a statement", () => {
+  test("stores kind, id, and aliases on a statement, and the comment defaults to empty", () => {
     const schema = editorSchema();
-    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["kind", "id", "aliases"]);
+    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["comment", "kind", "id", "aliases"]);
     const doc: DocNode = {
       type: "doc",
       content: [
@@ -209,7 +219,12 @@ describe("statement shape", () => {
       ],
     };
     expect(checkDoc(doc)).toBeNull();
-    expect(Node.fromJSON(schema, doc).child(0).attrs).toEqual({ kind: "definition", id: "s", aliases: [] });
+    expect(Node.fromJSON(schema, doc).child(0).attrs).toEqual({
+      kind: "definition",
+      id: "s",
+      aliases: [],
+      comment: "",
+    });
   });
 
   test("a statement reference round-trips in a paragraph and is refused in a name", () => {
