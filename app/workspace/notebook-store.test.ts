@@ -1,6 +1,6 @@
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
@@ -11,13 +11,12 @@ import {
   META_FILE,
   NOTEBOOK_FILE,
   SIDEBAR_FILE,
-  TRASH_FILE,
 } from "../contract.ts";
 import { formatBody } from "./body.ts";
 import { formatMeta } from "./meta.ts";
 import { formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
-import { createNotebook, listNotebooks, resolveNotebook, updateNotebook } from "./notebook-store.ts";
-import { formatSidebar, formatTrash } from "./sidebar.ts";
+import { createNotebook, deleteNotebook, listNotebooks, resolveNotebook, updateNotebook } from "./notebook-store.ts";
+import { formatSidebar } from "./sidebar.ts";
 
 const earlier = new Date("2026-11-13T01:00:00.000Z");
 const later = new Date("2026-11-13T02:00:00.000Z");
@@ -135,7 +134,7 @@ describe("notebook store", () => {
       await writeFile(join(root, page, META_FILE), "{}\n", "utf8");
       await writeFile(join(root, page, BODY_FILE), "{}\n", "utf8");
       await writeFile(join(root, SIDEBAR_FILE), "{}\n", "utf8");
-      await writeFile(join(root, TRASH_FILE), "{}\n", "utf8");
+      await writeFile(join(root, "extra.json"), "{}\n", "utf8");
       expect(await listNotebooks(root)).toEqual([]);
     });
   });
@@ -277,6 +276,15 @@ describe("notebook store", () => {
         numbering: curveMeta.numbering,
         statements: curveMeta.statements,
       },
+      {
+        id: "styleN0tebook0ddddddd",
+        title: "Styles",
+        created: "2026-11-16T01:00:00.000Z",
+        updated: "2026-11-16T01:00:00.000Z",
+        style: "mathematics",
+        numbering: defaultNumbering(),
+        statements: defaultStatementNumbering(),
+      },
     ]);
     expect(await readFile(join(fixtureRoot, sketchId, marginId, META_FILE), "utf8")).toBe(
       formatMeta({
@@ -305,7 +313,6 @@ describe("notebook store", () => {
     expect(await readFile(join(fixtureRoot, sketchId, SIDEBAR_FILE), "utf8")).toBe(
       formatSidebar([{ id: marginId, children: [] }]),
     );
-    expect(await readFile(join(fixtureRoot, sketchId, TRASH_FILE), "utf8")).toBe(formatTrash([]));
     expect(field).toBe(
       '{\n  "title": "Field notes",\n  "created": "2026-11-13T01:00:00.000Z",\n  "updated": "2026-11-13T01:00:00.000Z"\n}\n',
     );
@@ -316,5 +323,37 @@ describe("notebook store", () => {
     expect(await readFile(join(fixtureRoot, fieldId, NOTEBOOK_FILE), "utf8")).toBe(field);
     expect(await readFile(join(fixtureRoot, sketchId, NOTEBOOK_FILE), "utf8")).toBe(sketch);
     expect(await readFile(join(fixtureRoot, curveId, NOTEBOOK_FILE), "utf8")).toBe(curve);
+  });
+
+  test("moves one notebook directory and leaves the others", async () => {
+    await withRoot(async (root) => {
+      const kept = await createNotebook(root, earlier);
+      const gone = await createNotebook(root, later);
+      const sink = join(root, "parked");
+      await mkdir(sink);
+      const directory = await realpath(join(root, gone.id));
+      const moved: string[] = [];
+      await deleteNotebook(root, gone.id, async (path) => {
+        moved.push(path);
+        await rename(path, join(sink, basename(path)));
+      });
+      expect(moved).toEqual([directory]);
+      expect(await readdir(sink)).toEqual([gone.id]);
+      expect((await listNotebooks(root)).map((notebook) => notebook.id)).toEqual([kept.id]);
+    });
+  });
+
+  test("refuses an unknown notebook and moves nothing", async () => {
+    await withRoot(async (root) => {
+      const kept = await createNotebook(root, earlier);
+      const moved: string[] = [];
+      await expect(
+        deleteNotebook(root, idOf("z"), async (path) => {
+          moved.push(path);
+        }),
+      ).rejects.toThrow("Unknown notebook.");
+      expect(moved).toEqual([]);
+      expect((await listNotebooks(root)).map((notebook) => notebook.id)).toEqual([kept.id]);
+    });
   });
 });

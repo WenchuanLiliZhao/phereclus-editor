@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
-import { focusBarChain } from "./block-bars.ts";
+import { focusBarChain, holdingBar } from "./block-bars.ts";
 
 export function isImeKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
@@ -32,12 +32,10 @@ function moveSelected(editor: Editor, direction: -1 | 1): boolean {
 function selectOuter(editor: Editor): boolean {
   const selection = editor.state.selection;
   if (selection instanceof NodeSelection) {
-    const at = selection.$from;
-    if (at.parent.type.name === "statement" && selection.node.type.name !== "statementName") {
-      editor.commands.setNodeSelection(at.before());
-      return true;
-    }
-    return false;
+    const holder = holdingBar(editor.state.doc, selection);
+    if (holder === null) return false;
+    editor.commands.setNodeSelection(holder);
+    return true;
   }
   const chain = focusBarChain(editor.state.doc, selection);
   const target = chain[chain.length - 1];

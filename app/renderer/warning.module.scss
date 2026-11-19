@@ -1,0 +1,37 @@
+/* Departs from the spec. The button has no warning variant. The accent is the red of the house, and it sets no warning control. A rule inside the spec would keep the outlined or contained variant, and a disabled contained button would take the quiet ground. */
+
+.button.button {
+  color: var(--color-bg-primary);
+  background: var(--color-accent);
+}
+
+.button.button:hover {
+  color: var(--color-bg-primary);
+  background: var(--color-accent);
+}
+
+.button.button:disabled {
+  color: var(--color-bg-primary);
+  background: var(--color-accent);
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Departs from the spec. The menu row has no warning ink, so this row is painted with the accent. The accent is the red of the house, and it sets no warning control. A rule inside the spec would keep the menu row in the ink of the menu. */
+
+.label {
+  color: var(--color-accent);
+}
+
+.copy {
+  margin: 0;
+  color: var(--color-text-primary);
+}
+
+.copy + .copy {
+  margin-top: var(--sp-3);
+}
+
+.confirm {
+  margin-top: var(--sp-4);
+}

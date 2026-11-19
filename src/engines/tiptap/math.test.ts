@@ -8,7 +8,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import { tiptapExtensions } from "./extensions.ts";
 import { handleEditorKey } from "./keys.ts";
-import { commitMath, insertMath, latexRenders, showPreview, slashRange } from "./math.ts";
+import { atRange, commitMath, insertMath, latexRenders, showPreview, slashRange } from "./math.ts";
 import { storedJSON } from "./stored.ts";
 
 function editorWith(content: JSONContent) {
@@ -125,6 +125,119 @@ describe("math", () => {
     editor.destroy();
   });
 
+  test("an at sign at the start of a paragraph, or after a space, is a menu range", () => {
+    const alone = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "@" }] }],
+    });
+    alone.commands.setTextSelection(2);
+    expect(atRange(alone.state)).toEqual({ from: 1, to: 2 });
+    alone.destroy();
+
+    const letter = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "a@" }] }],
+    });
+    letter.commands.setTextSelection(3);
+    expect(atRange(letter.state)).toBeNull();
+    letter.destroy();
+
+    const spaced = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See @" }] }],
+    });
+    spaced.commands.setTextSelection(6);
+    expect(atRange(spaced.state)).toEqual({ from: 5, to: 6 });
+    spaced.commands.setTextSelection(5);
+    expect(atRange(spaced.state)).toBeNull();
+    spaced.destroy();
+  });
+
+  test("an at sign in a code block, on a code mark, or in a statement name is not a menu range", () => {
+    const code = editorWith({
+      type: "doc",
+      content: [{ type: "codeBlock", content: [{ type: "text", text: "@" }] }],
+    });
+    code.commands.setTextSelection(2);
+    expect(atRange(code.state)).toBeNull();
+    code.destroy();
+
+    const mark = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "@", marks: [{ type: "code" }] }] }],
+    });
+    mark.commands.setTextSelection(2);
+    expect(atRange(mark.state)).toBeNull();
+    mark.destroy();
+
+    const named = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t" },
+          content: [
+            { type: "statementName", content: [{ type: "text", text: "@" }] },
+            { type: "paragraph" },
+          ],
+        },
+      ],
+    });
+    let end = 1;
+    named.state.doc.descendants((node, pos) => {
+      if (node.type.name === "statementName") end = pos + node.nodeSize - 1;
+    });
+    named.commands.setTextSelection(end);
+    expect(atRange(named.state)).toBeNull();
+    named.destroy();
+  });
+
+  test("an at sign after a formula is not a menu range, and a slash after a formula is only the slash", () => {
+    const at = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "inlineMath", attrs: { latex: "x" } }, { type: "text", text: "@" }],
+        },
+      ],
+    });
+    let atEnd = 1;
+    at.state.doc.descendants((node, pos) => {
+      if (node.type.name === "paragraph") atEnd = pos + node.nodeSize - 1;
+    });
+    at.commands.setTextSelection(atEnd);
+    expect(atRange(at.state)).toBeNull();
+    at.destroy();
+
+    const slash = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "inlineMath", attrs: { latex: "x" } }, { type: "text", text: "/" }],
+        },
+      ],
+    });
+    let formulaEnd = -1;
+    let slashEnd = 1;
+    slash.state.doc.descendants((node, pos) => {
+      if (node.type.name === "inlineMath") formulaEnd = pos + node.nodeSize;
+      if (node.type.name === "paragraph") slashEnd = pos + node.nodeSize - 1;
+    });
+    slash.commands.setTextSelection(slashEnd);
+    expect(slashRange(slash.state)).toEqual({ from: formulaEnd, to: slashEnd });
+    const range = slashRange(slash.state);
+    if (range) slash.view.dispatch(slash.state.tr.delete(range.from, range.to));
+    const names: string[] = [];
+    slash.state.doc.descendants((node) => {
+      if (node.type.name === "inlineMath") names.push(node.type.name);
+    });
+    expect(names).toEqual(["inlineMath"]);
+    expect(slash.state.doc.textContent).not.toContain("/");
+    slash.destroy();
+  });
+
   test("a block formula inside a list item follows the item's paragraph", () => {
     const editor = editorWith({
       type: "doc",
@@ -145,7 +258,7 @@ describe("math", () => {
     editor.destroy();
   });
 
-  test("leaving with a source stores it, and leaving empty deletes the formula", () => {
+  test("leaving stores the source, and an empty source keeps the formula", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     const pos = insertMath(editor, "inlineMath");
     showPreview(editor.view, pos ?? 0, "a+b");
@@ -159,7 +272,93 @@ describe("math", () => {
     });
     showPreview(editor.view, found, "");
     commitMath(editor, "  ", "after");
-    expect(latexOf(editor)).toEqual([]);
+    expect(latexOf(editor)).toEqual([""]);
+    expect(editor.state.selection).not.toBeInstanceOf(NodeSelection);
+    editor.destroy();
+  });
+
+  test("an empty block source keeps the block and can select it", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    const pos = insertMath(editor, "blockMath");
+    expect(pos).not.toBeNull();
+    showPreview(editor.view, pos ?? 0, "a+b");
+    commitMath(editor, "   ", "select");
+    expect(latexOf(editor)).toEqual([""]);
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("blockMath");
+    editor.destroy();
+  });
+
+  test("a change inside a drawn formula is not read as an edit", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "a" }, { type: "inlineMath", attrs: { latex: "x" } }] },
+        { type: "blockMath", attrs: { latex: "y" } },
+      ],
+    });
+    const views: { ignoreMutation(m: unknown): boolean }[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "inlineMath" && node.type.name !== "blockMath") return;
+      const dom = editor.view.nodeDOM(pos) as (Node & { pmViewDesc?: { ignoreMutation(m: unknown): boolean } }) | null;
+      if (dom?.pmViewDesc) views.push(dom.pmViewDesc);
+    });
+    expect(views).toHaveLength(2);
+    for (const view of views) {
+      expect(view.ignoreMutation({ type: "attributes", target: document.body })).toBe(true);
+      expect(view.ignoreMutation({ type: "childList", target: document.body })).toBe(true);
+    }
+    editor.destroy();
+  });
+
+  test("closing a block formula by selecting it selects that formula", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    const pos = insertMath(editor, "blockMath");
+    expect(pos).not.toBeNull();
+    showPreview(editor.view, pos ?? 0, "a+b");
+    commitMath(editor, "a+b", "select");
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("blockMath");
+    expect(latexOf(editor)).toEqual(["a+b"]);
+    editor.destroy();
+  });
+
+  test("ArrowDown on a selected formula that ends its container makes a continuation", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t" },
+          content: [{ type: "statementName" }, { type: "blockMath", attrs: { latex: "x" } }],
+        },
+        { type: "paragraph" },
+      ],
+    });
+    let formula = -1;
+    editor.state.doc.descendants((node, position) => {
+      if (node.type.name === "blockMath") formula = position;
+    });
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, formula)));
+    press(editor, "ArrowDown");
+    const at = editor.state.selection.$from;
+    expect(at.parent.type.name).toBe("paragraph");
+    expect(at.parent.attrs.opens).toBe(false);
+    expect(at.node(at.depth - 1).type.name).toBe("statement");
+    editor.destroy();
+  });
+
+  test("ArrowDown on a selected formula with a block after it adds nothing", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "blockMath", attrs: { latex: "x" } },
+        { type: "paragraph", content: [{ type: "text", text: "after" }] },
+      ],
+    });
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)));
+    press(editor, "ArrowDown");
+    expect(editor.state.doc.childCount).toBe(2);
     editor.destroy();
   });
 

@@ -16,6 +16,16 @@ function load(name: string): DocNode {
 }
 
 describe("stored documents", () => {
+  test("the styles notebook matches the editor schema", () => {
+    const doc = JSON.parse(
+      readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/styleN0tebook0ddddddd/elementsPage0000eeeee/body.json"),
+        "utf8",
+      ),
+    ).doc as DocNode;
+    expect(checkDoc(doc)).toBeNull();
+  });
+
   test.each(["basic.json"])("%s matches the editor schema", (name) => {
     const doc = load(name);
     expect(checkDoc(doc)).toBeNull();
@@ -187,7 +197,7 @@ describe("statement shape", () => {
 
   test("stores only kind and id on a statement", () => {
     const schema = editorSchema();
-    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["kind", "id"]);
+    expect(Object.keys(schema.nodes.statement.spec.attrs ?? {})).toEqual(["kind", "id", "aliases"]);
     const doc: DocNode = {
       type: "doc",
       content: [
@@ -199,6 +209,30 @@ describe("statement shape", () => {
       ],
     };
     expect(checkDoc(doc)).toBeNull();
-    expect(Node.fromJSON(schema, doc).child(0).attrs).toEqual({ kind: "definition", id: "s" });
+    expect(Node.fromJSON(schema, doc).child(0).attrs).toEqual({ kind: "definition", id: "s", aliases: [] });
+  });
+
+  test("a statement reference round-trips in a paragraph and is refused in a name", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "statementRef", attrs: { target: "s", form: "number" } }],
+        },
+      ],
+    };
+    expect(checkDoc(doc)).toBeNull();
+    const ref = Node.fromJSON(editorSchema(), doc).child(0).child(0);
+    expect(ref.type.name).toBe("statementRef");
+    expect(ref.attrs).toEqual({ target: "s", form: "number" });
+    expect(
+      checkDoc(
+        statementDoc([{ type: "paragraph" }], {
+          type: "statementName",
+          content: [{ type: "statementRef", attrs: { target: "s", form: "name" } }],
+        }),
+      ),
+    ).not.toBeNull();
   });
 });

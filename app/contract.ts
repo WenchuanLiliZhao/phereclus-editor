@@ -25,17 +25,11 @@ export const INTRO_FILE = "intro.json";
 /** The sidebar of a notebook, beside its node directories. */
 export const SIDEBAR_FILE = "sidebar.json";
 
-/** The trash of a notebook, beside its node directories. */
-export const TRASH_FILE = "trash.json";
-
 /** The document file version this editor writes. */
 export const BODY_VERSION = 1;
 
 /** The sidebar file version this editor writes. */
 export const SIDEBAR_VERSION = 1;
-
-/** The trash file version this editor writes. */
-export const TRASH_VERSION = 1;
 
 /** The title shown when a node has none. */
 export const UNTITLED_TITLE = "Untitled";
@@ -74,23 +68,6 @@ export type SidebarFile = {
   items: readonly SidebarItem[];
 };
 
-/**
- * One entry of the trash file.
- * `parentId` is the parent the page had, or null when it stood at the root.
- * `index` is the place it had among that parent's children.
- */
-export type TrashEntry = {
-  id: string;
-  parentId: string | null;
-  index: number;
-};
-
-/** The trash file of a notebook. */
-export type TrashFile = {
-  version: typeof TRASH_VERSION;
-  entries: readonly TrashEntry[];
-};
-
 /** One node in a notebook. `children` follow the sidebar, in display order. */
 export type PageNode = {
   id: string;
@@ -98,18 +75,9 @@ export type PageNode = {
   children: readonly PageNode[];
 };
 
-/** One trashed page as the window lists it. The title is read from the node. */
-export type TrashedPage = {
-  id: string;
-  title: string;
-  parentId: string | null;
-  index: number;
-};
-
-/** The tree and the trash of one notebook. */
+/** The page tree of one notebook, in the order the sidebar records. */
 export type WorkspaceListing = {
   tree: readonly PageNode[];
-  trash: readonly TrashedPage[];
 };
 
 /**
@@ -181,10 +149,8 @@ export type WorkspaceApi = {
   updateMeta(notebookId: string, id: string, patch: MetaPatch): Promise<NodeMeta>;
   createPage(notebookId: string, parentId: string | null): Promise<CreatedPage>;
   movePage(notebookId: string, move: PageMove): Promise<WorkspaceListing>;
-  moveToTrash(notebookId: string, id: string): Promise<WorkspaceListing>;
-  putBack(notebookId: string, id: string): Promise<WorkspaceListing>;
-  deletePermanently(notebookId: string, id: string): Promise<WorkspaceListing>;
-  emptyTrash(notebookId: string): Promise<WorkspaceListing>;
+  deletePage(notebookId: string, id: string): Promise<WorkspaceListing>;
+  deleteNotebook(notebookId: string): Promise<readonly NotebookSummary[]>;
 };
 
 export const workspaceChannels = {
@@ -201,10 +167,8 @@ export const workspaceChannels = {
   updateMeta: "workspace:update-meta",
   createPage: "workspace:create-page",
   movePage: "workspace:move-page",
-  moveToTrash: "workspace:move-to-trash",
-  putBack: "workspace:put-back",
-  deletePermanently: "workspace:delete-permanently",
-  emptyTrash: "workspace:empty-trash",
+  deletePage: "workspace:delete-page",
+  deleteNotebook: "workspace:delete-notebook",
 } as const;
 
 /** Messages the shell sends to the window. They are not requests the window invokes. */

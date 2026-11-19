@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { pageAddress, trashAddress } from "./address.ts";
-import { emptySession, trashTabId, type Session } from "./session.ts";
+import { pageAddress } from "./address.ts";
+import { emptySession, type Session } from "./session.ts";
 import { readWindowSession, tabCounter, WINDOW_SESSION_KEY, writeWindowSession } from "./window-session.ts";
 
 const notebookId = "fieldN0tebook0aaaaaaa";
@@ -60,12 +60,31 @@ describe("readWindowSession", () => {
     expect(stored(session)).toEqual(session);
   });
 
-  test("keeps the trash tab as its one entry", () => {
+  test("drops a stored trash tab and keeps the page tab", () => {
     const session: Session = {
-      activeId: trashTabId,
-      tabs: [{ id: trashTabId, index: 0, entries: [{ id: trashAddress(notebookId), title: "Trash" }] }],
+      activeId: "tab-1",
+      tabs: [
+        { id: "tab-1", index: 0, entries: [{ id: pageAddress(notebookId, pageId), title: "Overview" }] },
+        { id: "trash", index: 0, entries: [{ id: `${notebookId}/trash`, title: "Trash" }] },
+      ],
     };
-    expect(stored(session)).toEqual(session);
+    const storage = memoryStorage();
+    writeWindowSession(storage, session);
+    const read = readWindowSession(storage);
+    expect(read.tabs.map((tab) => tab.id)).toEqual(["tab-1"]);
+    expect(read.activeId).toBe("tab-1");
+
+    writeWindowSession(storage, { ...session, activeId: "trash" });
+    expect(readWindowSession(storage).activeId).toBe("tab-1");
+  });
+
+  test("a session that is only the old trash tab is empty", () => {
+    const storage = memoryStorage();
+    writeWindowSession(storage, {
+      activeId: "trash",
+      tabs: [{ id: "trash", index: 0, entries: [{ id: `${notebookId}/trash`, title: "Trash" }] }],
+    });
+    expect(readWindowSession(storage)).toEqual(emptySession);
   });
 
   test("a missing key, malformed JSON, and another version are an empty session", () => {
@@ -93,8 +112,8 @@ describe("readWindowSession", () => {
       { ...good, tabs: [good.tabs[0], { ...good.tabs[0] }] },
       { ...good, activeId: "tab-9" },
       {
-        activeId: trashTabId,
-        tabs: [{ id: trashTabId, index: 0, entries: [{ id: pageAddress(notebookId, pageId), title: "Overview" }] }],
+        activeId: "tab-1",
+        tabs: [{ id: "not-a-tab", index: 0, entries: [{ id: pageAddress(notebookId, pageId), title: "Overview" }] }],
       },
     ];
     for (const session of rejects) {
@@ -115,8 +134,8 @@ describe("readWindowSession", () => {
     expect(tabCounter(emptySession)).toBe(0);
     expect(
       tabCounter({
-        activeId: trashTabId,
-        tabs: [{ id: trashTabId, index: 0, entries: [{ id: trashAddress(notebookId), title: "Trash" }] }],
+        activeId: "trash",
+        tabs: [{ id: "trash", index: 0, entries: [{ id: `${notebookId}/trash`, title: "Trash" }] }],
       }),
     ).toBe(0);
   });

@@ -3,14 +3,7 @@
  * An invalid file is reported as absence. The caller decides whether to keep it.
  */
 
-import {
-  SIDEBAR_VERSION,
-  TRASH_VERSION,
-  type SidebarFile,
-  type SidebarItem,
-  type TrashEntry,
-  type TrashFile,
-} from "../contract.ts";
+import { SIDEBAR_VERSION, type SidebarFile, type SidebarItem } from "../contract.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -40,34 +33,6 @@ export function parseSidebar(text: string): SidebarFile | null {
   const items = readItems(parsed.items);
   if (items === null) return null;
   return { version: SIDEBAR_VERSION, items };
-}
-
-function readEntries(value: unknown): TrashEntry[] | null {
-  if (!Array.isArray(value)) return null;
-  const entries: TrashEntry[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry) || typeof entry.id !== "string") return null;
-    if (entry.parentId !== null && typeof entry.parentId !== "string") return null;
-    if (typeof entry.index !== "number" || !Number.isInteger(entry.index) || entry.index < 0) {
-      return null;
-    }
-    entries.push({ id: entry.id, parentId: entry.parentId, index: entry.index });
-  }
-  return entries;
-}
-
-/** Read a trash file. Invalid text yields null. */
-export function parseTrash(text: string): TrashFile | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!isRecord(parsed) || parsed.version !== TRASH_VERSION) return null;
-  const entries = readEntries(parsed.entries);
-  if (entries === null) return null;
-  return { version: TRASH_VERSION, entries };
 }
 
 function byCodeUnit(left: string, right: string): number {
@@ -184,9 +149,4 @@ export function contains(items: readonly SidebarItem[], ancestorId: string, id: 
 /** The text of a sidebar file, with a trailing newline. */
 export function formatSidebar(items: readonly SidebarItem[]): string {
   return JSON.stringify({ version: SIDEBAR_VERSION, items }, null, 2) + "\n";
-}
-
-/** The text of a trash file, with a trailing newline. */
-export function formatTrash(entries: readonly TrashEntry[]): string {
-  return JSON.stringify({ version: TRASH_VERSION, entries }, null, 2) + "\n";
 }

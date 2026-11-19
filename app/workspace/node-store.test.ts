@@ -1,6 +1,6 @@
-import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { ENTITY_ID_LENGTH, ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
@@ -9,24 +9,23 @@ import {
   BODY_VERSION,
   META_FILE,
   SIDEBAR_FILE,
-  TRASH_FILE,
   type BodyFile,
 } from "../contract.ts";
 import { formatBody, newBody } from "./body.ts";
 import { formatMeta, newMeta } from "./meta.ts";
 import {
   createPage,
-  deleteTrashed,
+  deletePage,
   listTree,
   movePage,
-  moveToTrash,
-  putBack,
   readBody,
   readMeta,
+  releaseStoredTrash,
   updateMeta,
   writeBody,
+  type TrashItem,
 } from "./node-store.ts";
-import { formatSidebar, formatTrash } from "./sidebar.ts";
+import { formatSidebar } from "./sidebar.ts";
 
 const homeId = "Wk3mN8pQ_1aBcDeFgHiJx";
 const draftId = "draftPage0yyyyyyyyyyy";
@@ -64,6 +63,17 @@ async function writeNode(dir: string, id: string, title: string): Promise<void> 
     }),
     "utf8",
   );
+}
+
+async function park(root: string): Promise<{ sink: string; trash: TrashItem }> {
+  const sink = join(root, "parked");
+  await mkdir(sink);
+  return {
+    sink,
+    trash: async (path) => {
+      await rename(path, join(sink, basename(path)));
+    },
+  };
 }
 
 async function relativeFiles(dir: string): Promise<string[]> {
@@ -257,9 +267,13 @@ describe("node store", () => {
       await expect(movePage(root, { id: missing, parentId: null, index: 0 })).rejects.toThrow(
         "Unknown page.",
       );
-      await expect(moveToTrash(root, missing)).rejects.toThrow("Unknown page.");
-      await expect(putBack(root, missing)).rejects.toThrow("Unknown page.");
-      await expect(deleteTrashed(root, [missing])).rejects.toThrow("Unknown page.");
+      const moved: string[] = [];
+      await expect(
+        deletePage(root, missing, async (path) => {
+          moved.push(path);
+        }),
+      ).rejects.toThrow("Unknown page.");
+      expect(moved).toEqual([]);
       await expect(readFile(join(root, missing, BODY_FILE), "utf8")).rejects.toThrow();
     });
   });
@@ -350,7 +364,7 @@ describe("node store", () => {
     });
   });
 
-  test("moves a parent and its nested pages into one block without changing updated", async () => {
+  test("moves a page and the pages nested under it without rewriting their files", async () => {
     await withRoot(async (root) => {
       const parent = await createPage(root, null, earlier);
       const child = await createPage(root, parent.id, earlier);
@@ -359,300 +373,112 @@ describe("node store", () => {
       const parentMeta = await readFile(join(root, parent.id, META_FILE), "utf8");
       const parentBody = await readFile(join(root, parent.id, BODY_FILE), "utf8");
       const childMeta = await readFile(join(root, child.id, META_FILE), "utf8");
-      const childBody = await readFile(join(root, child.id, BODY_FILE), "utf8");
-      const siblingMeta = await readFile(join(root, sibling.id, META_FILE), "utf8");
-      await moveToTrash(root, parent.id);
-      expect(await readFile(join(root, parent.id, META_FILE), "utf8")).toBe(parentMeta);
-      expect(await readFile(join(root, parent.id, BODY_FILE), "utf8")).toBe(parentBody);
-      expect(await readFile(join(root, child.id, META_FILE), "utf8")).toBe(childMeta);
-      expect(await readFile(join(root, child.id, BODY_FILE), "utf8")).toBe(childBody);
-      expect(await readFile(join(root, sibling.id, META_FILE), "utf8")).toBe(siblingMeta);
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(
-        formatSidebar([{ id: kept.id, children: [] }]),
-      );
-      const block = [
-        { id: parent.id, parentId: null, index: 0 },
-        { id: child.id, parentId: parent.id, index: 0 },
-        { id: sibling.id, parentId: parent.id, index: 1 },
-      ];
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(formatTrash(block));
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([{ id: kept.id, title: "", children: [] }]);
-      expect(listing.trash).toEqual([
-        { id: parent.id, title: "", parentId: null, index: 0 },
-        { id: child.id, title: "", parentId: parent.id, index: 0 },
-        { id: sibling.id, title: "", parentId: parent.id, index: 1 },
-      ]);
-      const trash = await readFile(join(root, TRASH_FILE), "utf8");
-      await expect(moveToTrash(root, parent.id)).rejects.toThrow("Unknown page.");
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
+      const { sink, trash } = await park(root);
+      await deletePage(root, parent.id, trash);
+      expect(await readFile(join(sink, parent.id, META_FILE), "utf8")).toBe(parentMeta);
+      expect(await readFile(join(sink, parent.id, BODY_FILE), "utf8")).toBe(parentBody);
+      expect(await readFile(join(sink, child.id, META_FILE), "utf8")).toBe(childMeta);
+      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(formatSidebar([{ id: kept.id, children: [] }]));
+      expect((await listTree(root)).tree).toEqual([{ id: kept.id, title: "", children: [] }]);
+      await expect(readdir(join(root, parent.id))).rejects.toThrow();
+      expect((await readdir(sink)).sort()).toEqual([child.id, parent.id, sibling.id].sort());
     });
   });
 
-  test("does not append a trashed id at the root", async () => {
-    await withRoot(async (root) => {
-      const kept = idOf("a");
-      const trashed = idOf("b");
-      await writeNode(root, kept, "Kept");
-      await writeNode(root, trashed, "");
-      const sidebar = formatSidebar([{ id: kept, children: [] }]);
-      const trash = formatTrash([{ id: trashed, parentId: null, index: 0 }]);
-      await writeFile(join(root, SIDEBAR_FILE), sidebar, "utf8");
-      await writeFile(join(root, TRASH_FILE), trash, "utf8");
-      const listing = await listTree(root);
-      expect(listing.tree.map((node) => node.id)).toEqual([kept]);
-      expect(listing.trash).toEqual([{ id: trashed, title: "", parentId: null, index: 0 }]);
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(sidebar);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
-      await writeFile(join(root, trashed, META_FILE), "{", "utf8");
-      expect((await listTree(root)).trash[0]?.title).toBe("Untitled");
-    });
-  });
-
-  test("does not create a page under a trashed parent", async () => {
-    await withRoot(async (root) => {
-      const parent = await createPage(root, null, earlier);
-      await moveToTrash(root, parent.id);
-      const before = await relativeFiles(root);
-      await expect(createPage(root, parent.id, earlier)).rejects.toThrow("Unknown page.");
-      expect(await relativeFiles(root)).toEqual(before);
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([]);
-      expect(listing.trash.map((page) => page.id)).toEqual([parent.id]);
-    });
-  });
-
-  test("does not return a trashed page to the tree when a page is created or moved", async () => {
-    await withRoot(async (root) => {
-      const kept = await createPage(root, null, earlier);
-      const trashed = await createPage(root, null, earlier);
-      await moveToTrash(root, trashed.id);
-      const trash = await readFile(join(root, TRASH_FILE), "utf8");
-      const created = await createPage(root, null, earlier);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(
-        formatSidebar([
-          { id: kept.id, children: [] },
-          { id: created.id, children: [] },
-        ]),
-      );
-      await movePage(root, { id: created.id, parentId: null, index: 0 });
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(
-        formatSidebar([
-          { id: created.id, children: [] },
-          { id: kept.id, children: [] },
-        ]),
-      );
-      const listing = await listTree(root);
-      expect(listing.tree.map((node) => node.id)).toEqual([created.id, kept.id]);
-      expect(listing.trash.map((page) => page.id)).toEqual([trashed.id]);
-    });
-  });
-
-  test("drops a missing id, a sidebar id, and a repeated id, and writes the trash", async () => {
-    await withRoot(async (root) => {
-      const holder = idOf("d");
-      const live = idOf("a");
-      const trashed = idOf("b");
-      const missing = idOf("c");
-      await writeNode(root, holder, "Holder");
-      await writeNode(root, live, "Live");
-      await writeNode(root, trashed, "Trashed");
-      const sidebar = formatSidebar([{ id: holder, children: [{ id: live, children: [] }] }]);
-      await writeFile(join(root, SIDEBAR_FILE), sidebar, "utf8");
-      await writeFile(
-        join(root, TRASH_FILE),
-        formatTrash([
-          { id: missing, parentId: null, index: 0 },
-          { id: live, parentId: holder, index: 0 },
-          { id: trashed, parentId: null, index: 2 },
-          { id: trashed, parentId: "other", index: 4 },
-        ]),
-        "utf8",
-      );
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([
-        {
-          id: holder,
-          title: "Holder",
-          children: [{ id: live, title: "Live", children: [] }],
-        },
-      ]);
-      expect(listing.trash).toEqual([
-        { id: trashed, title: "Trashed", parentId: null, index: 2 },
-      ]);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(
-        formatTrash([{ id: trashed, parentId: null, index: 2 }]),
-      );
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(sidebar);
-    });
-  });
-
-  test("treats an invalid trash file as empty and retires it on the next write", async () => {
+  test("refuses a page that is not in the tree and moves nothing", async () => {
     await withRoot(async (root) => {
       const page = await createPage(root, null, earlier);
-      await writeFile(join(root, TRASH_FILE), "{", "utf8");
-      const listing = await listTree(root);
-      expect(listing.trash).toEqual([]);
-      expect(listing.tree.map((node) => node.id)).toEqual([page.id]);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe("{");
-      await moveToTrash(root, page.id);
-      expect(await readFile(join(root, "trash.invalid.json"), "utf8")).toBe("{");
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(
-        formatTrash([{ id: page.id, parentId: null, index: 0 }]),
+      const aside = idOf("b");
+      await writeNode(root, aside, "Aside");
+      await writeFile(
+        join(root, "trash.json"),
+        JSON.stringify({ version: 1, entries: [{ id: aside, parentId: null, index: 0 }] }, null, 2) + "\n",
+        "utf8",
       );
-    });
-  });
-
-  test("ignores a symbolic link named trash.json", async () => {
-    await withRoot(async (root) => {
-      const page = idOf("a");
-      await writeNode(root, page, "Page");
-      const outside = join(root, "outside-trash.json");
-      const text = formatTrash([{ id: page, parentId: null, index: 0 }]);
-      await writeFile(outside, text, "utf8");
-      await symlink(outside, join(root, TRASH_FILE));
-      const listing = await listTree(root);
-      expect(listing.tree.map((node) => node.id)).toEqual([page]);
-      expect(listing.trash).toEqual([]);
-      expect((await lstat(join(root, TRASH_FILE))).isSymbolicLink()).toBe(true);
-      expect(await readFile(outside, "utf8")).toBe(text);
-      await moveToTrash(root, page);
-      expect((await lstat(join(root, TRASH_FILE))).isSymbolicLink()).toBe(false);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(
-        formatTrash([{ id: page, parentId: null, index: 0 }]),
-      );
-      expect(await readFile(outside, "utf8")).toBe(text);
-    });
-  });
-
-  test("puts a page back under a live parent at the stored index", async () => {
-    await withRoot(async (root) => {
-      const parent = await createPage(root, null, earlier);
-      const first = await createPage(root, parent.id, earlier);
-      const second = await createPage(root, parent.id, earlier);
-      const nested = await createPage(root, second.id, earlier);
-      await moveToTrash(root, second.id);
-      const before = await readMeta(root, second.id);
-      await putBack(root, second.id);
-      expect(await readMeta(root, second.id)).toEqual(before);
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([
-        {
-          id: parent.id,
-          title: "",
-          children: [
-            { id: first.id, title: "", children: [] },
-            { id: second.id, title: "", children: [] },
-          ],
-        },
-      ]);
-      expect(listing.trash).toEqual([
-        { id: nested.id, title: "", parentId: second.id, index: 0 },
-      ]);
-    });
-  });
-
-  test("puts a page back at the root when its parent is in the trash", async () => {
-    await withRoot(async (root) => {
-      const parent = await createPage(root, null, earlier);
-      const child = await createPage(root, parent.id, earlier);
-      const kept = await createPage(root, null, earlier);
-      await moveToTrash(root, parent.id);
-      await putBack(root, child.id);
-      const listing = await listTree(root);
-      expect(listing.tree.map((node) => node.id)).toEqual([kept.id, child.id]);
-      expect(listing.tree[1]?.children).toEqual([]);
-      expect(listing.trash.map((page) => page.id)).toEqual([parent.id]);
-    });
-  });
-
-  test("puts a root page back at its stored index and does not change updated", async () => {
-    await withRoot(async (root) => {
-      const first = await createPage(root, null, earlier);
-      const second = await createPage(root, null, earlier);
-      const third = await createPage(root, null, earlier);
-      await moveToTrash(root, second.id);
-      const before = await readMeta(root, second.id);
-      await putBack(root, second.id);
-      expect(await readMeta(root, second.id)).toEqual(before);
-      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([
-        first.id,
-        second.id,
-        third.id,
-      ]);
-    });
-  });
-
-  test("does not move a page that is already in the live tree", async () => {
-    await withRoot(async (root) => {
-      const page = idOf("a");
-      const other = idOf("b");
-      await writeNode(root, page, "Page");
-      await writeNode(root, other, "Other");
-      const sidebar = formatSidebar([
-        { id: other, children: [] },
-        { id: page, children: [] },
-      ]);
-      const trash = formatTrash([{ id: page, parentId: null, index: 0 }]);
-      await writeFile(join(root, SIDEBAR_FILE), sidebar, "utf8");
-      await writeFile(join(root, TRASH_FILE), trash, "utf8");
-      const before = await readMeta(root, page);
-      await putBack(root, page);
-      expect(await readMeta(root, page)).toEqual(before);
-      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(sidebar);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
-      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([other, page]);
-    });
-  });
-
-  test("deletes one trashed page and leaves a nested directory and the sidebar", async () => {
-    await withRoot(async (root) => {
-      const parent = await createPage(root, null, earlier);
-      const child = await createPage(root, parent.id, earlier);
-      await moveToTrash(root, parent.id);
       const sidebar = await readFile(join(root, SIDEBAR_FILE), "utf8");
-      const trash = await readFile(join(root, TRASH_FILE), "utf8");
-      await deleteTrashed(root, [parent.id]);
-      await expect(readFile(join(root, parent.id, META_FILE), "utf8")).rejects.toThrow();
-      expect(await readFile(join(root, child.id, META_FILE), "utf8")).toBe(formatMeta(newMeta(earlier)));
+      const moved: string[] = [];
+      await expect(
+        deletePage(root, aside, async (path) => {
+          moved.push(path);
+        }),
+      ).rejects.toThrow("Unknown page.");
+      expect(moved).toEqual([]);
       expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(sidebar);
-      expect(await readFile(join(root, TRASH_FILE), "utf8")).toBe(trash);
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([]);
-      expect(listing.trash.map((page) => page.id)).toEqual([child.id]);
+      expect(await readFile(join(root, aside, META_FILE), "utf8")).toContain("Aside");
+      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([page.id]);
     });
   });
 
-  test("rejects a permanent delete of a page that is not in the trash and removes nothing", async () => {
+  test("does not write the sidebar when the move fails", async () => {
     await withRoot(async (root) => {
-      const live = await createPage(root, null, earlier);
-      const trashed = await createPage(root, null, earlier);
-      await moveToTrash(root, trashed.id);
-      const before = await relativeFiles(root);
-      await expect(deleteTrashed(root, [trashed.id, live.id])).rejects.toThrow("Unknown page.");
-      await expect(deleteTrashed(root, [live.id])).rejects.toThrow("Unknown page.");
-      expect(await relativeFiles(root)).toEqual(before);
+      const page = await createPage(root, null, earlier);
+      const sidebar = await readFile(join(root, SIDEBAR_FILE), "utf8");
+      await expect(
+        deletePage(root, page.id, async () => {
+          throw new Error("The system trash refused the page.");
+        }),
+      ).rejects.toThrow("The system trash refused the page.");
+      expect(await readFile(join(root, SIDEBAR_FILE), "utf8")).toBe(sidebar);
+      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([page.id]);
     });
   });
 
-  test("removes every trashed directory when the trash is emptied", async () => {
+  test("keeps an id recorded in an old trash file out of the tree and does not write that file", async () => {
     await withRoot(async (root) => {
-      const parent = await createPage(root, null, earlier);
-      const child = await createPage(root, parent.id, earlier);
       const kept = await createPage(root, null, earlier);
-      await moveToTrash(root, parent.id);
-      await deleteTrashed(root, (await listTree(root)).trash.map((page) => page.id));
-      await expect(readFile(join(root, parent.id, META_FILE), "utf8")).rejects.toThrow();
-      await expect(readFile(join(root, child.id, META_FILE), "utf8")).rejects.toThrow();
-      expect(await readFile(join(root, kept.id, META_FILE), "utf8")).toBe(formatMeta(newMeta(earlier)));
-      const listing = await listTree(root);
-      expect(listing.tree).toEqual([{ id: kept.id, title: "", children: [] }]);
-      expect(listing.trash).toEqual([]);
-      const after = await relativeFiles(root);
-      await deleteTrashed(root, listing.trash.map((page) => page.id));
-      expect(await relativeFiles(root)).toEqual(after);
+      const held = idOf("b");
+      await writeNode(root, held, "Held");
+      const trash = JSON.stringify({ version: 1, entries: [{ id: held, parentId: null, index: 0 }] }, null, 2) + "\n";
+      await writeFile(join(root, "trash.json"), trash, "utf8");
+      expect((await listTree(root)).tree).toEqual([{ id: kept.id, title: "", children: [] }]);
+      expect(await readFile(join(root, "trash.json"), "utf8")).toBe(trash);
+      const created = await createPage(root, null, later);
+      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([kept.id, created.id]);
+      expect(await readFile(join(root, "trash.json"), "utf8")).toBe(trash);
+    });
+  });
+
+  test("releases an old trash file into the sink and leaves a page that is still in the sidebar", async () => {
+    await withRoot(async (root) => {
+      const kept = await createPage(root, null, earlier);
+      const held = idOf("b");
+      await writeNode(root, held, "Held");
+      await writeFile(
+        join(root, "trash.json"),
+        JSON.stringify(
+          {
+            version: 1,
+            entries: [
+              { id: held, parentId: null, index: 0 },
+              { id: kept.id, parentId: null, index: 1 },
+            ],
+          },
+          null,
+          2,
+        ) + "\n",
+        "utf8",
+      );
+      const { sink, trash } = await park(root);
+      await releaseStoredTrash(root, trash);
+      expect(await readdir(sink)).toEqual([held]);
+      await expect(readFile(join(root, "trash.json"), "utf8")).rejects.toThrow();
+      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([kept.id]);
+      expect(await readFile(join(sink, held, META_FILE), "utf8")).toContain("Held");
+    });
+  });
+
+  test("removes a symbolic link named trash.json and does not follow it", async () => {
+    await withRoot(async (root) => {
+      const page = await createPage(root, null, earlier);
+      const outside = join(root, "outside-trash.json");
+      const text = "leave this file\n";
+      await writeFile(outside, text, "utf8");
+      await symlink(outside, join(root, "trash.json"));
+      const { trash } = await park(root);
+      await releaseStoredTrash(root, trash);
+      expect(await readFile(outside, "utf8")).toBe(text);
+      await expect(lstat(join(root, "trash.json"))).rejects.toThrow();
+      expect((await listTree(root)).tree.map((node) => node.id)).toEqual([page.id]);
     });
   });
 

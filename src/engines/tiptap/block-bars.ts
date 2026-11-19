@@ -1,8 +1,9 @@
 /**
  * The bars beside the blocks that can be dragged.
- * A draggable block is a direct child of the document, or a direct child of a
- * statement other than its name. The chain is the blocks the pointer or the
- * selection names, outermost first.
+ * A direct child of the document has a bar. A block inside a statement, a
+ * quotation, or a list has one too, and so does each block that holds it.
+ * The name of a statement has none. A paragraph that is the whole of a list
+ * item has none: the item is that line. The chain is outermost first.
  */
 
 import { Extension } from "@tiptap/core";
@@ -12,55 +13,85 @@ import { NodeSelection, Plugin, type EditorState, type Selection, type Transacti
 import { dropPoint } from "@tiptap/pm/transform";
 import type { EditorView } from "@tiptap/pm/view";
 
-export type BarTarget = { pos: number; depth: 1 | 2; nodeName: string };
+export type BarTarget = { pos: number; depth: number; nodeName: string; edgePos: number };
 
-function childChain(statementPos: number, statement: ProseNode, pos: number): BarTarget[] {
-  const statementTarget: BarTarget = { pos: statementPos, depth: 1, nodeName: "statement" };
-  let childPos = statementPos + 1;
-  for (let index = 0; index < statement.childCount; index += 1) {
-    const child = statement.child(index);
+const hostNames = new Set([
+  "statement",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "listItem",
+  "taskItem",
+]);
+
+function isHost(node: ProseNode): boolean {
+  return hostNames.has(node.type.name);
+}
+
+/** A child that draws a bar of its own. The name does not, and neither does the single paragraph of an item. */
+function shownChild(parent: ProseNode, child: ProseNode): boolean {
+  if (!isHost(parent) || !child.isBlock) return false;
+  if (parent.type.name === "statement") return child.type.name !== "statementName";
+  const item = parent.type.name === "listItem" || parent.type.name === "taskItem";
+  if (item && parent.childCount === 1 && child.type.name === "paragraph") return false;
+  return true;
+}
+
+function childHolding(parentPos: number, parent: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
+  let childPos = parentPos + 1;
+  for (let index = 0; index < parent.childCount; index += 1) {
+    const child = parent.child(index);
     const end = childPos + child.nodeSize;
-    if (pos >= childPos && pos < end) {
-      if (child.type.name === "statementName") return [statementTarget];
-      return [statementTarget, { pos: childPos, depth: 2, nodeName: child.type.name }];
-    }
+    if (pos >= childPos && pos < end) return { pos: childPos, node: child };
     childPos = end;
   }
-  return [statementTarget];
+  return null;
+}
+
+function topBlock(doc: ProseNode, pos: number): { pos: number; node: ProseNode } | null {
+  const at = doc.resolve(pos);
+  if (at.depth >= 1) return { pos: at.before(1), node: at.node(1) };
+  const after = at.nodeAfter;
+  if (after) return { pos, node: after };
+  return null;
 }
 
 /** The draggable blocks at `pos`, outermost first. */
 export function blockBarChain(doc: ProseNode, pos: number): BarTarget[] {
   if (pos < 0 || pos > doc.content.size) return [];
-  const at = doc.resolve(pos);
-  for (let depth = at.depth; depth > 0; depth -= 1) {
-    if (at.node(depth).type.name === "statement") {
-      return childChain(at.before(depth), at.node(depth), pos);
-    }
+  const top = topBlock(doc, pos);
+  if (!top) return [];
+  const chain: BarTarget[] = [{ pos: top.pos, depth: 1, nodeName: top.node.type.name, edgePos: top.pos }];
+  let parentPos = top.pos;
+  let parent = top.node;
+  while (isHost(parent)) {
+    const child = childHolding(parentPos, parent, pos);
+    if (!child || !shownChild(parent, child.node)) break;
+    chain.push({
+      pos: child.pos,
+      depth: chain.length + 1,
+      nodeName: child.node.type.name,
+      edgePos: top.pos,
+    });
+    parentPos = child.pos;
+    parent = child.node;
   }
-  if (at.depth >= 1) {
-    return [{ pos: at.before(1), depth: 1, nodeName: at.node(1).type.name }];
-  }
-  const after = at.nodeAfter;
-  if (after) return [{ pos, depth: 1, nodeName: after.type.name }];
-  return [];
+  return chain;
 }
 
 /** The draggable blocks named by the selection, outermost first. */
 export function focusBarChain(doc: ProseNode, selection: Selection): BarTarget[] {
-  if (selection instanceof NodeSelection) {
-    const at = selection.$from;
-    if (at.parent.type.name === "doc") {
-      return [{ pos: selection.from, depth: 1, nodeName: selection.node.type.name }];
-    }
-    if (at.parent.type.name === "statement" && selection.node.type.name !== "statementName") {
-      return [
-        { pos: at.before(), depth: 1, nodeName: "statement" },
-        { pos: selection.from, depth: 2, nodeName: selection.node.type.name },
-      ];
-    }
-  }
+  if (selection instanceof NodeSelection) return blockBarChain(doc, selection.from);
   return blockBarChain(doc, selection.head);
+}
+
+/** The bar of the block that holds a selected block, when the selection has a bar of its own. */
+export function holdingBar(doc: ProseNode, selection: NodeSelection): number | null {
+  const chain = blockBarChain(doc, selection.from);
+  const own = chain.find((bar) => bar.pos === selection.from);
+  if (!own || own.depth === 1) return null;
+  return chain.find((bar) => bar.depth === own.depth - 1)?.pos ?? null;
 }
 
 /**

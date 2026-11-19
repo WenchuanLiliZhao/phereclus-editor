@@ -85,7 +85,7 @@ test("a typed heading marker becomes a heading", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();
   await page.keyboard.type("# Hello");
-  await expect.poll(() => page.getByTestId("tiptap-editor").locator("h1").count()).toBe(1);
+  await expect.poll(() => page.getByTestId("tiptap-editor").locator("h2").count()).toBe(1);
   const doc = await page.evaluate(() => window.__demo?.getDoc());
   expect(JSON.stringify(doc)).toContain('"type":"heading"');
 });
@@ -117,8 +117,9 @@ test("Escape selects the block and Backspace deletes it", async ({ page }) => {
 
 test("mention menu inserts a bare issue mention", async ({ page }) => {
   await setDoc(page, mentionPrompt);
-  await expect(page.getByTestId("mention-menu")).toBeVisible();
-  await firstParagraph(page).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByPlaceholder("Search").focus();
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect.poll(() => docText(page)).toContain("@issue-V1StGXR8_Z5jdHi6B-myT::Abcdefghij0123456789a");
   const doc = await page.evaluate(() => window.__demo?.getDoc());
@@ -185,14 +186,41 @@ test("Shift-Command-E inserts a block formula", async ({ page }) => {
   await expect.poll(() => docText(page)).toContain('"latex":"a+b"');
 });
 
-test("leaving an empty formula removes it", async ({ page }) => {
+test("clearing a formula keeps the region and the field", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();
   await page.keyboard.press("Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await page.keyboard.type("ab");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await expect(page.getByTestId("math-source")).toHaveValue("");
   await expect(page.locator(".tiptap-mathematics-render[data-empty='true']")).toHaveText("Formula");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("math-source")).toHaveCount(0);
-  await expect.poll(() => docText(page)).not.toContain("inlineMath");
+  await expect.poll(() => docText(page)).toContain('"type":"inlineMath"');
+  await expect.poll(() => docText(page)).toContain('"latex":""');
+  await expect(page.locator(".tiptap-mathematics-render[data-empty='true']")).toHaveText("Formula");
+});
+
+test("clearing a block formula keeps the block and the field", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Shift+Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await page.keyboard.type("ab");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await expect(page.getByTestId("math-source")).toHaveValue("");
+  await expect(page.locator(".tiptap-mathematics-render[data-type='block-math'][data-empty='true']")).toHaveText("Formula");
+  expect(await docText(page)).toContain('"type":"blockMath"');
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await expect.poll(() => docText(page)).toContain('"type":"blockMath"');
+  await expect.poll(() => docText(page)).toContain('"latex":""');
+  await expect(page.locator(".tiptap-mathematics-render[data-type='block-math'][data-empty='true']")).toHaveText("Formula");
 });
 
 test("clicking a formula opens its stored source", async ({ page }) => {
@@ -257,6 +285,8 @@ test("Enter after a block formula indents a new paragraph, and Backspace returns
   await page.keyboard.type("x");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await expect(page.locator(".tiptap-mathematics-render.ProseMirror-selectednode")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.type("where x is real");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Enter");

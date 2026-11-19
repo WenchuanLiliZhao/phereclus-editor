@@ -19,3 +19,18 @@ body {
 :focus-visible {
   outline: none;
 }
+
+/* The quotation.
+
+   The reading stands past the scope of the sheet, so the inset is written again here.
+   A quotation inside a quotation keeps the inset and drops the outer gap. */
+
+[data-live-reading] blockquote {
+  display: block;
+  margin-block: var(--article-group-gap);
+  padding-inline-start: var(--article-indent);
+}
+
+[data-live-reading] blockquote blockquote {
+  margin-block: 0;
+}

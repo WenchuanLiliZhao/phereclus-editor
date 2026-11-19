@@ -1,7 +1,7 @@
 /**
  * The TipTap view shared by the lab and the product window.
- * Mentions, the slash menu, and the formula source are drawn here, outside the
- * editor element, so the editor's own keys do not take them.
+ * Mentions, the slash menu, the reference menu, and the formula source are
+ * drawn here, outside the editor element, so the editor's own keys do not take them.
  */
 
 import type { JSONContent } from "@tiptap/core";
@@ -18,8 +18,10 @@ import { tiptapExtensions } from "./extensions.ts";
 import { isImeKey, handleEditorKey } from "./keys.ts";
 import fieldStyles from "./math-field.module.scss";
 import { MathSource, type MathSession } from "./math-field.tsx";
+import { StatementPanelHost } from "./statement-panel.tsx";
 import "./math.scss";
 import {
+  atRange,
   bindMathOpen,
   clearPreview,
   commitMath,
@@ -31,7 +33,17 @@ import {
   type MathKind,
 } from "./math.ts";
 import { bindPendingEdit } from "./pending.ts";
-import { insertStatement } from "./statements.ts";
+import rowStyles from "./reference-menu.module.scss";
+import {
+  mentionInsertion,
+  orderedStatements,
+  referenceInsertion,
+  referenceQueryWords,
+  slashDeletion,
+  statementHead,
+} from "./reference-menu.ts";
+import { insertStatement, publishStatementTargets, type StatementTarget, type StatementTargets } from "./statements.ts";
+import { ReferenceHost } from "./reference-host.tsx";
 import { storedJSON } from "./stored.ts";
 
 function QuietTrigger() {
@@ -47,6 +59,17 @@ function QuietTrigger() {
   return <button ref={ref} type="button" className={fieldStyles.trigger} tabIndex={-1} aria-hidden />;
 }
 
+function ReferenceLabel({ target }: { target: StatementTarget }) {
+  const name = target.nameText === "" ? "" : ` (${target.nameText})`;
+  return (
+    <span>
+      {statementHead(target)}
+      {name}
+      {target.pageTitle === "" ? null : <span className={rowStyles.pageTitle}> {target.pageTitle}</span>}
+    </span>
+  );
+}
+
 const commands: { key: string; label: string; kind: MathKind }[] = [
   { key: "inline", label: "Inline math", kind: "inlineMath" },
   { key: "block", label: "Block math", kind: "blockMath" },
@@ -59,33 +82,53 @@ const statementCommands: { key: string; label: string; kind: StatementKind }[] =
 ];
 
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
+const emptyStatementTargets: StatementTargets = new Map();
 
 export function TiptapEditor({
   doc,
   onDoc,
   mentions = [],
   statementNumbers = emptyStatementNumbers,
+  statementTargets = emptyStatementTargets,
+  pageId = "",
+  onOpenStatement,
+  reveal = null,
+  onRevealed,
 }: {
   doc: DocNode;
   onDoc: (doc: DocNode) => void;
   mentions?: readonly { id: string }[];
   statementNumbers?: ReadonlyMap<string, string>;
+  statementTargets?: StatementTargets;
+  pageId?: string;
+  onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
+  reveal?: string | null;
+  onRevealed?: () => void;
 }) {
   const onDocRef = useRef(onDoc);
   onDocRef.current = onDoc;
-  const mentionsRef = useRef(mentions);
-  mentionsRef.current = mentions;
-  const atMention = (text: string) => text.endsWith("@") && mentionsRef.current.length > 0;
-
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const mentionRef = useRef(false);
-  mentionRef.current = mentionOpen;
+  const onOpenStatementRef = useRef(onOpenStatement);
+  onOpenStatementRef.current = onOpenStatement;
+  const revealRef = useRef(reveal);
+  revealRef.current = reveal;
+  const onRevealedRef = useRef(onRevealed);
+  onRevealedRef.current = onRevealed;
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashAt, setSlashAt] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState("");
   const slashRef = useRef(false);
   slashRef.current = slashOpen;
   const slashWas = useRef(false);
+  const [refOpen, setRefOpen] = useState(false);
+  const [refAt, setRefAt] = useState<{ x: number; y: number } | null>(null);
+  const [refQuery, setRefQuery] = useState("");
+  const [refSource, setRefSource] = useState<"at" | "slash" | null>(null);
+  const refOpenRef = useRef(false);
+  refOpenRef.current = refOpen;
+  const refSourceRef = useRef<"at" | "slash" | null>(null);
+  refSourceRef.current = refSource;
+  const refWas = useRef(false);
+  const dismissedAt = useRef<string | null>(null);
 
   const [session, setSession] = useState<MathSession | null>(null);
   const [source, setSource] = useState("");
@@ -99,6 +142,8 @@ export function TiptapEditor({
   const editorRef = useRef<Editor | null>(null);
   const numbersRef = useRef(statementNumbers);
   numbersRef.current = statementNumbers;
+  const targetsRef = useRef(statementTargets);
+  targetsRef.current = statementTargets;
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -106,6 +151,21 @@ export function TiptapEditor({
     content: doc as JSONContent,
     onCreate: ({ editor: created }) => {
       publishStatementNumbers(created, numbersRef.current);
+      publishStatementTargets(created, targetsRef.current);
+      const at = created.state.selection.$from;
+      // A stored at sign opens the menu only with the caret at its end. A document
+      // opened on that sign leaves the caret there.
+      if (
+        created.state.selection.empty &&
+        at.parent.isTextblock &&
+        at.parentOffset === 0 &&
+        at.parent.textContent === "@" &&
+        !at.parent.type.spec.code &&
+        at.parent.type.name !== "statementName" &&
+        !at.marks().some((mark) => mark.type.name === "code")
+      ) {
+        created.commands.setTextSelection(at.end());
+      }
       syncMenus(created);
     },
     onUpdate: ({ editor: updated }) => {
@@ -118,11 +178,29 @@ export function TiptapEditor({
   });
   editorRef.current = editor;
 
+  function closeReference() {
+    const current = editorRef.current;
+    if (refSourceRef.current === "at" && current && !current.isDestroyed) {
+      const at = atRange(current.state);
+      // Escape returns focus here. The at sign is still a menu range, and that focus must not open the menu again.
+      dismissedAt.current = at ? `${at.from}:${at.to}` : null;
+    } else {
+      dismissedAt.current = null;
+    }
+    refSourceRef.current = null;
+    setRefOpen(false);
+    setRefSource(null);
+  }
+
+  function pointAt(current: Editor) {
+    const coords = current.view.coordsAtPos(current.state.selection.from);
+    setRefAt({ x: coords.left, y: coords.bottom });
+  }
+
   function syncMenus(current: Editor) {
-    const text = current.state.selection.$from.parent.textContent;
-    setMentionOpen(atMention(text));
     if (sessionRef.current) {
       setSlashOpen(false);
+      closeReference();
       return;
     }
     const range = slashRange(current.state);
@@ -133,6 +211,21 @@ export function TiptapEditor({
       const coords = current.view.coordsAtPos(current.state.selection.from);
       setSlashAt({ x: coords.left, y: coords.bottom });
     }
+    // The slash row already removed its mark. Selection changes must not close that menu.
+    if (refSourceRef.current === "slash") return;
+    const at = atRange(current.state);
+    if (!at) {
+      dismissedAt.current = null;
+      closeReference();
+      return;
+    }
+    if (dismissedAt.current === `${at.from}:${at.to}`) return;
+    dismissedAt.current = null;
+    if (!refOpenRef.current) setRefQuery("");
+    refSourceRef.current = "at";
+    setRefSource("at");
+    setRefOpen(true);
+    pointAt(current);
   }
 
   function openAt(pos: number) {
@@ -150,6 +243,7 @@ export function TiptapEditor({
     setError(stored.trim() !== "" && !readable);
     setSession({ pos, kind: node.type.name });
     setSlashOpen(false);
+    closeReference();
     showPreview(current.view, pos, readable ? stored : "");
   }
 
@@ -173,7 +267,7 @@ export function TiptapEditor({
     });
   }
 
-  function closeField(place: "stay" | "after") {
+  function closeField(place: "stay" | "after" | "select") {
     const current = editorRef.current;
     if (!current || leaving.current || !sessionRef.current) return;
     leaving.current = true;
@@ -227,6 +321,48 @@ export function TiptapEditor({
     current.view.focus();
   }
 
+  function chooseReference() {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    if (current.state.selection.$from.parent.type.name === "statementName") return;
+    const range = slashRange(current.state);
+    if (!range) return;
+    refSourceRef.current = "slash";
+    current.view.dispatch(slashDeletion(current.state, range));
+    setSlashOpen(false);
+    setQuery("");
+    setRefQuery("");
+    setRefSource("slash");
+    setRefOpen(true);
+    pointAt(current);
+    current.view.focus();
+  }
+
+  function chooseTarget(id: string) {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    const fromSlash = refSourceRef.current === "slash";
+    const range = fromSlash ? null : atRange(current.state);
+    if (!fromSlash && range == null) return;
+    const tr = referenceInsertion(current.state, id, range, fromSlash);
+    if (!tr) return;
+    current.view.dispatch(tr);
+    closeReference();
+    current.view.focus();
+  }
+
+  function chooseMention(id: string) {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed || refSourceRef.current !== "at") return;
+    const range = atRange(current.state);
+    if (!range) return;
+    const tr = mentionInsertion(current.state, id, range);
+    if (!tr) return;
+    current.view.dispatch(tr);
+    closeReference();
+    current.view.focus();
+  }
+
   const openAtRef = useRef(openAt);
   const closeRef = useRef(closeField);
   const abandonRef = useRef(abandonField);
@@ -248,6 +384,14 @@ export function TiptapEditor({
     slashWas.current = slashOpen;
   }, [slashOpen]);
 
+  useLayoutEffect(() => {
+    const current = editorRef.current;
+    if (refWas.current && !refOpen && !sessionRef.current && current && !current.isDestroyed) {
+      current.view.focus();
+    }
+    refWas.current = refOpen;
+  }, [refOpen]);
+
   useEffect(() => {
     bindMathOpen((pos) => openAtRef.current(pos));
     bindPendingEdit({
@@ -268,6 +412,12 @@ export function TiptapEditor({
   }, [editor, statementNumbers]);
 
   useEffect(() => {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    publishStatementTargets(current, statementTargets);
+  }, [editor, statementTargets]);
+
+  useEffect(() => {
     if (!editor) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isImeKey(event) && event.code === "KeyE" && event.metaKey && !event.altKey && !event.ctrlKey) {
@@ -276,10 +426,13 @@ export function TiptapEditor({
         if (sessionRef.current) closeField("after");
         const inName = editor.state.selection.$from.parent.type.name === "statementName";
         if (!(event.shiftKey && inName)) begin(event.shiftKey ? "blockMath" : "inlineMath");
-        setMentionOpen(false);
+        closeReference();
         setSlashOpen(false);
         return;
       }
+      /* The source field keeps its own keys. A character deleted there is a
+         character deleted in the source, including the character that empties it. */
+      if (event.target instanceof Element && event.target.closest("[data-testid='math-source']")) return;
       const selected = editor.state.selection;
       if (
         !isImeKey(event) &&
@@ -293,11 +446,7 @@ export function TiptapEditor({
         openAt(selected.from);
         return;
       }
-      const used = handleEditorKey(editor, event, {
-        mention: mentionRef.current,
-        mentionId: mentionsRef.current[0]?.id,
-      });
-      if (used) setMentionOpen(false);
+      handleEditorKey(editor, event, { mention: false });
     };
     editor.view.dom.addEventListener("keydown", onKeyDown, true);
     return () => editor.view.dom.removeEventListener("keydown", onKeyDown, true);
@@ -314,20 +463,51 @@ export function TiptapEditor({
     : statementCommands
         .filter((command) => matches(command.label))
         .map((command) => ({ key: command.key, label: command.label, onSelect: () => chooseStatement(command.kind) }));
-  const items: DropdownEntry[] = [...mathItems];
+  const referenceRow =
+    !inName && matches("Reference")
+      ? [{ key: "reference", label: "Reference", onSelect: chooseReference }]
+      : [];
+  const items: DropdownEntry[] = [...mathItems, ...referenceRow];
   if (statementItems.length > 0) {
     items.push({ key: "statements", label: "Statements", items: statementItems });
   }
 
+  const refWords = referenceQueryWords(refQuery);
+  const referenceItems: DropdownEntry[] = [];
+  // Mentions belong to the at sign still in the text. The slash row does not offer them.
+  // They stand first so the first arrow from the search takes one. The product passes none.
+  if (refSource === "at") {
+    const mentionItems = mentions
+      .filter((mention) => refWords.every((word) => mention.id.toLowerCase().includes(word)))
+      .map((mention) => ({
+        key: `mention:${mention.id}`,
+        label: mention.id,
+        onSelect: () => chooseMention(mention.id),
+      }));
+    if (mentionItems.length > 0) referenceItems.push({ key: "mentions", label: "Mentions", items: mentionItems });
+  }
+  const rows = orderedStatements(statementTargets, pageId, refQuery);
+  referenceItems.push({
+    key: "statements",
+    label: "Statements",
+    items:
+      rows.length > 0
+        ? rows.map((target) => ({
+            key: target.id,
+            label: <ReferenceLabel target={target} />,
+            onSelect: () => chooseTarget(target.id),
+          }))
+        : [{ key: "no-statements", label: "No statements", disabled: true }],
+  });
+
   return (
     <>
-      {mentionOpen ? (
-        <ul data-testid="mention-menu">
-          {mentions.map((mention) => (
-            <li key={mention.id}>{mention.id}</li>
-          ))}
-        </ul>
-      ) : null}
+      <ReferenceHost
+        editor={editor}
+        onOpenStatement={onOpenStatement}
+        reveal={reveal}
+        onRevealed={onRevealed}
+      />
       {slashOpen && slashAt ? (
         <div className={fieldStyles.host}>
           <Dropdown
@@ -342,6 +522,20 @@ export function TiptapEditor({
           />
         </div>
       ) : null}
+      {refOpen && refAt ? (
+        <div className={fieldStyles.host}>
+          <Dropdown
+            open
+            at={refAt}
+            onOpenChange={(open) => {
+              if (!open) closeReference();
+            }}
+            trigger={<QuietTrigger />}
+            head={<Search edge="none" value={refQuery} onChange={setRefQuery} placeholder="Search" />}
+            items={referenceItems}
+          />
+        </div>
+      ) : null}
       {editor && session ? (
         <MathSource
           editor={editor}
@@ -352,6 +546,7 @@ export function TiptapEditor({
           onLeave={closeField}
         />
       ) : null}
+      <StatementPanelHost editor={editor} />
       <EditorFrame editor={editor} editingPos={session?.kind === "blockMath" ? session.pos : null}>
         <EditorContent editor={editor} />
       </EditorFrame>

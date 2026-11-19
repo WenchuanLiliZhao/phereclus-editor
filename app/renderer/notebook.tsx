@@ -5,19 +5,14 @@
  * A new page of the notebook is made from here.
  */
 
-import { useLayoutEffect, useRef, type JSX, type KeyboardEvent } from "react";
+import { useRef, type JSX, type KeyboardEvent } from "react";
 import { FilePlus } from "lucide-react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
 import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
+import type { StatementTargets } from "./targets.ts";
 import styles from "./notebook.module.scss";
-
-function fitField(node: HTMLTextAreaElement | null) {
-  if (!node) return;
-  node.style.height = "0px";
-  node.style.height = `${node.scrollHeight}px`;
-}
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
@@ -35,6 +30,11 @@ export function NotebookView({
   updated,
   intro,
   statementNumbers,
+  statementTargets,
+  pageId,
+  onOpenStatement,
+  reveal,
+  onRevealed,
   onTitle,
   onIntro,
   onOpenSettings,
@@ -45,6 +45,11 @@ export function NotebookView({
   updated: string;
   intro: DocNode | null;
   statementNumbers: ReadonlyMap<string, string>;
+  statementTargets: StatementTargets;
+  pageId: string;
+  onOpenStatement: (id: string, where: "current" | "new-tab") => void;
+  reveal: string | null;
+  onRevealed: () => void;
   onTitle: (notebookId: string, title: string) => void;
   onIntro: (notebookId: string, doc: DocNode) => void;
   onOpenSettings: (notebookId: string) => void;
@@ -52,11 +57,6 @@ export function NotebookView({
 }): JSX.Element {
   const updatedAt = readUpdated(updated);
   const readingRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
-
-  useLayoutEffect(() => {
-    fitField(titleRef.current);
-  });
 
   function focusReading() {
     const root = readingRef.current?.querySelector(".ProseMirror");
@@ -71,7 +71,6 @@ export function NotebookView({
             title={
               <textarea
                 key={notebookId}
-                ref={titleRef}
                 className={styles.title}
                 aria-label="Notebook title"
                 placeholder={UNTITLED_TITLE}
@@ -98,6 +97,11 @@ export function NotebookView({
                 key={notebookId}
                 doc={upgradeStatements(intro)}
                 statementNumbers={statementNumbers}
+                statementTargets={statementTargets}
+                pageId={pageId}
+                onOpenStatement={onOpenStatement}
+                reveal={reveal}
+                onRevealed={onRevealed}
                 onDoc={(doc) => onIntro(notebookId, doc)}
               />
             </div>

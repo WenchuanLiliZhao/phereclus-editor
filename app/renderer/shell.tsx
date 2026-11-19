@@ -1,8 +1,7 @@
 /**
  * The product window. It holds the notebooks of the opened folder, the page
  * tree of the notebook in view, the tabs open in this window, and the
- * documents and introductions already read. A tab stores addresses. The trash
- * tab lists the pages moved out of one notebook.
+ * documents and introductions already read. A tab stores addresses.
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,7 +13,6 @@ import {
   type NotebookPatch,
   type NotebookSummary,
   type PageNode,
-  type TrashedPage,
   type WorkspaceListing,
 } from "../contract.ts";
 import { emptyDocument } from "../../src/document/node.ts";
@@ -44,8 +42,8 @@ import {
   notebookOf,
   notebookSettingsAddress,
   pageAddress,
-  trashAddress,
 } from "./address.ts";
+import { DeletePageDialog } from "./delete-page.tsx";
 import { HomeView } from "./home.tsx";
 import { NotebookSettingsView } from "./notebook-settings.tsx";
 import { NotebookView } from "./notebook.tsx";
@@ -60,10 +58,9 @@ import {
   emptySession,
   forgetMissingNotebooks,
   forgetMissingPages,
+  forgetNotebook,
   forgetPages,
   forward,
-  openTrash,
-  openTrashedPage,
   openWhere,
   renamePage,
   showPage,
@@ -72,10 +69,11 @@ import {
   type PageRef,
   type Session,
 } from "./session.ts";
+import { statementDestination } from "./open-statement.ts";
 import { readWindowSession, tabCounter, writeWindowSession } from "./window-session.ts";
+import { notebookTargets, type StatementTargets } from "./targets.ts";
 import { SettingsView } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
-import { TrashList } from "./trash.tsx";
 import styles from "./shell.module.scss";
 
 const writeDelay = 400;
@@ -102,7 +100,6 @@ type PendingIntro = {
 type NotebookListing = {
   notebookId: string;
   tree: readonly PageNode[];
-  trash: readonly TrashedPage[];
 };
 
 function collectTitles(nodes: readonly PageNode[], titles: Map<string, string>) {
@@ -121,7 +118,6 @@ function pageIdsOf(listing: WorkspaceListing): Set<string> {
     }
   };
   walk(listing.tree);
-  for (const page of listing.trash) ids.add(page.id);
   return ids;
 }
 
@@ -162,23 +158,6 @@ function parentTitles(nodes: readonly PageNode[], id: string, ancestors: string[
     if (nested !== null) return nested;
   }
   return null;
-}
-
-function findTrashTitle(pages: readonly TrashedPage[], id: string): string | undefined {
-  for (const page of pages) {
-    if (page.id === id) return page.title;
-  }
-  return undefined;
-}
-
-function withTrashTitle(pages: readonly TrashedPage[], id: string, title: string): readonly TrashedPage[] {
-  let changed = false;
-  const next = pages.map((page) => {
-    if (page.id !== id || page.title === title) return page;
-    changed = true;
-    return { id: page.id, title, parentId: page.parentId, index: page.index };
-  });
-  return changed ? next : pages;
 }
 
 function dropBodies(current: Map<string, DocNode>, ids: ReadonlySet<string>): Map<string, DocNode> {
@@ -223,6 +202,7 @@ function notebookPatch(pending: {
 }
 
 const noStatementNumbers: ReadonlyMap<string, string> = new Map();
+const noStatementTargets: StatementTargets = new Map();
 
 function numberNodes(nodes: readonly PageNode[]): NumberNode[] {
   return nodes.map((node) => ({ id: node.id, children: numberNodes(node.children) }));
@@ -291,6 +271,8 @@ export function Shell() {
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
   const [intros, setIntros] = useState<Map<string, DocNode>>(() => new Map());
   const [opening, setOpening] = useState<{ id: string; brief: string; deck: string; updated: string } | null>(null);
+  const [revealTarget, setRevealTarget] = useState<{ id: string; address: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ address: string; title: string } | null>(null);
 
   const listingRef = useRef(listing);
   listingRef.current = listing;
@@ -339,7 +321,7 @@ export function Shell() {
 
   function commitListing(notebookId: string, next: WorkspaceListing) {
     if (!listingStillHere(notebookId)) return;
-    assignListing({ notebookId, tree: next.tree, trash: next.trash });
+    assignListing({ notebookId, tree: next.tree });
   }
 
   function discardPending() {
@@ -354,16 +336,6 @@ export function Shell() {
     pendingNotebooks.current.clear();
     for (const pending of pendingIntros.current.values()) window.clearTimeout(pending.timer);
     pendingIntros.current.clear();
-  }
-
-  function dropPending(ids: ReadonlySet<string>) {
-    for (const id of ids) {
-      const pending = pendingWrites.current.get(id);
-      if (pending === undefined) continue;
-      if (pending.bodyTimer !== undefined) window.clearTimeout(pending.bodyTimer);
-      if (pending.metaTimer !== undefined) window.clearTimeout(pending.metaTimer);
-      pendingWrites.current.delete(id);
-    }
   }
 
   function applyNotebookUpdated(id: string, updated: string, folder: number) {
@@ -587,11 +559,6 @@ export function Shell() {
     setSession((current) => showPage(current, page, where, tabId));
   }
 
-  function openFromTrash(page: string, title: string) {
-    const tabId = allocateTabId();
-    setSession((current) => openTrashedPage(current, { id: page, title }, tabId));
-  }
-
   function closeTab(id: string) {
     setSession((current) => close(current, id));
   }
@@ -678,7 +645,7 @@ export function Shell() {
     return removed;
   }
 
-  async function moveToTrash(page: string) {
+  async function deletePage(page: string) {
     const api = window.workspace;
     const target = pageTarget(page);
     if (!api || target === null) return;
@@ -687,71 +654,45 @@ export function Shell() {
     await flushRef.current();
     if (folderEpoch.current !== folder) return;
     try {
-      const next = await api.moveToTrash(target.notebookId, target.pageId);
+      const next = await api.deletePage(target.notebookId, target.pageId);
       if (folderEpoch.current !== folder) return;
       treeEpoch.current += 1;
       commitListing(target.notebookId, next);
       setSession((current) => forgetPages(current, removed));
+      setBodies((current) => dropBodies(current, removed));
     } catch {
       return;
     }
   }
 
-  async function putBack(page: string) {
+  async function deleteNotebook(notebookId: string) {
     const api = window.workspace;
-    const target = pageTarget(page);
-    if (!api || target === null) return;
+    if (!api) return;
     const folder = folderEpoch.current;
-    // The waiting edit is written before the listing is read, so that listing keeps it.
     await flushRef.current();
     if (folderEpoch.current !== folder) return;
     try {
-      const next = await api.putBack(target.notebookId, target.pageId);
+      const next = await api.deleteNotebook(notebookId);
       if (folderEpoch.current !== folder) return;
+      notebooksEpoch.current += 1;
       treeEpoch.current += 1;
-      commitListing(target.notebookId, next);
-    } catch {
-      return;
-    }
-  }
-
-  async function deletePermanently(page: string) {
-    const api = window.workspace;
-    const target = pageTarget(page);
-    if (!api || target === null) return;
-    const folder = folderEpoch.current;
-    const removed = new Set([page]);
-    dropPending(removed);
-    await flushRef.current(false);
-    if (folderEpoch.current !== folder) return;
-    try {
-      const next = await api.deletePermanently(target.notebookId, target.pageId);
-      if (folderEpoch.current !== folder) return;
-      treeEpoch.current += 1;
-      commitListing(target.notebookId, next);
-      setSession((current) => forgetPages(current, removed));
-      setBodies((current) => dropBodies(current, removed));
-    } catch {
-      return;
-    }
-  }
-
-  async function emptyTrash(addresses: readonly string[]) {
-    const api = window.workspace;
-    const target = addresses.length === 0 ? null : pageTarget(addresses[0] ?? "");
-    if (!api || target === null) return;
-    const folder = folderEpoch.current;
-    const removed = new Set(addresses);
-    dropPending(removed);
-    await flushRef.current(false);
-    if (folderEpoch.current !== folder) return;
-    try {
-      const next = await api.emptyTrash(target.notebookId);
-      if (folderEpoch.current !== folder) return;
-      treeEpoch.current += 1;
-      commitListing(target.notebookId, next);
-      setSession((current) => forgetPages(current, removed));
-      setBodies((current) => dropBodies(current, removed));
+      setNotebooks(next);
+      if (listingRef.current?.notebookId === notebookId) assignListing(null);
+      setSession((current) => forgetNotebook(current, notebookId));
+      setBodies((current) => {
+        const gone = new Set<string>();
+        for (const id of current.keys()) {
+          const location = locationOf(id);
+          if (location?.kind === "page" && location.notebookId === notebookId) gone.add(id);
+        }
+        return dropBodies(current, gone);
+      });
+      setIntros((current) => {
+        if (!current.has(notebookId)) return current;
+        const cleared = new Map(current);
+        cleared.delete(notebookId);
+        return cleared;
+      });
     } catch {
       return;
     }
@@ -768,8 +709,7 @@ export function Shell() {
     const nextTree = nodesFromItems(items, titles);
     const move = movedPage(before, nextTree);
     if (move === null) return;
-    const trash = currentListing.trash;
-    assignListing({ notebookId, tree: nextTree, trash });
+    assignListing({ notebookId, tree: nextTree });
     const request = ++treeEpoch.current;
     const folder = folderEpoch.current;
     void (async () => {
@@ -782,12 +722,7 @@ export function Shell() {
       } catch {
         if (treeEpoch.current !== request || folderEpoch.current !== folder) return;
         if (!listingStillHere(notebookId)) return;
-        const latest = listingRef.current;
-        assignListing({
-          notebookId,
-          tree: before,
-          trash: latest?.notebookId === notebookId ? latest.trash : trash,
-        });
+        assignListing({ notebookId, tree: before });
       }
     })();
   }
@@ -816,10 +751,7 @@ export function Shell() {
       const current = listingRef.current;
       if (current !== null && current.notebookId === target.notebookId) {
         const tree = withTitle(current.tree, target.pageId, title);
-        const nextTrash = withTrashTitle(current.trash, target.pageId, title);
-        if (tree !== current.tree || nextTrash !== current.trash) {
-          assignListing({ notebookId: current.notebookId, tree, trash: nextTrash });
-        }
+        if (tree !== current.tree) assignListing({ notebookId: current.notebookId, tree });
       }
     }
     setSession((current) => renamePage(current, id, title));
@@ -854,6 +786,11 @@ export function Shell() {
 
   useEffect(() => {
     console.info(`[address] ${address}`);
+  }, [address]);
+
+  // A reveal records the page it belongs to. The turn that opens that page keeps it.
+  useEffect(() => {
+    setRevealTarget((current) => (current !== null && current.address !== address ? null : current));
   }, [address]);
 
   // A refresh keeps the tabs of this window. The store ends when the window does.
@@ -910,7 +847,7 @@ export function Shell() {
             if (listingRef.current?.notebookId !== notebookId) load();
             return;
           }
-          assignListing({ notebookId, tree: next.tree, trash: next.trash });
+          assignListing({ notebookId, tree: next.tree });
           setSession((current) => forgetMissingPages(current, notebookId, pageIdsOf(next)));
         },
         () => undefined,
@@ -1041,12 +978,7 @@ export function Shell() {
   const title =
     location.kind !== "page"
       ? ""
-      : (findTitle(drawn?.tree ?? [], location.pageId) ??
-        findTrashTitle(drawn?.trash ?? [], location.pageId) ??
-        entry?.title ??
-        "");
-  const trashed =
-    location.kind === "page" && (drawn?.trash.some((item) => item.id === location.pageId) ?? false);
+      : (findTitle(drawn?.tree ?? [], location.pageId) ?? entry?.title ?? "");
   const pageOpening = opening?.id === activePageAddress ? opening : null;
   const parents = location.kind === "page" ? (parentTitles(drawn?.tree ?? [], location.pageId) ?? []) : [];
   const notebookSummary =
@@ -1067,6 +999,12 @@ export function Shell() {
       numbering,
     );
   }, [activeNotebookId, drawn, bodies, statementSettings, bookStyle, numbering]);
+  const statementTargets = useMemo(() => {
+    if (activeNotebookId === null || drawn === null) return noStatementTargets;
+    const addresses = sidebarAddresses(activeNotebookId, drawn.tree);
+    if (addresses.some((address) => !bodies.has(address))) return noStatementTargets;
+    return notebookTargets(activeNotebookId, drawn.tree, bodies, statementNumbers);
+  }, [activeNotebookId, drawn, bodies, statementNumbers]);
   const introDoc = activeNotebookId === null ? undefined : intros.get(activeNotebookId);
   const introStatementNumbers = useMemo(() => {
     if (introDoc === undefined) return noStatementNumbers;
@@ -1089,6 +1027,27 @@ export function Shell() {
     applyNumbering(activeNotebookId, { ...current, unnumbered });
   }
 
+  // Only the statement's own page receives the id.
+  const reveal = revealTarget !== null && revealTarget.address === address ? revealTarget.id : null;
+
+  function openStatement(id: string, where: OpenWhere) {
+    if (activeNotebookId === null) return;
+    const destination = statementDestination(
+      statementTargets,
+      id,
+      where,
+      activeNotebookId,
+      entry?.id ?? null,
+    );
+    if (destination === null) return;
+    setRevealTarget({ id: destination.reveal, address: destination.address });
+    if (destination.show) show({ id: destination.address, title: destination.title }, where);
+  }
+
+  function onRevealed() {
+    setRevealTarget(null);
+  }
+
   let column: ReactNode;
   if (location.kind === "home") {
     column = (
@@ -1104,18 +1063,6 @@ export function Shell() {
     );
   } else if (location.kind === "settings") {
     column = <SettingsView />;
-  } else if (location.kind === "trash") {
-    const notebookId = location.notebookId;
-    column = (
-      <TrashList
-        key={notebookId}
-        pages={drawn?.trash ?? []}
-        onOpen={(id, pageTitle) => openFromTrash(pageAddress(notebookId, id), pageTitle)}
-        onPutBack={(id) => void putBack(pageAddress(notebookId, id))}
-        onDeletePermanently={(id) => void deletePermanently(pageAddress(notebookId, id))}
-        onEmptyTrash={(ids) => void emptyTrash(ids.map((id) => pageAddress(notebookId, id)))}
-      />
-    );
   } else if (location.kind === "notebook") {
     const notebookId = location.notebookId;
     column = (
@@ -1125,6 +1072,11 @@ export function Shell() {
         updated={notebookSummary?.updated ?? ""}
         intro={intros.get(notebookId) ?? null}
         statementNumbers={introStatementNumbers}
+        statementTargets={statementTargets}
+        pageId=""
+        onOpenStatement={openStatement}
+        reveal={reveal}
+        onRevealed={onRevealed}
         onTitle={onNotebookTitle}
         onIntro={onIntro}
         onOpenSettings={openNotebookSettings}
@@ -1137,6 +1089,7 @@ export function Shell() {
     const notebookId = location.notebookId;
     column = (
       <NotebookSettingsView
+        title={notebookSummary?.title ?? ""}
         style={bookStyle}
         settings={numbering}
         statements={statementSettings}
@@ -1146,6 +1099,9 @@ export function Shell() {
         }}
         onStatements={(next) => {
           applyStatements(notebookId, next);
+        }}
+        onDelete={() => {
+          void deleteNotebook(notebookId);
         }}
       />
     );
@@ -1159,13 +1115,16 @@ export function Shell() {
         updated={pageOpening?.updated ?? ""}
         notebookTitle={notebookSummary?.title ?? ""}
         parents={parents}
-        trashed={trashed}
         number={numbers.get(location.pageId) ?? ""}
         statementNumbers={statementNumbers}
+        statementTargets={statementTargets}
+        pageId={location.pageId}
+        onOpenStatement={openStatement}
+        reveal={reveal}
+        onRevealed={onRevealed}
         onDoc={onDoc}
         onTitle={onTitle}
         onDeck={onDeck}
-        onPutBack={putBack}
       />
     );
   }
@@ -1196,13 +1155,9 @@ export function Shell() {
           if (activeNotebookId === null) return;
           void createPage(activeNotebookId, parentId);
         }}
-        onMoveToTrash={(pageId) => {
+        onDelete={(pageId, pageTitle) => {
           if (activeNotebookId === null) return;
-          void moveToTrash(pageAddress(activeNotebookId, pageId));
-        }}
-        onOpenTrash={() => {
-          if (activeNotebookId === null) return;
-          setSession((current) => openTrash(current, { id: trashAddress(activeNotebookId), title: "Trash" }));
+          setPendingDelete({ address: pageAddress(activeNotebookId, pageId), title: pageTitle });
         }}
         onOpenNotebookSettings={() => {
           if (activeNotebookId === null) return;
@@ -1231,6 +1186,17 @@ export function Shell() {
           {column}
         </main>
       </div>
+      {pendingDelete === null ? null : (
+        <DeletePageDialog
+          title={pendingDelete.title}
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => {
+            const address = pendingDelete.address;
+            setPendingDelete(null);
+            void deletePage(address);
+          }}
+        />
+      )}
     </div>
   );
 }

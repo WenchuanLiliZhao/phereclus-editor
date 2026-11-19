@@ -8,13 +8,7 @@
         "content": [
           {
             "type": "text",
-            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum. In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies. "
-          },
-          {
-            "type": "inlineMath",
-            "attrs": {
-              "latex": "\\displaystyle\\bigcup_{i = 1}^n s"
-            }
+            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum. In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies."
           }
         ]
       },
@@ -22,7 +16,10 @@
         "type": "statement",
         "attrs": {
           "kind": "theorem",
-          "id": "_lehy7A8RvBb9-VkIRXVr"
+          "id": "_lehy7A8RvBb9-VkIRXVr",
+          "aliases": [
+            "sss"
+          ]
         },
         "content": [
           {
@@ -42,6 +39,21 @@
                 "text": "Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies."
               }
             ]
+          },
+          {
+            "type": "blockMath",
+            "attrs": {
+              "latex": "\\begin{aligned}\n\\lim_{n \\to \\infty}\\sum_{i = 1}^n f(x) \\Delta x &=\\int_a^b f(x) \\mathrm{d} x \\\\\n&= \\ldots\n\\end{aligned}"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum."
+              }
+            ]
           }
         ]
       },
@@ -50,22 +62,7 @@
         "content": [
           {
             "type": "text",
-            "text": "ssss"
-          }
-        ]
-      },
-      {
-        "type": "blockMath",
-        "attrs": {
-          "latex": "\\lim_{n \\to \\infty}\\sum_{i = 1}^n f(x) \\Delta x =\\int_a^b f(x) \\mathrm{d} x."
-        }
-      },
-      {
-        "type": "paragraph",
-        "content": [
-          {
-            "type": "text",
-            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam vel faucibus mauris. In hac habitasse platea dictumst. Praesent congue augue nec sem luctus lobortis nec nec justo. Vestibulum commodo rutrum libero vitae fermentum. In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies."
+            "text": "In ac feugiat diam, at vestibulum sem. Cras vitae posuere orci. Nunc gravida magna sit amet nunc molestie tempus. Ut tincidunt erat ut elit mattis fermentum. Suspendisse elementum accumsan orci sit amet elementum. Sed sagittis est a sapien laoreet ultricies."
           }
         ]
       },

@@ -5,18 +5,31 @@
  */
 
 import { Editor, type JSONContent } from "@tiptap/core";
-import { Fragment, Slice } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as ProseNode } from "@tiptap/pm/model";
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "../../document/node.ts";
 import { ENTITY_ID_PATTERN } from "../../grammar/mentions.ts";
 import { tiptapExtensions } from "./extensions.ts";
-import { insertStatement, statementOccurrences, upgradeStatements } from "./statements.ts";
+import { storedJSON } from "./stored.ts";
+import {
+  insertStatement,
+  publishStatementTargets,
+  readStatementTargets,
+  statementOccurrences,
+  upgradeStatements,
+  type StatementTarget,
+} from "./statements.ts";
 
-function editorWith(content: DocNode) {
+function editorWith(content: DocNode | string) {
   const element = document.createElement("div");
   document.body.append(element);
-  return new Editor({ element, extensions: tiptapExtensions(), content: content as JSONContent });
+  return new Editor({
+    element,
+    extensions: tiptapExtensions(),
+    content: typeof content === "string" ? content : (content as JSONContent),
+  });
 }
 
 function press(editor: Editor, key: string): boolean {
@@ -39,6 +52,30 @@ function caretIn(editor: Editor, type: string, which = 0) {
   });
   if (pos === null) throw new Error(`No ${type}.`);
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, pos)));
+}
+
+function pasted(editor: Editor, slice: Slice): Slice | null | undefined {
+  return editor.view.someProp("transformPasted", (transform) => transform(slice, editor.view, false));
+}
+
+function statementNode(editor: Editor, kind: string, id: string, aliases: string[] = [], text = "Copied"): ProseNode {
+  return editor.schema.node("statement", { kind, id, aliases }, [
+    editor.schema.node("statementName"),
+    editor.schema.node("paragraph", null, text === "" ? undefined : [editor.schema.text(text)]),
+  ]);
+}
+
+function targetOf(id: string, numeral = ""): StatementTarget {
+  return {
+    id,
+    kind: "theorem",
+    numeral,
+    name: [],
+    nameText: "",
+    aliases: [],
+    pageId: "p",
+    pageTitle: "Page",
+  };
 }
 
 const statement = (id: string, content: DocNode[], name?: string): DocNode => ({
@@ -71,12 +108,30 @@ describe("statementOccurrences", () => {
             },
           ],
         },
+        {
+          type: "statement",
+          attrs: { kind: "lemma", id: "formula" },
+          content: [
+            { type: "statementName", content: [{ type: "inlineMath", attrs: { latex: "a+b" } }] },
+            { type: "paragraph" },
+          ],
+        },
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "alias", aliases: ["CS"] },
+          content: [
+            { type: "statementName", content: [{ type: "text", text: "Limit" }] },
+            { type: "paragraph" },
+          ],
+        },
       ],
     };
     expect(statementOccurrences(doc)).toEqual([
-      { id: "outer", kind: "theorem" },
-      { id: "inner", kind: "theorem" },
-      { id: "kept", kind: "lemma" },
+      { id: "outer", kind: "theorem", name: [{ text: "Cauchy" }], nameText: "Cauchy", aliases: [] },
+      { id: "inner", kind: "theorem", name: [], nameText: "", aliases: [] },
+      { id: "kept", kind: "lemma", name: [], nameText: "", aliases: [] },
+      { id: "formula", kind: "lemma", name: [{ latex: "a+b" }], nameText: "a+b", aliases: [] },
+      { id: "alias", kind: "definition", name: [{ text: "Limit" }], nameText: "Limit", aliases: ["CS"] },
     ]);
   });
 });
@@ -217,6 +272,29 @@ describe("upgradeStatements", () => {
     };
     expect(upgradeStatements(doc)).toEqual(doc);
   });
+
+  test("keeps a non-empty aliases list", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t", aliases: ["CS"], name: "Cauchy" },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Body" }] }],
+        },
+      ],
+    };
+    const upgraded = upgradeStatements(doc);
+    expect(upgraded.content?.[0]?.attrs).toEqual({ kind: "theorem", id: "t", aliases: ["CS"] });
+    expect(statementOccurrences(upgraded)).toEqual([
+      { id: "t", kind: "theorem", name: [{ text: "Cauchy" }], nameText: "Cauchy", aliases: ["CS"] },
+    ]);
+    const older = upgradeStatements({
+      type: "doc",
+      content: [statement("only", [{ type: "paragraph" }])],
+    });
+    expect(older.content?.[0]?.attrs).toEqual({ kind: "theorem", id: "only" });
+  });
 });
 
 describe("statement keys", () => {
@@ -271,6 +349,50 @@ describe("statement keys", () => {
     expect(first.state.selection.toJSON().type).not.toBe("gapcursor");
     expect(first.state.selection.$from.parent.type.name).toBe("statementName");
     first.destroy();
+  });
+
+  test("ArrowDown from the paragraph above enters the name", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
+        statement("t", [
+          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+        ]),
+      ],
+    });
+    let end = 1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "Before") end = pos + node.text.length;
+    });
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)));
+    expect(press(editor, "ArrowDown")).toBe(true);
+    expect(editor.state.selection.toJSON().type).not.toBe("gapcursor");
+    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+    editor.destroy();
+  });
+
+  test("a gap cursor over a statement is moved into the name", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
+        statement("t", [
+          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+        ]),
+      ],
+    });
+    let statementPos = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (statementPos < 0 && node.type.name === "statement") statementPos = pos;
+    });
+    editor.view.dispatch(editor.state.tr.setSelection(new GapCursor(editor.state.doc.resolve(statementPos))));
+    expect(editor.state.selection.toJSON().type).not.toBe("gapcursor");
+    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
+    editor.destroy();
   });
 
   test("Enter on the last empty paragraph leaves, and one undo restores it", () => {
@@ -401,6 +523,249 @@ describe("statement keys", () => {
     );
     expect(applied).not.toBe(true);
     expect(JSON.stringify(editor.getJSON())).not.toContain("blockMath");
+    editor.destroy();
+  });
+});
+
+describe("stored statement aliases", () => {
+  test("omits an empty aliases list and keeps a list that has a word", () => {
+    const empty = editorWith({
+      type: "doc",
+      content: [statement("t", [{ type: "statementName" }, { type: "paragraph" }])],
+    });
+    expect(storedJSON(empty).content?.[0]?.attrs).toEqual({ kind: "theorem", id: "t" });
+    expect(empty.getHTML()).not.toContain("data-statement-aliases");
+    empty.destroy();
+
+    const named = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t", aliases: ["CS"] },
+          content: [{ type: "statementName" }, { type: "paragraph" }],
+        },
+      ],
+    });
+    expect(storedJSON(named).content?.[0]?.attrs).toEqual({ kind: "theorem", id: "t", aliases: ["CS"] });
+    expect(named.getHTML()).toContain("data-statement-aliases");
+    expect(named.getHTML()).toContain("CS");
+    named.destroy();
+  });
+
+  test("a value that is not a list of strings is stored as an empty list", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t", aliases: "CS" },
+          content: [{ type: "statementName" }, { type: "paragraph" }],
+        },
+      ],
+    });
+    expect(editor.state.doc.child(0).attrs.aliases).toEqual([]);
+    expect(storedJSON(editor).content?.[0]?.attrs?.aliases).toBeUndefined();
+    editor.destroy();
+
+    const html = editorWith(
+      '<div data-statement="" data-statement-kind="lemma" data-statement-id="t" data-statement-aliases="nope"><div data-statement-name=""></div><p></p></div>',
+    );
+    expect(html.state.doc.child(0).attrs.aliases).toEqual([]);
+    html.destroy();
+  });
+});
+
+describe("statement references", () => {
+  test("stores full when the form is not one of the three", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "statementRef", attrs: { target: "s", form: "short" } }],
+        },
+      ],
+    });
+    const ref = editor.state.doc.child(0).child(0);
+    expect(ref.type.name).toBe("statementRef");
+    expect(ref.attrs).toEqual({ target: "s", form: "full" });
+    expect(editor.getHTML()).toContain('data-statement-ref="s"');
+    expect(editor.getHTML()).not.toContain("data-form");
+    editor.destroy();
+
+    const named = editorWith('<p><span data-statement-ref="s" data-form="name"></span></p>');
+    expect(named.state.doc.child(0).child(0).attrs).toEqual({ target: "s", form: "name" });
+    expect(named.getHTML()).toContain('data-form="name"');
+    named.destroy();
+
+    const invalid = editorWith('<p><span data-statement-ref="s" data-form="nope"></span></p>');
+    expect(invalid.state.doc.child(0).child(0).attrs).toEqual({ target: "s", form: "full" });
+    invalid.destroy();
+  });
+});
+
+describe("statement paste ids", () => {
+  test("a copied statement draws a new id and keeps its kind and aliases", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t", aliases: ["Keep"] },
+          content: [
+            { type: "statementName" },
+            { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+          ],
+        },
+        { type: "paragraph" },
+      ],
+    });
+    caretIn(editor, "paragraph", 1);
+    const slice = new Slice(Fragment.from(statementNode(editor, "lemma", "t", ["CS"], "Copied")), 0, 0);
+    const next = pasted(editor, slice);
+    expect(next).toBeTruthy();
+    if (!next) return;
+    editor.view.dispatch(editor.state.tr.replaceSelection(next));
+    const found: ProseNode[] = [];
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "statement") found.push(node);
+    });
+    expect(found).toHaveLength(2);
+    expect(found[0]?.attrs.id).toBe("t");
+    expect(found[0]?.textContent).toBe("Body");
+    const copy = found[1];
+    expect(copy?.attrs.id).not.toBe("t");
+    expect(ENTITY_ID_PATTERN.test(String(copy?.attrs.id))).toBe(true);
+    expect(copy?.attrs.kind).toBe("lemma");
+    expect(copy?.attrs.aliases).toEqual(["CS"]);
+    expect(copy?.textContent).toBe("Copied");
+    editor.destroy();
+  });
+
+  test("a cut statement keeps its id", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    const slice = new Slice(Fragment.from(statementNode(editor, "theorem", "moved", ["A"], "Moved")), 0, 0);
+    const next = pasted(editor, slice);
+    expect(next?.content.firstChild?.attrs.id).toBe("moved");
+    if (!next) return;
+    editor.view.dispatch(editor.state.tr.replaceSelection(next));
+    let id = "";
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "statement") id = String(node.attrs.id);
+    });
+    expect(id).toBe("moved");
+    editor.destroy();
+  });
+
+  test("a statement whose id is in the notebook index draws a new id", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    const couldUndo = editor.can().undo();
+    const before = editor.getJSON();
+    publishStatementTargets(editor, new Map([["other", targetOf("other", "2")]]));
+    expect(editor.can().undo()).toBe(couldUndo);
+    expect(editor.getJSON()).toEqual(before);
+    expect(readStatementTargets(editor.state).get("other")?.numeral).toBe("2");
+    const slice = new Slice(Fragment.from(statementNode(editor, "definition", "other", ["CS"], "Elsewhere")), 0, 0);
+    const next = pasted(editor, slice);
+    const id = String(next?.content.firstChild?.attrs.id);
+    expect(id).not.toBe("other");
+    expect(ENTITY_ID_PATTERN.test(id)).toBe(true);
+    expect(next?.content.firstChild?.attrs.kind).toBe("definition");
+    expect(next?.content.firstChild?.attrs.aliases).toEqual(["CS"]);
+    editor.destroy();
+  });
+
+  test("a drag that moves a statement keeps its id", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        statement("t", [{ type: "statementName" }, { type: "paragraph", content: [{ type: "text", text: "Body" }] }]),
+        { type: "paragraph" },
+      ],
+    });
+    caretIn(editor, "paragraph", 1);
+    const node = statementNode(editor, "theorem", "t", ["CS"], "Body");
+    const slice = new Slice(Fragment.from(node), 0, 0);
+    editor.view.dragging = { slice, move: true };
+    try {
+      const next = pasted(editor, slice);
+      expect(next?.content.firstChild?.attrs.id).toBe("t");
+      expect(next?.content.firstChild?.attrs.aliases).toEqual(["CS"]);
+    } finally {
+      editor.view.dragging = null;
+    }
+    editor.destroy();
+  });
+
+  test("an empty id is kept, and a repeated id in one paste is drawn again", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    const empty = new Slice(Fragment.from(statementNode(editor, "theorem", "", [], "Empty")), 0, 0);
+    expect(pasted(editor, empty)?.content.firstChild?.attrs.id).toBe("");
+    const slice = new Slice(
+      Fragment.from([
+        statementNode(editor, "theorem", "fresh", [], "One"),
+        statementNode(editor, "lemma", "fresh", ["CS"], "Two"),
+      ]),
+      0,
+      0,
+    );
+    const next = pasted(editor, slice);
+    const ids: string[] = [];
+    next?.content.forEach((node) => {
+      if (node.type.name === "statement") ids.push(String(node.attrs.id));
+    });
+    expect(ids[0]).toBe("fresh");
+    expect(ids[1]).not.toBe("fresh");
+    expect(ENTITY_ID_PATTERN.test(ids[1] ?? "")).toBe(true);
+    expect(next?.content.lastChild?.attrs.kind).toBe("lemma");
+    expect(next?.content.lastChild?.attrs.aliases).toEqual(["CS"]);
+    editor.destroy();
+  });
+});
+
+describe("statement index", () => {
+  test("publishes the notebook index and does not record an undo step", () => {
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(readStatementTargets(editor.state).size).toBe(0);
+    const couldUndo = editor.can().undo();
+    const before = editor.getJSON();
+    let dispatches = 0;
+    const count = () => {
+      dispatches += 1;
+    };
+    editor.on("transaction", count);
+    const first = new Map<string, StatementTarget>([
+      ["a", targetOf("a", "1")],
+      ["b", targetOf("b", "2")],
+    ]);
+    publishStatementTargets(editor, first);
+    expect(dispatches).toBe(1);
+    expect([...readStatementTargets(editor.state).keys()]).toEqual(["a", "b"]);
+    expect(readStatementTargets(editor.state).get("a")?.numeral).toBe("1");
+    publishStatementTargets(editor, new Map(first));
+    expect(dispatches).toBe(1);
+    const reversed = new Map<string, StatementTarget>([
+      ["b", targetOf("b", "2")],
+      ["a", targetOf("a", "1")],
+    ]);
+    publishStatementTargets(editor, reversed);
+    expect(dispatches).toBe(2);
+    expect([...readStatementTargets(editor.state).keys()]).toEqual(["b", "a"]);
+    publishStatementTargets(
+      editor,
+      new Map<string, StatementTarget>([
+        ["b", targetOf("b", "3")],
+        ["a", targetOf("a", "1")],
+      ]),
+    );
+    expect(dispatches).toBe(3);
+    expect(readStatementTargets(editor.state).get("b")?.numeral).toBe("3");
+    editor.off("transaction", count);
+    expect(editor.can().undo()).toBe(couldUndo);
+    expect(editor.getJSON()).toEqual(before);
     editor.destroy();
   });
 });

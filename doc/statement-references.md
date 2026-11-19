@@ -1,0 +1,69 @@
+# Statement references
+
+A reference points at a statement by its id. The number, the kind, and the name are drawn from the notebook, and they are not stored on the reference.
+
+## What was built
+
+The rules are the aliases paragraph, the head-panel paragraph, and the id paragraph at the end of `## Statements` in `stage.md`, the Reference row in `## The slash menu`, and the whole of `## References`.
+
+A statement stores `aliases`, a list of strings. An empty list is omitted by `storedJSON` in `src/engines/tiptap/stored.ts` and by the HTML of the node in `src/blocks/statement/index.ts`. `upgradeStatements` in `src/engines/tiptap/statements.ts` keeps a list that is not empty.
+
+The head panel is `src/engines/tiptap/statement-panel.tsx`. A click on the head, and Enter on a selected statement, open it. The click does not move the caret into the name. The aliases are the `Tags` field from the `phereclus` package. A comma commits the word being typed, and pressing a committed word removes it. Leaving the field commits a word that has not yet been committed, trims each alias, drops an empty one, and keeps the first of a repeated one. That write is one undo step, and an unchanged field writes nothing. Enter while an input method is composing does not leave the field, and a comma while it is composing does not commit. Copy reference places a `statementRef` in the full form on the clipboard, as HTML and as the text of that form.
+
+A move keeps the id. A paste whose id is still held by the open document, or by the published index, draws a new id. The rule is `transformPasted` in `src/blocks/statement/guard.ts`. A drag that sets `view.dragging.move` keeps every id.
+
+A reference is the inline node `statementRef`, defined in `src/blocks/statement/reference.ts`. It stores `target` and `form`. The form is `full`, `number`, or `name`. The full form is the kind word and the spelled number, as the head draws them. The number form is the spelled number, and an empty numeral falls back to the full form. The name form is the name, and an empty name falls back to the full form. A missing target is drawn as `??` in `--color-text-negative`. The drawing follows the published index. A node decoration carries the label, so a new numeral repaints the reference without editing the document.
+
+A click calls `onOpenStatement`. Command-click passes `new-tab`. The window's decision is `statementDestination` in `app/renderer/open-statement.ts`, and `openStatement` in `app/renderer/shell.tsx` shows the page when the current tab does not already show it. The editor then selects the statement and scrolls it into the reading. `reveal` is kept only while the address is that page.
+
+Enter on a selected reference opens a menu of the three forms. Choosing a form closes the history group first, so the change is its own undo step. Backspace on that selection deletes the reference.
+
+An `@` at the end of a text block, at the start of the block or after a space, opens the reference menu. It does not open in code, or in a statement name, or after an inline atom. The mark is the last character of the text node before the caret, in `atRange` in `src/engines/tiptap/math.ts`. The slash row Reference deletes the slash and opens the same menu. Escape leaves the `@` in the text, and leaves nothing where the slash was. The rows are filtered in `src/engines/tiptap/reference-menu.ts`. The open page comes first, the menu shows at most thirty rows, and a search that leaves nothing to choose shows one disabled row, No statements. The lab's mentions are a Mentions group of that menu. The product passes none.
+
+## Automated tests
+
+`npx tsc -b --pretty false` typechecks the project.
+
+`npm test` runs Vitest. The reference cases are:
+
+| File | What it covers |
+| --- | --- |
+| `src/engines/tiptap/statements.test.ts` | Occurrences, aliases, the paste id rule |
+| `src/engines/tiptap/reference.test.ts` | The three forms, `??`, the form menu and its undo, click, reveal |
+| `src/engines/tiptap/reference-menu.test.ts` | The search words, the order, the cap of thirty |
+| `src/engines/tiptap/math.test.ts` | `atRange` and `slashRange`, including a formula before the mark |
+| `src/engines/tiptap/statement-panel.test.ts` | The alias field and the clipboard HTML |
+| `app/renderer/targets.test.ts` | Book order of the index |
+| `app/renderer/open-statement.test.ts` | Same page, another page, and a new tab |
+
+`npm run test:e2e` runs the lab in Playwright. `e2e/references.spec.ts` covers the forms, the menu, the `@` menu, Escape, and the slash row. `e2e/editor.spec.ts` covers the mention row. `e2e/statements.spec.ts` covers the head panel.
+
+`npx playwright test -c playwright.app.config.ts --grep reference` runs the Electron case "a reference follows its statement through a move, a click, a paste, and a delete". It uses a copy of `test-workspace`.
+
+These rules have no automated test, or only a partial one. The input method's Enter on the alias field is guarded in the component and covered for `aliasesFromField` and the key predicate, not by a composing input in the browser. A cross-page copy, as distinct from a cut, is covered in Vitest by publishing the index, not in Electron. The introduction can hold a reference, and the window passes it the page index, but no Electron test opens the introduction and clicks one.
+
+## A manual script
+
+Run `npm run app` and open `test-workspace`.
+
+1. Open Field notes, then Overview. The reference reads the same words as the head of the theorem on Axiom of Choice, a kind word and a spelled number.
+2. Select the reference with the arrow keys. Enter opens a menu of three forms, and the current form is marked. Choose the number. The reference shows the spelled number alone. One undo restores the full form.
+3. Click the reference. Axiom of Choice opens in the current tab, and the theorem is selected. Back returns to Overview.
+4. Command-click the reference. Axiom of Choice opens in a new tab. Back is available on that tab's history.
+5. In the sidebar, drag Axiom of Choice onto Morse-Kelly Set Theory, or out of Draft. Return to Overview. The reference shows the theorem's new head.
+6. On Axiom of Choice, cut the theorem and paste it onto Draft. The stored id is still `_lehy7A8RvBb9-VkIRXVr`. Copying it instead, while the original remains, draws a new id. Wait until the source page no longer shows the theorem before a cut is pasted, so the index has dropped the id.
+7. Delete Draft. The window asks first and says that the page moves to the system trash. On Overview the reference reads `??`. There is no command in the window to put the page back.
+8. Click the head of a theorem. The panel shows Aliases. The theorem on Axiom of Choice shows the word `choice` as its own button. Type `mean value` and a comma. That word becomes a second button, and the comma is not stored. Press Enter, then type `@mean` in a paragraph. The menu offers that theorem. Enter while a candidate is being composed does not close the field, and a comma while a candidate is being composed does not commit a word.
+9. Type `@` at the start of a paragraph, or after a space. The menu opens. Escape leaves the `@`. Choose Reference from the slash menu, then Escape. The slash is gone and no reference was inserted.
+
+## Found, and not changed
+
+While any page of the sidebar has not yet been read, `app/renderer/shell.tsx` publishes an empty index and an empty number map. Every reference then draws `??`, including a reference whose own page has been read. The stage names `??` for a statement whose page has not been read. A partial book would spell numbers the finished book does not have, so the window waits until every body has arrived. The empty index lasts only for that load.
+
+`npm test` fails two fixture tests that read Field notes as it was first committed. `app/workspace/node-store.test.ts` expects Overview, Draft, and Notes. `app/workspace/notebook-store.test.ts` expects numbering to be off and the notebook's `updated` instant to be the committed one. On disk, Morse-Kelly Set Theory has replaced Notes, numbering is on, and `updated` has moved. The sidebar was not rewritten to satisfy those tests. `openFieldNotes` in `e2e/app-shell.spec.ts` still expects the labels `Overview`, `Draft`, and `Notes`, so those Electron tests fail for the same reason. The reference test does not use that helper.
+
+`handleEditorKey` in `src/engines/tiptap/keys.ts` can still insert the first mention on Enter. The editor passes `mention: false`, so the branch does not run.
+
+## Left for later
+
+A hover that shows the target statement. A statement of the introduction as a target. A reference across notebooks. A control in the head panel that changes the kind. A reference to a numbered formula.

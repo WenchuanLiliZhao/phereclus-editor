@@ -1,13 +1,15 @@
 /**
  * The statement block.
- * The stored node is the kind and the id. The name is the first child, and the
- * numeral is not stored. The editor extension draws the head from the numerals
- * the host publishes.
+ * The stored node is the kind, the id, and the aliases. The name is the first
+ * child, and the numeral is not stored. The editor extension draws the head
+ * from the numerals the host publishes.
  */
 
 import { mergeAttributes, Node } from "@tiptap/core";
 import { statementKeys } from "./keys.ts";
 import { statementGuard, statementNumbersPlugin } from "./guard.ts";
+import { StatementRef } from "./reference.ts";
+import { aliasesOf, statementTargetsPlugin } from "./targets.ts";
 import "./statement.scss";
 
 export { publishStatementNumbers } from "./numbers.ts";
@@ -25,6 +27,15 @@ export const statementBody = [
 ] as const;
 
 const body = statementBody.join(" | ");
+
+function aliasesFrom(raw: string | null): string[] {
+  if (raw === null || raw === "") return [];
+  try {
+    return aliasesOf(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
 
 const StatementName = Node.create({
   name: "statementName",
@@ -52,7 +63,7 @@ const Statement = Node.create({
   isolating: true,
 
   addExtensions() {
-    return [StatementName, statementKeys];
+    return [StatementName, statementKeys, StatementRef];
   },
 
   addAttributes() {
@@ -67,6 +78,15 @@ const Statement = Node.create({
         parseHTML: (element) => element.getAttribute("data-statement-id") ?? "",
         renderHTML: (attributes) => ({ "data-statement-id": attributes.id }),
       },
+      aliases: {
+        default: [],
+        parseHTML: (element) => aliasesFrom(element.getAttribute("data-statement-aliases")),
+        renderHTML: (attributes) => {
+          const aliases = aliasesOf(attributes.aliases);
+          if (aliases.length === 0) return {};
+          return { "data-statement-aliases": JSON.stringify(aliases) };
+        },
+      },
     };
   },
 
@@ -79,7 +99,7 @@ const Statement = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [statementNumbersPlugin(), statementGuard()];
+    return [statementNumbersPlugin(), statementGuard(), statementTargetsPlugin()];
   },
 });
 

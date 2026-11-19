@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { blockExtensions } from "../../blocks/registry.ts";
 import { OnlyBodyDrop } from "./block-bars.ts";
+import { Subsection } from "./heading.ts";
 import { BlockMathNode, InlineMathNode, MathPreview, ParagraphOpens } from "./math.ts";
 import { Mention } from "./mention.ts";
 
@@ -14,7 +15,8 @@ const lowlight = createLowlight(common);
 /** Schema shared by the headless adapter and the React editor. */
 export function tiptapExtensions(options?: { nodeViews?: boolean }) {
   return [
-    StarterKit.configure({ codeBlock: false }),
+    StarterKit.configure({ codeBlock: false, heading: false }),
+    Subsection,
     CodeBlockLowlight.configure({ lowlight }),
     BlockMathNode,
     InlineMathNode,

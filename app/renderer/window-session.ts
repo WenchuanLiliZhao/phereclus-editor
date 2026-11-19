@@ -7,7 +7,7 @@
  */
 
 import { locationOf } from "./address.ts";
-import { emptySession, trashTabId, type Session } from "./session.ts";
+import { emptySession, type Session } from "./session.ts";
 
 export const WINDOW_SESSION_KEY = "phereclus.window-session";
 
@@ -29,6 +29,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function addressAccepted(id: string): boolean {
   return locationOf(id) !== null;
+}
+
+/** A tab left by the old trash list. It is not restored. */
+function legacyTrashTab(tab: StoredTab): boolean {
+  return tab.id === "trash";
 }
 
 function isEntry(value: unknown): value is StoredEntry {
@@ -72,24 +77,22 @@ export function readWindowSession(storage: Storage): Session {
   const tabs: StoredTab[] = [];
   for (const value of parsed.tabs) {
     if (!isTab(value)) return emptySession;
+    if (legacyTrashTab(value)) continue;
     tabs.push(value);
   }
   const ids = new Set<string>();
   for (const tab of tabs) {
     if (ids.has(tab.id)) return emptySession;
     ids.add(tab.id);
-    if (tab.id === trashTabId) {
-      const only = tab.entries[0];
-      const location = only === undefined ? null : locationOf(only.id);
-      if (tab.entries.length !== 1 || tab.index !== 0 || location === null || location.kind !== "trash") {
-        return emptySession;
-      }
-      continue;
-    }
     if (!tabIdPattern.test(tab.id)) return emptySession;
   }
-  if (tabs.length === 0 || typeof parsed.activeId !== "string" || !ids.has(parsed.activeId)) return emptySession;
-  return sessionOf(tabs, parsed.activeId);
+  if (tabs.length === 0 || typeof parsed.activeId !== "string") return emptySession;
+  if (ids.has(parsed.activeId)) return sessionOf(tabs, parsed.activeId);
+  // The old trash tab is dropped. When it was the tab in front, the last tab that remains is shown.
+  if (parsed.activeId !== "trash") return emptySession;
+  const activeId = tabs.at(-1)?.id ?? null;
+  if (activeId === null) return emptySession;
+  return sessionOf(tabs, activeId);
 }
 
 /** Replace the stored session. The caller catches a store that refuses the write. */

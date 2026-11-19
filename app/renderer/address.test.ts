@@ -8,7 +8,6 @@ import {
   notebookOf,
   notebookSettingsAddress,
   pageAddress,
-  trashAddress,
   type Location,
 } from "./address.ts";
 
@@ -23,7 +22,6 @@ describe("address", () => {
       { kind: "notebook", notebookId },
       { kind: "notebookSettings", notebookId },
       { kind: "page", notebookId, pageId },
-      { kind: "trash", notebookId },
     ];
     for (const location of locations) {
       expect(locationOf(addressOf(location))).toEqual(location);
@@ -45,8 +43,7 @@ describe("address", () => {
     expect(locationOf("notebook")).toEqual({ kind: "notebook", notebookId: "notebook" });
     expect(pageAddress(notebookId, pageId)).toBe(`${notebookId}/${pageId}`);
     expect(addressOf({ kind: "page", notebookId, pageId })).toBe(`${notebookId}/${pageId}`);
-    expect(trashAddress(notebookId)).toBe(`${notebookId}/trash`);
-    expect(addressOf({ kind: "trash", notebookId })).toBe(`${notebookId}/trash`);
+    expect(locationOf(`${notebookId}/trash`)).toEqual({ kind: "page", notebookId, pageId: "trash" });
   });
 
   test("reads the notebook a place belongs to", () => {
@@ -55,7 +52,6 @@ describe("address", () => {
     expect(notebookOf({ kind: "notebook", notebookId })).toBe(notebookId);
     expect(notebookOf({ kind: "notebookSettings", notebookId })).toBe(notebookId);
     expect(notebookOf({ kind: "page", notebookId, pageId })).toBe(notebookId);
-    expect(notebookOf({ kind: "trash", notebookId })).toBe(notebookId);
   });
 
   test("rejects an address with an empty segment or the wrong number of segments", () => {

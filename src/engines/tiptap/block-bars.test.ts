@@ -61,6 +61,129 @@ describe("block bars", () => {
     editor.destroy();
   });
 
+  test("a quotation and a list give a bar to the block inside, and a one-line item does not", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "blockquote",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "First" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Second" }] },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Only" }] }] },
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "Line" }] },
+                { type: "paragraph", content: [{ type: "text", text: "More" }] },
+              ],
+            },
+          ],
+        },
+        {
+          type: "orderedList",
+          content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }] }],
+        },
+      ],
+    });
+    const doc = () => editor.state.doc;
+    const at = (text: string) => {
+      let found = 0;
+      doc().descendants((node, pos) => {
+        if (node.isText && node.text === text) found = pos;
+      });
+      return found;
+    };
+
+    expect(blockBarChain(doc(), at("Second")).map((bar) => [bar.depth, bar.nodeName])).toEqual([
+      [1, "blockquote"],
+      [2, "paragraph"],
+    ]);
+    expect(blockBarChain(doc(), at("Only")).map((bar) => [bar.depth, bar.nodeName])).toEqual([
+      [1, "bulletList"],
+      [2, "listItem"],
+    ]);
+    expect(blockBarChain(doc(), at("More")).map((bar) => [bar.depth, bar.nodeName])).toEqual([
+      [1, "bulletList"],
+      [2, "listItem"],
+      [3, "paragraph"],
+    ]);
+    expect(blockBarChain(doc(), at("One")).map((bar) => bar.nodeName)).toEqual(["orderedList", "listItem"]);
+
+    const quote = blockBarChain(doc(), at("Second"));
+    expect(quote.every((bar) => bar.edgePos === quote[0]?.pos)).toBe(true);
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(doc(), quote[1]?.pos ?? 0)));
+    expect(focusBarChain(doc(), editor.state.selection).map((bar) => bar.nodeName)).toEqual(["blockquote", "paragraph"]);
+    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
+    expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("blockquote");
+    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(false);
+    editor.destroy();
+  });
+
+  test("Alt-Shift moves a paragraph inside a quotation and an item inside a list", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "blockquote",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "First" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Second" }] },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Alpha" }] }] },
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Beta" }] }] },
+          ],
+        },
+      ],
+    });
+    const paragraph = blockBarChain(editor.state.doc, (() => {
+      let found = 0;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "Second") found = pos;
+      });
+      return found;
+    })());
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, paragraph[1]?.pos ?? 0)));
+    expect(
+      handleEditorKey(
+        editor,
+        new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, shiftKey: true }),
+        { mention: false },
+      ),
+    ).toBe(true);
+    expect(editor.state.doc.child(0).child(0).textContent).toBe("Second");
+    expect(editor.state.doc.child(0).child(1).textContent).toBe("First");
+
+    const item = blockBarChain(editor.state.doc, (() => {
+      let found = 0;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === "Beta") found = pos;
+      });
+      return found;
+    })());
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, item[1]?.pos ?? 0)));
+    expect(
+      handleEditorKey(
+        editor,
+        new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, shiftKey: true }),
+        { mention: false },
+      ),
+    ).toBe(true);
+    const list = editor.state.doc.child(1);
+    expect(list.child(0).textContent).toBe("Beta");
+    expect(list.child(1).textContent).toBe("Alpha");
+    editor.destroy();
+  });
+
   test("dragging out the only body block deletes the statement, and undo restores it", () => {
     const editor = editorWith({
       type: "doc",
@@ -105,6 +228,26 @@ describe("block bars", () => {
     expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
     expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("statement");
     expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(false);
+    editor.destroy();
+  });
+
+  test("Alt-Shift moves a statement and keeps its id", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Before" }] }, statement],
+    });
+    const statementPos = editor.state.doc.child(0).nodeSize;
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, statementPos)));
+    expect(
+      handleEditorKey(
+        editor,
+        new KeyboardEvent("keydown", { key: "ArrowUp", altKey: true, shiftKey: true, bubbles: true }),
+        { mention: false },
+      ),
+    ).toBe(true);
+    expect(editor.state.doc.child(0).type.name).toBe("statement");
+    expect(editor.state.doc.child(0).attrs.id).toBe("t");
+    expect(editor.state.doc.child(1).textContent).toBe("Before");
     editor.destroy();
   });
 });

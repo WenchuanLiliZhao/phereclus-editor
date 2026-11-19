@@ -1,0 +1,8 @@
+/* The page title on a reference row.
+
+   It follows the head of the statement. The row gives it the negative text
+   color and no other ink. */
+
+.pageTitle {
+  color: var(--color-text-negative);
+}

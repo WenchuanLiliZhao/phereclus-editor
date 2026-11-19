@@ -12,23 +12,16 @@ import {
   forgetMissingPages,
   forgetPages,
   forward,
-  openTrash,
-  openTrashedPage,
   openWhere,
   renamePage,
   showPage,
   tabViews,
-  trashTabId,
   type PageRef,
   type Session,
 } from "./session.ts";
 
 function page(id: string, title = id): PageRef {
   return { id, title };
-}
-
-function trashOf(notebookId = "nb"): PageRef {
-  return page(`${notebookId}/trash`, "Trash");
 }
 
 describe("openWhere", () => {
@@ -174,7 +167,7 @@ describe("forgetMissingNotebooks", () => {
 });
 
 describe("forgetMissingPages", () => {
-  test("drops a page the listing lacks, and keeps the notebook, the trash, and another notebook", () => {
+  test("drops a page the listing lacks, and keeps the notebook and another notebook", () => {
     const notebook = "nb";
     const other = "other";
     const session: Session = {
@@ -188,7 +181,6 @@ describe("forgetMissingPages", () => {
             { id: `${notebook}/gone`, title: "Gone" },
             { id: `${notebook}/later`, title: "Later" },
             { id: notebook, title: "Notebook" },
-            { id: `${notebook}/trash`, title: "Trash" },
             { id: `${other}/gone`, title: "Other" },
           ],
         },
@@ -199,7 +191,6 @@ describe("forgetMissingPages", () => {
       `${notebook}/keep`,
       `${notebook}/later`,
       notebook,
-      `${notebook}/trash`,
       `${other}/gone`,
     ]);
     expect(currentPage(next)?.id).toBe(`${notebook}/keep`);
@@ -230,151 +221,4 @@ describe("forgetPages", () => {
     expect(session.tabs[0]?.entries.map((entry) => entry.id)).toEqual(["a", "c"]);
   });
 
-  test("leaves the trash tab open, because that tab has no visits", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = showPage(session, page("b", "B"), "new-tab", "t2");
-    session = openTrash(session, trashOf());
-    session = forgetPages(session, new Set(["a", "b"]));
-    expect(session.tabs).toEqual([{ id: trashTabId, entries: [trashOf()], index: 0 }]);
-    expect(session.activeId).toBe(trashTabId);
-    expect(currentPage(session)).toBeNull();
-  });
-
-  test("keeps the trash tab when the active page tab is closed by a forgotten page", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = openTrash(session, trashOf());
-    session = activateTab(session, "t1");
-    session = forgetPages(session, new Set(["a"]));
-    expect(session.tabs.map((tab) => tab.id)).toEqual([trashTabId]);
-    expect(session.activeId).toBe(trashTabId);
-  });
-});
-
-describe("trash tab", () => {
-  test("opens one tab titled Trash, with no page and no history", () => {
-    const session = openTrash(emptySession, trashOf());
-    expect(trashTabId).toBe("trash");
-    expect(session.activeId).toBe(trashTabId);
-    expect(session.tabs).toEqual([{ id: trashTabId, entries: [trashOf()], index: 0 }]);
-    expect(currentPage(session)).toBeNull();
-    expect(currentEntry(session)).toEqual(trashOf());
-    expect(tabViews(session)).toEqual([{ id: trashTabId, title: "Trash" }]);
-    expect(canBack(session)).toBe(false);
-    expect(canForward(session)).toBe(false);
-    expect(back(session)).toBe(session);
-    expect(forward(session)).toBe(session);
-    expect(openTrash(session, trashOf())).toBe(session);
-  });
-
-  test("activates the trash tab already in the row and does not open a second one", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = openTrash(session, trashOf());
-    session = showPage(session, page("b", "B"), "current", "t2");
-    session = activateTab(session, "t2");
-    const again = openTrash(session, trashOf());
-    expect(again.tabs.map((tab) => tab.id)).toEqual(["t1", trashTabId, "t2"]);
-    expect(again.tabs.filter((tab) => tab.id === trashTabId)).toHaveLength(1);
-    expect(again.activeId).toBe(trashTabId);
-    expect(again.tabs[1]?.entries).toEqual([trashOf()]);
-    expect(openTrash(again, trashOf())).toBe(again);
-  });
-
-  test("back and forward leave the session unchanged while the trash tab is active", () => {
-    let session = showPage(emptySession, page("a"), "current", "t1");
-    session = showPage(session, page("b"), "current", "x");
-    session = showPage(session, page("c"), "current", "y");
-    session = back(session);
-    session = openTrash(session, trashOf());
-    expect(canBack(session)).toBe(false);
-    expect(canForward(session)).toBe(false);
-    expect(back(session)).toBe(session);
-    expect(forward(session)).toBe(session);
-    expect(session.tabs[0]?.index).toBe(1);
-    expect(session.tabs[0]?.entries.map((entry) => entry.id)).toEqual(["a", "b", "c"]);
-    expect(session.tabs[1]?.entries).toEqual([trashOf()]);
-  });
-
-  test("opens a page tab when the trash tab is showing, and records no visit on it", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = openTrash(session, trashOf());
-    session = showPage(session, page("b", "B"), "current", "t2");
-    expect(session.tabs.map((tab) => tab.id)).toEqual(["t1", trashTabId, "t2"]);
-    expect(session.activeId).toBe("t2");
-    expect(currentPage(session)).toEqual(page("b", "B"));
-    expect(session.tabs[1]?.entries).toEqual([trashOf()]);
-    expect(session.tabs[0]?.entries.map((entry) => entry.id)).toEqual(["a"]);
-  });
-
-  test("activates the first page tab already showing the listed page", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = showPage(session, page("a", "A"), "new-tab", "t2");
-    session = openTrash(session, trashOf());
-    const opened = openTrashedPage(session, page("a", "A"), "t3");
-    expect(opened.activeId).toBe("t1");
-    expect(opened.tabs.map((tab) => tab.id)).toEqual(["t1", "t2", trashTabId]);
-    expect(opened.tabs[2]?.entries).toEqual([trashOf()]);
-    expect(currentPage(opened)?.id).toBe("a");
-  });
-
-  test("does not treat an earlier visit as the page the tab shows", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = showPage(session, page("b", "B"), "current", "x");
-    session = showPage(session, page("a", "A"), "new-tab", "t2");
-    session = openTrash(session, trashOf());
-    const opened = openTrashedPage(session, page("a", "A"), "t3");
-    expect(opened.activeId).toBe("t2");
-    expect(opened.tabs.map((tab) => tab.id)).toEqual(["t1", "t2", trashTabId]);
-    expect(opened.tabs[0]?.index).toBe(1);
-  });
-
-  test("appends a page tab when no open tab shows the listed page", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = showPage(session, page("b", "B"), "current", "x");
-    session = openTrash(session, trashOf());
-    session = openTrashedPage(session, page("a", "After"), "t2");
-    expect(session.activeId).toBe("t2");
-    expect(session.tabs.map((tab) => tab.id)).toEqual(["t1", trashTabId, "t2"]);
-    expect(currentPage(session)).toEqual(page("a", "After"));
-    expect(session.tabs[1]?.entries).toEqual([trashOf()]);
-    expect(session.tabs[0]?.index).toBe(1);
-    expect(session.tabs[0]?.entries.map((entry) => entry.title)).toEqual(["After", "B"]);
-  });
-
-  test("keeps the session when the listed page is already the one shown", () => {
-    const session = showPage(emptySession, page("a", "A"), "current", "t1");
-    expect(openTrashedPage(session, page("a", "A"), "t2")).toBe(session);
-  });
-
-  test("closing the trash tab leaves the page tab and its history", () => {
-    let session = showPage(emptySession, page("a", "A"), "current", "t1");
-    session = showPage(session, page("b", "B"), "current", "x");
-    session = openTrash(session, trashOf());
-    session = closeTab(session, trashTabId);
-    expect(session.tabs.map((tab) => tab.id)).toEqual(["t1"]);
-    expect(session.activeId).toBe("t1");
-    expect(currentPage(session)?.id).toBe("b");
-    expect(canBack(session)).toBe(true);
-  });
-
-  test("replaces the trash tab's entry when another notebook's trash is opened", () => {
-    const first = trashOf("alpha");
-    const second = trashOf("beta");
-    let session = openTrash(emptySession, first);
-    expect(currentEntry(session)).toEqual(first);
-    expect(currentPage(session)).toBeNull();
-    session = showPage(session, page("a", "A"), "current", "t1");
-    session = openTrash(session, second);
-    const trash = session.tabs.find((tab) => tab.id === trashTabId);
-    expect(session.tabs.filter((tab) => tab.id === trashTabId)).toHaveLength(1);
-    expect(session.activeId).toBe(trashTabId);
-    expect(trash?.entries).toEqual([second]);
-    expect(trash?.index).toBe(0);
-    expect(currentEntry(session)).toEqual(second);
-    expect(currentPage(session)).toBeNull();
-    expect(canBack(session)).toBe(false);
-    expect(canForward(session)).toBe(false);
-    expect(back(session)).toBe(session);
-    expect(session.tabs.find((tab) => tab.id === "t1")?.entries).toEqual([page("a", "A")]);
-    expect(openTrash(session, second)).toBe(session);
-  });
 });

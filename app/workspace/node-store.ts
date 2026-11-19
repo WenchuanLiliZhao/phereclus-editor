@@ -2,7 +2,8 @@
  * Read and write the nodes of an opened folder.
  * A node is a directory at the root whose name is an entity id and which holds
  * `meta.json` and `body.json`. The sidebar is `sidebar.json` at that root.
- * The trash is `trash.json` beside it. Symbolic links are skipped and not followed.
+ * An old `trash.json` is only read so those directories stay out of the tree
+ * until they are moved to the system trash. Symbolic links are skipped and not followed.
  */
 
 import { randomBytes } from "node:crypto";
@@ -13,7 +14,6 @@ import {
   BODY_FILE,
   META_FILE,
   SIDEBAR_FILE,
-  TRASH_FILE,
   UNTITLED_TITLE,
   type BodyFile,
   type MetaPatch,
@@ -21,23 +21,18 @@ import {
   type PageMove,
   type PageNode,
   type SidebarItem,
-  type TrashEntry,
-  type TrashedPage,
   type WorkspaceListing,
 } from "../contract.ts";
 import { formatBody, newBody, readBodyValue } from "./body.ts";
 import { allocateEntityId } from "./identity.ts";
 import { applyPatch, formatMeta, newMeta, parseMeta, touch } from "./meta.ts";
-import {
-  contains,
-  formatSidebar,
-  formatTrash,
-  insertNode,
-  parseSidebar,
-  parseTrash,
-  reconcile,
-  removeNode,
-} from "./sidebar.ts";
+import { contains, formatSidebar, insertNode, parseSidebar, reconcile, removeNode } from "./sidebar.ts";
+
+/** The file an earlier build used to keep pages out of the sidebar. */
+const LEGACY_TRASH_FILE = "trash.json";
+
+/** Move one absolute path into the system trash. The caller has already checked the path. */
+export type TrashItem = (path: string) => Promise<void>;
 
 function unknownPage(): never {
   throw new Error("Unknown page.");
@@ -140,9 +135,17 @@ async function writeSidebar(root: string, items: readonly SidebarItem[]): Promis
   await writeAtomic(join(root, SIDEBAR_FILE), formatSidebar(items));
 }
 
-/** Entries in `trash.json`. A missing, linked, or invalid file is an empty list. */
-async function readTrashEntries(root: string): Promise<readonly TrashEntry[]> {
-  const path = join(root, TRASH_FILE);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Ids recorded in an old trash file.
+ * A missing, linked, or invalid file yields an empty list, and the file is not written.
+ * Those directories stay out of the tree until `releaseStoredTrash` moves them.
+ */
+async function heldIds(root: string): Promise<string[]> {
+  const path = join(root, LEGACY_TRASH_FILE);
   let info;
   try {
     info = await lstat(path);
@@ -151,81 +154,21 @@ async function readTrashEntries(root: string): Promise<readonly TrashEntry[]> {
     throw error;
   }
   if (info.isSymbolicLink() || !info.isFile()) return [];
-  const parsed = parseTrash(await readFile(path, "utf8"));
-  return parsed === null ? [] : parsed.entries;
-}
-
-/** Keep an invalid trash file, under another name, before a trash file is written. */
-async function retireInvalidTrash(root: string): Promise<void> {
-  const path = join(root, TRASH_FILE);
-  let info;
+  let parsed: unknown;
   try {
-    info = await lstat(path);
-  } catch (error) {
-    if (isEnoent(error)) return;
-    throw error;
+    parsed = JSON.parse(await readFile(path, "utf8"));
+  } catch {
+    return [];
   }
-  if (info.isSymbolicLink()) {
-    await unlink(path);
-    return;
-  }
-  if (!info.isFile()) {
-    await rename(path, join(root, "trash.invalid.json"));
-    return;
-  }
-  const parsed = parseTrash(await readFile(path, "utf8"));
-  if (parsed === null) await rename(path, join(root, "trash.invalid.json"));
-}
-
-async function writeTrash(root: string, entries: readonly TrashEntry[]): Promise<void> {
-  await retireInvalidTrash(root);
-  await writeAtomic(join(root, TRASH_FILE), formatTrash(entries));
-}
-
-function itemIds(items: readonly SidebarItem[]): Set<string> {
-  const ids = new Set<string>();
-  const walk = (list: readonly SidebarItem[]): void => {
-    for (const item of list) {
-      ids.add(item.id);
-      walk(item.children);
-    }
-  };
-  walk(items);
-  return ids;
-}
-
-/**
- * Drop a trash entry whose id names no node, then one whose id the sidebar
- * file already holds, then a repeated id after the first that remains.
- * The caller writes the file when a listing is what dropped the entry.
- */
-function cleanTrash(
-  entries: readonly TrashEntry[],
-  present: readonly string[],
-  sidebar: readonly SidebarItem[],
-): { entries: TrashEntry[]; dropped: boolean } {
-  const presentIds = new Set(present);
-  const recorded = itemIds(sidebar);
+  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.entries)) return [];
+  const ids: string[] = [];
   const seen = new Set<string>();
-  const kept: TrashEntry[] = [];
-  for (const entry of entries) {
-    if (!presentIds.has(entry.id) || recorded.has(entry.id) || seen.has(entry.id)) continue;
+  for (const entry of parsed.entries) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || seen.has(entry.id)) continue;
     seen.add(entry.id);
-    kept.push(entry);
+    ids.push(entry.id);
   }
-  return { entries: kept, dropped: kept.length !== entries.length };
-}
-
-async function readRecords(
-  root: string,
-  present: readonly string[],
-): Promise<{
-  sidebar: readonly SidebarItem[];
-  trash: { entries: TrashEntry[]; dropped: boolean };
-}> {
-  const sidebar = await readSidebarItems(root);
-  const trash = cleanTrash(await readTrashEntries(root), present, sidebar);
-  return { sidebar, trash };
+  return ids;
 }
 
 async function titleOf(dir: string): Promise<string> {
@@ -272,42 +215,18 @@ async function resolveNode(root: string, id: string): Promise<string> {
 
 async function currentItems(root: string): Promise<SidebarItem[]> {
   const present = await presentNodeIds(root);
-  const { sidebar, trash } = await readRecords(root, present);
-  return reconcile(
-    sidebar,
-    present,
-    trash.entries.map((entry) => entry.id),
-  );
-}
-
-async function trashedPages(root: string, entries: readonly TrashEntry[]): Promise<TrashedPage[]> {
-  const pages: TrashedPage[] = [];
-  for (const entry of entries) {
-    pages.push({
-      id: entry.id,
-      title: await titleOf(join(root, entry.id)),
-      parentId: entry.parentId,
-      index: entry.index,
-    });
-  }
-  return pages;
+  return reconcile(await readSidebarItems(root), present, await heldIds(root));
 }
 
 /**
- * The page tree and the trash under `root`, in their recorded order.
- * The sidebar file is not written. The trash file is written when an entry
- * has to leave.
+ * The page tree under `root`, in the order the sidebar records.
+ * The sidebar file is not written.
  */
 export async function listTree(root: string): Promise<WorkspaceListing> {
   const canonical = await realpath(root);
   const present = await presentNodeIds(canonical);
-  const { sidebar, trash } = await readRecords(canonical, present);
-  if (trash.dropped) await writeTrash(canonical, trash.entries);
-  const aside = trash.entries.map((entry) => entry.id);
-  return {
-    tree: await pagesFrom(canonical, reconcile(sidebar, present, aside)),
-    trash: await trashedPages(canonical, trash.entries),
-  };
+  const items = reconcile(await readSidebarItems(canonical), present, await heldIds(canonical));
+  return { tree: await pagesFrom(canonical, items) };
 }
 
 /** The document of one node. The node must already exist. */
@@ -383,12 +302,11 @@ export async function createPage(
   await writeAtomic(join(resolved, BODY_FILE), formatBody(newBody()));
   await writeAtomic(join(resolved, META_FILE), formatMeta(meta));
   const present = await presentNodeIds(canonical);
-  const { sidebar, trash } = await readRecords(canonical, present);
   const placed = insertNode(
     reconcile(
-      sidebar,
+      await readSidebarItems(canonical),
       present.filter((candidate) => candidate !== id),
-      trash.entries.map((entry) => entry.id),
+      await heldIds(canonical),
     ),
     parentId,
     Number.MAX_SAFE_INTEGER,
@@ -421,108 +339,83 @@ async function removeNodeDir(root: string, id: string): Promise<void> {
   await rm(resolved, { recursive: true });
 }
 
-function listed(items: readonly SidebarItem[], id: string): boolean {
-  for (const item of items) {
-    if (item.id === id || listed(item.children, id)) return true;
-  }
-  return false;
+function nodeIds(node: SidebarItem): string[] {
+  return [node.id, ...node.children.flatMap(nodeIds)];
 }
 
-function locate(
-  items: readonly SidebarItem[],
-  id: string,
-  parentId: string | null = null,
-): { parentId: string | null; index: number } | null {
-  for (const [index, item] of items.entries()) {
-    if (item.id === id) return { parentId, index };
-    const nested = locate(item.children, id, item.id);
-    if (nested !== null) return nested;
-  }
-  return null;
-}
-
-/** The named page first, then the pages nested under it, in sidebar order. */
-function entriesFrom(node: SidebarItem, parentId: string | null, index: number): TrashEntry[] {
-  const entries: TrashEntry[] = [{ id: node.id, parentId, index }];
-  for (const [childIndex, child] of node.children.entries()) {
-    entries.push(...entriesFrom(child, node.id, childIndex));
-  }
-  return entries;
+function itemIds(items: readonly SidebarItem[]): Set<string> {
+  const ids = new Set<string>();
+  const walk = (list: readonly SidebarItem[]): void => {
+    for (const item of list) {
+      ids.add(item.id);
+      walk(item.children);
+    }
+  };
+  walk(items);
+  return ids;
 }
 
 /**
- * Move one page and the pages nested under it into the trash.
- * The directories stay. `meta.json` and `body.json` are not written.
+ * Move one page, and the pages nested under it, to the system trash.
+ * The directories are moved before the sidebar is written. A crash after a
+ * move and before that write leaves the next listing to drop a missing id.
+ * An id that is not in the tree is refused, and nothing is moved.
+ * The metadata and the document are not rewritten.
  */
-export async function moveToTrash(root: string, id: string): Promise<void> {
+export async function deletePage(root: string, id: string, trashItem: TrashItem): Promise<void> {
   if (!ENTITY_ID_PATTERN.test(id)) unknownPage();
   const canonical = await realpath(root);
   await resolveNode(canonical, id);
-  const present = await presentNodeIds(canonical);
-  const { sidebar, trash } = await readRecords(canonical, present);
-  const items = reconcile(
-    sidebar,
-    present,
-    trash.entries.map((entry) => entry.id),
-  );
-  const place = locate(items, id);
-  if (place === null) unknownPage();
-  const lifted = removeNode(items, id);
+  const lifted = removeNode(await currentItems(canonical), id);
   if (lifted.removed === null) unknownPage();
-  const block = entriesFrom(lifted.removed, place.parentId, place.index);
-  const moved = new Set(block.map((entry) => entry.id));
-  const rest = trash.entries.filter((entry) => !moved.has(entry.id));
-  // The trash file is written first. A crash before the sidebar write leaves the
-  // pages in both files, and the next listing keeps the sidebar copy.
-  await writeTrash(canonical, [...block, ...rest]);
+  for (const pageId of nodeIds(lifted.removed)) {
+    const resolved = await realpath(join(canonical, pageId));
+    assertInsideRoot(canonical, resolved);
+    if (resolved === canonical) unknownPage();
+    await trashItem(resolved);
+  }
   await writeSidebar(canonical, lifted.items);
 }
 
 /**
- * Return one trashed page to the tree, with no children.
- * A page already in the tree is left where it stands.
- * A parent that is in the trash, or missing from the tree, places the page at the end of the root.
- * The trash file is not written.
+ * Move directories named by an old trash file into the system trash, then remove the file.
+ * A missing file does nothing. A symbolic link of that name is removed and not followed.
+ * A directory that is already gone is skipped. The sidebar file is not written.
  */
-export async function putBack(root: string, id: string): Promise<void> {
-  if (!ENTITY_ID_PATTERN.test(id)) unknownPage();
+export async function releaseStoredTrash(root: string, trashItem: TrashItem): Promise<void> {
   const canonical = await realpath(root);
-  const present = await presentNodeIds(canonical);
-  const { sidebar, trash } = await readRecords(canonical, present);
-  const items = reconcile(
-    sidebar,
-    present,
-    trash.entries.map((entry) => entry.id),
-  );
-  if (listed(items, id)) return;
-  const entry = trash.entries.find((candidate) => candidate.id === id);
-  if (entry === undefined) unknownPage();
-  const parentInTrash =
-    entry.parentId !== null && trash.entries.some((candidate) => candidate.id === entry.parentId);
-  const parentInTree = entry.parentId !== null && listed(items, entry.parentId);
-  const node: SidebarItem = { id, children: [] };
-  const atRoot = parentInTrash || (entry.parentId !== null && !parentInTree);
-  const placed =
-    (atRoot ? null : insertNode(items, entry.parentId, entry.index, node)) ??
-    insertNode(items, null, Number.MAX_SAFE_INTEGER, node);
-  if (placed === null) unknownPage();
-  await writeSidebar(canonical, placed);
-}
-
-/**
- * Remove the directories of pages that are in the trash.
- * An id outside the trash is refused, and nothing is removed.
- * The sidebar file and the trash file are not written.
- */
-export async function deleteTrashed(root: string, ids: readonly string[]): Promise<void> {
-  const canonical = await realpath(root);
-  const present = await presentNodeIds(canonical);
-  const { trash } = await readRecords(canonical, present);
-  const trashed = new Set(trash.entries.map((entry) => entry.id));
-  for (const id of ids) {
-    if (!trashed.has(id)) unknownPage();
+  const path = join(canonical, LEGACY_TRASH_FILE);
+  let info;
+  try {
+    info = await lstat(path);
+  } catch (error) {
+    if (isEnoent(error)) return;
+    throw error;
   }
-  for (const id of ids) await removeNodeDir(canonical, id);
+  if (info.isSymbolicLink()) {
+    await unlink(path);
+    return;
+  }
+  if (!info.isFile()) return;
+  const recorded = itemIds(await readSidebarItems(canonical));
+  for (const id of await heldIds(canonical)) {
+    if (recorded.has(id)) continue;
+    if (!ENTITY_ID_PATTERN.test(id)) continue;
+    const dir = join(canonical, id);
+    let dirInfo;
+    try {
+      dirInfo = await lstat(dir);
+    } catch (error) {
+      if (isEnoent(error)) continue;
+      throw error;
+    }
+    if (dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) continue;
+    const resolved = await realpath(dir);
+    assertInsideRoot(canonical, resolved);
+    if (resolved === canonical) continue;
+    await trashItem(resolved);
+  }
+  await unlink(path);
 }
 
 /** Place one node among the destination parent's children. Directories stay where they are. */

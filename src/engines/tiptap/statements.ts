@@ -7,10 +7,14 @@
 import type { Editor } from "@tiptap/core";
 import { Fragment, Slice, type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { drawStatementId } from "../../blocks/statement/id.ts";
 import { statementBody } from "../../blocks/statement/index.ts";
+import { aliasesOf, type NameRun } from "../../blocks/statement/targets.ts";
 import type { DocNode } from "../../document/node.ts";
-import { ENTITY_ID_ALPHABET, ENTITY_ID_LENGTH } from "../../grammar/mentions.ts";
 import type { StatementKind } from "../../numbering/index.ts";
+
+export type { NameRun, StatementTarget, StatementTargets } from "../../blocks/statement/targets.ts";
+export { publishStatementTargets, readStatementTargets } from "../../blocks/statement/targets.ts";
 
 const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma"];
 
@@ -18,33 +22,64 @@ function isKind(value: unknown): value is StatementKind {
   return value === "theorem" || value === "definition" || value === "lemma";
 }
 
+function runsOf(node: DocNode): { name: NameRun[]; nameText: string } {
+  const name: NameRun[] = [];
+  for (const child of node.content ?? []) {
+    if (child.type === "text" && typeof child.text === "string" && child.text.length > 0) {
+      name.push({ text: child.text });
+      continue;
+    }
+    if (child.type === "inlineMath") {
+      const latex = child.attrs?.latex;
+      name.push({ latex: typeof latex === "string" ? latex : "" });
+    }
+  }
+  return { name, nameText: name.map((run) => ("text" in run ? run.text : run.latex)).join("") };
+}
+
+/**
+ * The name is the name node. A document that still stores the name as an
+ * attribute is read from that attribute. A formula is its LaTeX source.
+ */
+function nameOf(node: DocNode): { name: NameRun[]; nameText: string } {
+  const first = node.content?.[0];
+  if (first?.type === "statementName") return runsOf(first);
+  const attr = node.attrs?.name;
+  if (typeof attr === "string" && attr.length > 0) return { name: [{ text: attr }], nameText: attr };
+  return { name: [], nameText: "" };
+}
+
 /**
  * The statements of a document, in document order.
  * A nested statement follows its parent. A statement whose kind or id is not
  * usable is skipped, and its children are still walked.
  */
-export function statementOccurrences(doc: DocNode): { id: string; kind: StatementKind }[] {
-  const found: { id: string; kind: StatementKind }[] = [];
+export function statementOccurrences(doc: DocNode): {
+  id: string;
+  kind: StatementKind;
+  name: NameRun[];
+  nameText: string;
+  aliases: string[];
+}[] {
+  const found: {
+    id: string;
+    kind: StatementKind;
+    name: NameRun[];
+    nameText: string;
+    aliases: string[];
+  }[] = [];
   const walk = (node: DocNode) => {
     if (node.type === "statement") {
       const kind = node.attrs?.kind;
       const id = node.attrs?.id;
-      if (isKind(kind) && typeof id === "string" && id.length > 0) found.push({ id, kind });
+      if (isKind(kind) && typeof id === "string" && id.length > 0) {
+        found.push({ id, kind, ...nameOf(node), aliases: aliasesOf(node.attrs?.aliases) });
+      }
     }
     for (const child of node.content ?? []) walk(child);
   };
   walk(doc);
   return found;
-}
-
-function drawStatementId(): string {
-  const bytes = new Uint8Array(ENTITY_ID_LENGTH);
-  globalThis.crypto.getRandomValues(bytes);
-  let id = "";
-  for (let index = 0; index < ENTITY_ID_LENGTH; index += 1) {
-    id += ENTITY_ID_ALPHABET.charAt((bytes[index] ?? 0) % ENTITY_ID_ALPHABET.length);
-  }
-  return id;
 }
 
 function holds(tr: Transaction): boolean {
@@ -158,6 +193,13 @@ function extractStatements(node: DocNode): { node: DocNode | null; lifted: DocNo
   return { node: { ...node, content }, lifted };
 }
 
+function statementAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { kind: attrs.kind, id: attrs.id };
+  const aliases = aliasesOf(attrs.aliases);
+  if (aliases.length > 0) next.aliases = aliases;
+  return next;
+}
+
 function upgradeStatement(node: DocNode): DocNode[] {
   const attrs = node.attrs ?? {};
   const nameAttr = typeof attrs.name === "string" ? attrs.name : "";
@@ -182,7 +224,7 @@ function upgradeStatement(node: DocNode): DocNode[] {
   if (body.length === 0) body.push({ type: "paragraph" });
   const statement: DocNode = {
     type: "statement",
-    attrs: { kind: attrs.kind, id: attrs.id },
+    attrs: statementAttrs(attrs),
     content: [name, ...body],
   };
   return [statement, ...after];
@@ -192,7 +234,8 @@ function upgradeStatement(node: DocNode): DocNode[] {
  * Reads a stored document into the current statement shape.
  * A name attribute becomes the text of the name node. A block the body cannot
  * hold, and a nested statement, move to after the statement. An empty body
- * gains an empty paragraph. A document already in the current shape is unchanged.
+ * gains an empty paragraph. A non-empty aliases list is kept, and an empty
+ * list is not stored. A document already in the current shape is unchanged.
  */
 export function upgradeStatements(doc: DocNode): DocNode {
   if (doc.type !== "doc") return doc;

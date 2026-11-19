@@ -8,7 +8,9 @@
 
 import { Extension } from "@tiptap/core";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { GapCursor } from "@tiptap/pm/gapcursor";
+import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
+import type { Selection } from "@tiptap/pm/state";
 
 function onEdgeLine(editor: Editor, at: TextSelection["$from"], direction: -1 | 1): boolean {
   const view = editor.view;
@@ -119,6 +121,40 @@ function backspaceToName(editor: Editor): boolean {
   return true;
 }
 
+/** The position of the name's text, when `selection` is the gap over a statement. */
+function nameFromGap(selection: Selection): number | null {
+  if (!(selection instanceof GapCursor)) return null;
+  const at = selection.$from;
+  const next = at.nodeAfter;
+  if (next?.type.name === "statement" && next.firstChild?.type.name === "statementName") return at.pos + 2;
+  if (at.parent.type.name === "statement" && at.index() === 0 && at.parent.firstChild?.type.name === "statementName") {
+    return at.pos + 1;
+  }
+  return null;
+}
+
+/**
+ * ArrowDown on the last line above a statement enters the name.
+ * The same condition the gap cursor uses, so the two do not disagree.
+ */
+function arrowIntoStatement(editor: Editor): boolean {
+  const selection = editor.state.selection;
+  const doc = editor.state.doc;
+  let statementPos = -1;
+  if (selection instanceof TextSelection && selection.empty && selection.$from.parent.isTextblock) {
+    if (!editor.view.endOfTextblock("down")) return false;
+    statementPos = selection.$from.after();
+  } else if (selection instanceof NodeSelection) {
+    statementPos = selection.to;
+  } else {
+    return false;
+  }
+  const next = doc.nodeAt(statementPos);
+  if (next?.type.name !== "statement" || next.firstChild?.type.name !== "statementName") return false;
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, statementPos + 2)));
+  return true;
+}
+
 function arrowBelowName(editor: Editor): boolean {
   const selection = editor.state.selection;
   if (!(selection instanceof TextSelection) || !selection.empty) return false;
@@ -137,7 +173,19 @@ export const statementKeys = Extension.create({
       Enter: () => enterName(this.editor) || leaveStatement(this.editor) || splitEmptyBody(this.editor),
       Backspace: () => backspaceToName(this.editor),
       ArrowUp: () => arrowAboveName(this.editor),
-      ArrowDown: () => arrowBelowName(this.editor),
+      ArrowDown: () => arrowBelowName(this.editor) || arrowIntoStatement(this.editor),
     };
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction(_transactions, _old, state) {
+          const pos = nameFromGap(state.selection);
+          if (pos === null) return null;
+          return state.tr.setSelection(TextSelection.create(state.doc, pos));
+        },
+      }),
+    ];
   },
 });

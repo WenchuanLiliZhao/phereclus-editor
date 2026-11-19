@@ -4,22 +4,16 @@
  * memory, and that mount keeps the document it opened with.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DocNode } from "../contract.ts";
-import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
-import { Callout } from "../../src/components/callout/index.tsx";
+import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
 import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
+import type { StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
 
 type Draft = { id: string; value: string };
-
-function fitField(node: HTMLTextAreaElement | null) {
-  if (!node) return;
-  node.style.height = "0px";
-  node.style.height = `${node.scrollHeight}px`;
-}
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
@@ -45,37 +39,41 @@ export function Page({
   title,
   number,
   statementNumbers,
+  statementTargets,
+  pageId,
+  onOpenStatement,
+  reveal,
+  onRevealed,
   deck,
   updated,
   notebookTitle,
   parents,
-  trashed,
   onDoc,
   onTitle,
   onDeck,
-  onPutBack,
 }: {
   activeId: string | null;
   doc: DocNode | undefined;
   title: string;
   number: string;
   statementNumbers: ReadonlyMap<string, string>;
+  statementTargets: StatementTargets;
+  pageId: string;
+  onOpenStatement: (id: string, where: "current" | "new-tab") => void;
+  reveal: string | null;
+  onRevealed: () => void;
   deck: string;
   updated: string;
   notebookTitle: string;
   parents: readonly string[];
-  trashed: boolean;
   onDoc: (id: string, doc: DocNode) => void;
   onTitle: (id: string, title: string) => void;
   onDeck: (id: string, deck: string) => void;
-  onPutBack: (id: string) => void | Promise<void>;
 }) {
   const [snapshot, setSnapshot] = useState<{ id: string; doc: DocNode } | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const [deckSession, setDeckSession] = useState<Draft | null>(null);
-  const titleRef = useRef<HTMLTextAreaElement>(null);
   const readingRef = useRef<HTMLDivElement>(null);
-  const deckRef = useRef<HTMLTextAreaElement>(null);
 
   let shown = snapshot;
   if (activeId === null || doc === undefined) {
@@ -91,11 +89,6 @@ export function Page({
     setDeckSession(null);
   }
 
-  useLayoutEffect(() => {
-    fitField(titleRef.current);
-    fitField(deckRef.current);
-  });
-
   function focusReading() {
     const root = readingRef.current?.querySelector(".ProseMirror");
     if (root instanceof HTMLElement) root.focus();
@@ -105,16 +98,6 @@ export function Page({
   const openedDoc = open === null ? null : upgradeStatements(open.doc);
   const problem = openedDoc === null ? null : checkDoc(openedDoc);
   const updatedAt = readUpdated(updated);
-
-  const warning =
-    trashed && activeId !== null ? (
-      <Callout kind="warning">
-        <p>This page is in the trash.</p>
-        <Button type="button" variant="ghost" size="medium" onClick={() => void onPutBack(activeId)}>
-          Put back
-        </Button>
-      </Callout>
-    ) : null;
 
   const name =
     open === null || activeId === null
@@ -126,7 +109,6 @@ export function Page({
     const editing = deckEdit;
     deckNode = (
       <textarea
-        ref={deckRef}
         className={`${styles.deck} ${styles.deckField}`}
         aria-label="Deck"
         autoFocus
@@ -162,7 +144,6 @@ export function Page({
   const titleInput =
     open === null || activeId === null ? null : (
       <textarea
-        ref={titleRef}
         className={styles.title}
         aria-label="Title"
         placeholder="Untitled"
@@ -191,7 +172,6 @@ export function Page({
 
   return (
     <div className={styles.folio}>
-      {warning}
       <div className={styles.page}>
         <Sheet variant="documentation" className={styles.sheet}>
           {titleField === null ? null : (
@@ -209,6 +189,11 @@ export function Page({
                 doc={openedDoc}
                 onDoc={(next) => onDoc(activeId, next)}
                 statementNumbers={statementNumbers}
+                statementTargets={statementTargets}
+                pageId={pageId}
+                onOpenStatement={onOpenStatement}
+                reveal={reveal}
+                onRevealed={onRevealed}
               />
             ) : (
               <p>This page cannot be opened.</p>

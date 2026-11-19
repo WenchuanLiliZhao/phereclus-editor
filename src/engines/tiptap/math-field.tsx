@@ -5,7 +5,7 @@
  * field takes space in the reading. The block stops the field's keys.
  */
 
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import styles from "./math-field.module.scss";
@@ -110,7 +110,7 @@ export function MathSource({
   source: string;
   error: boolean;
   onSource: (value: string) => void;
-  onLeave: (place: "stay" | "after") => void;
+  onLeave: (place: "stay" | "after" | "select") => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
@@ -127,6 +127,32 @@ export function MathSource({
     const end = field.value.length;
     field.setSelectionRange(end, end);
   }, [session.pos, session.kind, slot]);
+
+  useEffect(() => {
+    if (!block) return;
+    let frame = 0;
+    const read = () => {
+      const field = fieldRef.current;
+      if (!(field instanceof HTMLTextAreaElement) || document.activeElement !== field) return;
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+      setSpan((current) => {
+        if (start === end) return null;
+        if (current && current.start === start && current.end === end) return current;
+        return { start, end };
+      });
+    };
+    const onSelection = () => {
+      read();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(read);
+    };
+    document.addEventListener("selectionchange", onSelection);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("selectionchange", onSelection);
+    };
+  }, [block]);
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -167,15 +193,14 @@ export function MathSource({
     };
   }, [block, editor, session.pos, error, source]);
 
-  const remember = (node: HTMLTextAreaElement) => {
-    const start = node.selectionStart;
-    const end = node.selectionEnd;
-    setSpan(start === end ? null : { start, end });
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (composing(event)) return;
-    if (event.key === "Escape" || (event.key === "Enter" && session.kind === "inlineMath")) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onLeave(session.kind === "blockMath" ? "select" : "after");
+      return;
+    }
+    if (event.key === "Enter" && session.kind === "inlineMath") {
       event.preventDefault();
       onLeave("after");
     }
@@ -224,13 +249,7 @@ export function MathSource({
             placeholder="Formula"
             rows={1}
             spellCheck={false}
-            onChange={(event) => {
-              onSource(event.target.value);
-              remember(event.target);
-            }}
-            onSelect={(event) => remember(event.currentTarget)}
-            onKeyUp={(event) => remember(event.currentTarget)}
-            onMouseUp={(event) => remember(event.currentTarget)}
+            onChange={(event) => onSource(event.target.value)}
             onKeyDown={onKeyDown}
             onBlur={onBlur}
           />

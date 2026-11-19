@@ -195,8 +195,11 @@ function mathView(displayMode: boolean) {
         const target = event.target;
         return slot !== null && target instanceof Node && slot.contains(target);
       },
+      /* The drawing and its padding change while the formula stays the same, so no change
+         inside the formula is an edit. A selection inside the source field is not the editor's. */
       ignoreMutation(mutation: { type: string; target: Node }) {
-        return mutation.type !== "selection" && slot !== null && slot.contains(mutation.target);
+        if (mutation.type !== "selection") return true;
+        return slot !== null && slot.contains(mutation.target);
       },
       destroy() {
         wrapper.removeEventListener("click", onClick);
@@ -321,6 +324,25 @@ function selectFormula(editor: Editor): boolean {
   return true;
 }
 
+/* A selected block formula that ends its container has no line below it inside
+   that container. ArrowDown makes that line, a continuation, as the page keeps a
+   paragraph after a block that ends it. Where a block follows, the key is left
+   to the default motion. */
+function continueBelow(editor: Editor): boolean {
+  const selection = editor.state.selection;
+  if (!(selection instanceof NodeSelection) || selection.node.type.name !== "blockMath") return false;
+  const $end = editor.state.doc.resolve(selection.to);
+  if ($end.nodeAfter) return false;
+  const paragraph = editor.schema.nodes.paragraph;
+  if (!paragraph) return false;
+  const index = $end.index();
+  if (!$end.parent.canReplaceWith(index, index, paragraph)) return false;
+  let tr = editor.state.tr.insert(selection.to, paragraph.create({ opens: false }));
+  tr = tr.setSelection(TextSelection.create(tr.doc, selection.to + 1));
+  editor.view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
 /* Enter and Backspace run before the keymap that splits a block and joins backward.
    The dispatch is direct: commands.command dispatches even when a command returns
    false, and that would take Enter from the keymap. Backspace on a continuation
@@ -358,6 +380,7 @@ export const ParagraphOpens = Extension.create({
         if (found.opens) return setOpens(this.editor, false);
         return selectFormula(this.editor);
       },
+      ArrowDown: () => continueBelow(this.editor),
     };
   },
 });
@@ -483,27 +506,25 @@ export function previewAt(state: EditorState): Preview | null {
   return previewKey.getState(state) ?? null;
 }
 
-/** Writes the source into the formula. An empty source deletes it. The caret moves only when `place` is `after`. */
-export function commitMath(editor: Editor, source: string, place: "stay" | "after") {
+/**
+ * Writes the source into the formula. Space at either end is dropped.
+ * What remains is stored, and an empty source is stored as an empty formula.
+ * The formula is the region or the block that was created, so clearing it
+ * does not remove it. The selection is a separate choice. `stay` leaves it.
+ * `after` puts the caret after the formula. `select` selects the formula.
+ */
+export function commitMath(editor: Editor, source: string, place: "stay" | "after" | "select") {
   const preview = previewKey.getState(editor.state);
   if (!preview) return;
   const node = editor.state.doc.nodeAt(preview.pos);
   if (!isMath(node)) return;
   const pos = preview.pos;
   let tr = closeHistory(editor.state.tr).setMeta(previewKey, { clear: true });
-  const latex = source.trim();
-  if (latex === "") {
-    tr = tr.delete(pos, pos + node.nodeSize);
-    if (place === "after") {
-      const near = Math.min(pos, tr.doc.content.size);
-      tr = tr.setSelection(TextSelection.near(tr.doc.resolve(near)));
-    }
-  } else {
-    tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, latex });
-    if (place === "after") tr = placeCaret(tr, pos, node);
-  }
+  tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, latex: source.trim() });
+  if (place === "after") tr = placeCaret(tr, pos, node);
+  if (place === "select") tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
   editor.view.dispatch(tr);
-  if (place === "after") editor.view.focus();
+  if (place !== "stay") editor.view.focus();
 }
 
 function placeCaret(tr: Transaction, pos: number, node: ProseNode): Transaction {
@@ -519,13 +540,41 @@ function placeCaret(tr: Transaction, pos: number, node: ProseNode): Transaction 
   return tr.setSelection(TextSelection.create(tr.doc, end + 1));
 }
 
-export function slashRange(state: EditorState): { from: number; to: number } | null {
+/**
+ * The mark is the last character of the text node before the caret.
+ * An inline atom occupies a position and adds nothing to the block's text,
+ * so that character is one before the caret, not an index into the block's text.
+ */
+function markAtEnd(state: EditorState, mark: string): { from: number; to: number; text: string } | null {
   const at = state.selection.$from;
   if (!at.parent.isTextblock || at.parentOffset !== at.parent.content.size) return null;
   if (inCode(state)) return null;
-  if (!at.parent.textContent.endsWith("/")) return null;
-  const from = at.start() + at.parent.textContent.lastIndexOf("/");
-  return { from, to: at.end() };
+  const before = at.nodeBefore;
+  if (!before?.isText) return null;
+  const text = before.text;
+  if (text === undefined || !text.endsWith(mark)) return null;
+  return { from: at.pos - 1, to: at.end(), text };
+}
+
+export function slashRange(state: EditorState): { from: number; to: number } | null {
+  const found = markAtEnd(state, "/");
+  if (!found) return null;
+  return { from: found.from, to: found.to };
+}
+
+export function atRange(state: EditorState): { from: number; to: number } | null {
+  if (!state.selection.empty) return null;
+  if (state.selection.$from.parent.type.name === "statementName") return null;
+  const found = markAtEnd(state, "@");
+  if (!found) return null;
+  const text = found.text;
+  if (text.length > 1) {
+    if (text[text.length - 2] !== " ") return null;
+    return { from: found.from, to: found.to };
+  }
+  const earlier = state.doc.resolve(found.from).nodeBefore;
+  if (earlier && !(earlier.isText && earlier.text?.endsWith(" "))) return null;
+  return { from: found.from, to: found.to };
 }
 
 function inCode(state: EditorState): boolean {

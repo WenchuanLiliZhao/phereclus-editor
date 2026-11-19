@@ -31,12 +31,8 @@ const api: WorkspaceApi = {
   createPage: (notebookId, parentId) =>
     ipcRenderer.invoke(workspaceChannels.createPage, notebookId, parentId),
   movePage: (notebookId, move) => ipcRenderer.invoke(workspaceChannels.movePage, notebookId, move),
-  moveToTrash: (notebookId, id) =>
-    ipcRenderer.invoke(workspaceChannels.moveToTrash, notebookId, id),
-  putBack: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.putBack, notebookId, id),
-  deletePermanently: (notebookId, id) =>
-    ipcRenderer.invoke(workspaceChannels.deletePermanently, notebookId, id),
-  emptyTrash: (notebookId) => ipcRenderer.invoke(workspaceChannels.emptyTrash, notebookId),
+  deletePage: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.deletePage, notebookId, id),
+  deleteNotebook: (notebookId) => ipcRenderer.invoke(workspaceChannels.deleteNotebook, notebookId),
 };
 
 contextBridge.exposeInMainWorld("workspace", api);

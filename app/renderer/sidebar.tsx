@@ -1,17 +1,17 @@
 /**
  * The column beside the open page.
  * Home and settings stand at the top. The table of contents opens with the
- * notebook the window is in, then the pages of that notebook, and the trash
- * of that notebook stands in the foot.
+ * notebook the window is in, then the pages of that notebook.
  */
 
-import { BookOpen, House, Settings, Trash2 } from "lucide-react";
-import { Button, Directory, ListRow, Pane, PaneGroup, type DirectoryItem } from "phereclus";
+import { BookOpen, House, Settings } from "lucide-react";
+import { Directory, ListRow, Pane, PaneGroup, type DirectoryItem } from "phereclus";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import { pageAddress } from "./address.ts";
 import { copyText } from "./clipboard.ts";
 import { openWhere, type OpenWhere } from "./session.ts";
 import styles from "./sidebar.module.scss";
+import warning from "./warning.module.scss";
 
 function shownTitle(title: string): string {
   return title.length === 0 ? UNTITLED_TITLE : title;
@@ -35,7 +35,7 @@ function pageItems(
   unnumberedIds: readonly string[],
   onOpenPage: (id: string, title: string, where: OpenWhere) => void,
   onCreatePage: (parentId: string | null) => void | Promise<void>,
-  onMoveToTrash: (id: string) => void | Promise<void>,
+  onDelete: (id: string, title: string) => void,
   onToggleNumbered: (pageId: string) => void,
 ): DirectoryItem[] {
   return nodes.map((node) => ({
@@ -53,9 +53,9 @@ function pageItems(
             onSelect: () => void onCreatePage(node.id),
           },
           {
-            key: "trash",
-            label: "Move to trash",
-            onSelect: () => void onMoveToTrash(node.id),
+            key: "delete",
+            label: <span className={warning.label}>Delete</span>,
+            onSelect: () => onDelete(node.id, shownTitle(node.title)),
           },
           {
             key: "copy",
@@ -78,7 +78,7 @@ function pageItems(
       unnumberedIds,
       onOpenPage,
       onCreatePage,
-      onMoveToTrash,
+      onDelete,
       onToggleNumbered,
     ),
   }));
@@ -97,9 +97,8 @@ export function Sidebar({
   onOpenNotebookSettings,
   onOpenPage,
   onCreatePage,
-  onMoveToTrash,
+  onDelete,
   onToggleNumbered,
-  onOpenTrash,
   onItemsChange,
 }: {
   notebookId: string | null;
@@ -114,9 +113,8 @@ export function Sidebar({
   onOpenNotebookSettings: () => void;
   onOpenPage: (id: string, title: string, where: OpenWhere) => void;
   onCreatePage: (parentId: string | null) => void | Promise<void>;
-  onMoveToTrash: (id: string) => void | Promise<void>;
+  onDelete: (id: string, title: string) => void;
   onToggleNumbered: (pageId: string) => void;
-  onOpenTrash: () => void;
   onItemsChange: (items: readonly DirectoryItem[]) => void;
 }) {
   return (
@@ -125,16 +123,7 @@ export function Sidebar({
       label="Sidebar"
       ruleLabel="Sidebar width"
       storageKey="phereclus.editor.sidebar-width"
-      foot={
-        <>
-          <span className={styles.libraryName}>Library</span>
-          {notebookId === null ? null : (
-            <Button type="button" variant="ghost" size="medium" startIcon={Trash2} onClick={() => onOpenTrash()}>
-              Trash
-            </Button>
-          )}
-        </>
-      }
+      foot={<span className={styles.libraryName}>Library</span>}
     >
       <PaneGroup>
         <div className={styles.lines}>
@@ -169,7 +158,7 @@ export function Sidebar({
                 unnumberedIds,
                 onOpenPage,
                 onCreatePage,
-                onMoveToTrash,
+                onDelete,
                 onToggleNumbered,
               )}
               onItemsChange={onItemsChange}

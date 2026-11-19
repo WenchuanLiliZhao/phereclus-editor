@@ -4,7 +4,7 @@
  * and it does not carry a filesystem path.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,19 +23,19 @@ import { readBodyValue } from "../workspace/body.ts";
 import { readIntro, writeIntro } from "../workspace/intro.ts";
 import {
   createNotebook,
+  deleteNotebook,
   listNotebooks,
   resolveNotebook,
   updateNotebook,
 } from "../workspace/notebook-store.ts";
 import {
   createPage,
-  deleteTrashed,
+  deletePage,
   listTree,
   movePage,
-  moveToTrash,
-  putBack,
   readBody,
   readMeta,
+  releaseStoredTrash,
   updateMeta,
   writeBody,
 } from "../workspace/node-store.ts";
@@ -224,9 +224,18 @@ ipcMain.handle(workspaceChannels.writeIntro, async (_event, notebook: unknown, b
   return writeIntro(requireFolder(), notebookId(notebook), stored, now());
 });
 
+async function trashPath(path: string): Promise<void> {
+  await shell.trashItem(path);
+}
+
+async function openedNotebook(id: string): Promise<string> {
+  const root = await resolveNotebook(requireFolder(), id);
+  await releaseStoredTrash(root, trashPath);
+  return root;
+}
+
 ipcMain.handle(workspaceChannels.listTree, async (_event, notebook: unknown) => {
-  const id = notebookId(notebook);
-  return listTree(await resolveNotebook(requireFolder(), id));
+  return listTree(await openedNotebook(notebookId(notebook)));
 });
 
 ipcMain.handle(workspaceChannels.readBody, async (_event, notebook: unknown, page: unknown) => {
@@ -260,9 +269,8 @@ ipcMain.handle(
 ipcMain.handle(
   workspaceChannels.createPage,
   async (_event, notebook: unknown, parentId: unknown): Promise<CreatedPage> => {
-    const id = notebookId(notebook);
     const parent = parentPageId(parentId);
-    const root = await resolveNotebook(requireFolder(), id);
+    const root = await openedNotebook(notebookId(notebook));
     const created = await createPage(root, parent, now());
     const listing = await listTree(root);
     return { id: created.id, title: created.title, listing };
@@ -270,45 +278,22 @@ ipcMain.handle(
 );
 
 ipcMain.handle(workspaceChannels.movePage, async (_event, notebook: unknown, requested: unknown) => {
-  const id = notebookId(notebook);
   const move = readMove(requested);
-  const root = await resolveNotebook(requireFolder(), id);
+  const root = await openedNotebook(notebookId(notebook));
   await movePage(root, move);
   return listTree(root);
 });
 
-ipcMain.handle(workspaceChannels.moveToTrash, async (_event, notebook: unknown, page: unknown) => {
-  const id = notebookId(notebook);
-  const root = await resolveNotebook(requireFolder(), id);
-  await moveToTrash(root, pageId(page));
+ipcMain.handle(workspaceChannels.deletePage, async (_event, notebook: unknown, page: unknown) => {
+  const root = await openedNotebook(notebookId(notebook));
+  await deletePage(root, pageId(page), trashPath);
   return listTree(root);
 });
 
-ipcMain.handle(workspaceChannels.putBack, async (_event, notebook: unknown, page: unknown) => {
-  const id = notebookId(notebook);
-  const root = await resolveNotebook(requireFolder(), id);
-  await putBack(root, pageId(page));
-  return listTree(root);
-});
-
-ipcMain.handle(
-  workspaceChannels.deletePermanently,
-  async (_event, notebook: unknown, page: unknown) => {
-    const id = notebookId(notebook);
-    const root = await resolveNotebook(requireFolder(), id);
-    await deleteTrashed(root, [pageId(page)]);
-    return listTree(root);
-  },
-);
-
-ipcMain.handle(workspaceChannels.emptyTrash, async (_event, notebook: unknown) => {
-  const root = await resolveNotebook(requireFolder(), notebookId(notebook));
-  const listing = await listTree(root);
-  await deleteTrashed(
-    root,
-    listing.trash.map((page) => page.id),
-  );
-  return listTree(root);
+ipcMain.handle(workspaceChannels.deleteNotebook, async (_event, notebook: unknown) => {
+  const folder = requireFolder();
+  await deleteNotebook(folder, notebookId(notebook), trashPath);
+  return listNotebooks(folder);
 });
 
 function installMenu(): void {

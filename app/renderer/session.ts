@@ -7,10 +7,7 @@
  * because there is no tab to show it in. Back and forward move only the tab
  * that is active. Opening a page after back discards the pages that were ahead.
  *
- * An entry id is an address. The trash tab is not a page. It keeps one entry,
- * the trash it lists, and it records no visits. Opening it again replaces that
- * entry and activates the one tab. A page chosen from the list never records
- * a visit on it.
+ * An entry id is an address.
  */
 
 import { UNTITLED_TITLE } from "../contract.ts";
@@ -41,25 +38,20 @@ export type Session = {
 
 export const emptySession: Session = { tabs: [], activeId: null };
 
-/** The one tab that lists the trash. It is not a page, and it keeps no visits. */
-export const trashTabId = "trash";
-
 /** Command-click opens a tab. Any other click keeps the current tab. */
 export function openWhere(event: { metaKey: boolean }): OpenWhere {
   return event.metaKey ? "new-tab" : "current";
 }
 
-/** The entry the active tab shows. The trash tab has one, and `currentPage` skips it. */
+/** The entry the active tab shows. */
 export function currentEntry(session: Session): PageRef | null {
   const tab = activeTab(session);
   if (tab === null) return null;
   return tab.entries[tab.index] ?? null;
 }
 
-/** The page the active tab shows. The trash tab shows none. */
+/** The page the active tab shows. */
 export function currentPage(session: Session): PageRef | null {
-  const tab = activeTab(session);
-  if (tab === null || tab.id === trashTabId) return null;
   return currentEntry(session);
 }
 
@@ -68,30 +60,29 @@ export function tabViews(session: Session): readonly { id: string; title: string
     const stored = tab.entries[tab.index]?.title ?? "";
     return {
       id: tab.id,
-      title: tab.id === trashTabId ? "Trash" : stored.length === 0 ? UNTITLED_TITLE : stored,
+      title: stored.length === 0 ? UNTITLED_TITLE : stored,
     };
   });
 }
 
 export function canBack(session: Session): boolean {
   const tab = activeTab(session);
-  return tab !== null && tab.id !== trashTabId && tab.index > 0;
+  return tab !== null && tab.index > 0;
 }
 
 export function canForward(session: Session): boolean {
   const tab = activeTab(session);
-  return tab !== null && tab.id !== trashTabId && tab.index < tab.entries.length - 1;
+  return tab !== null && tab.index < tab.entries.length - 1;
 }
 
 /**
  * Show `page`. `tabId` is the id of a tab this call creates.
  * The caller supplies it so the same call stays pure.
- * The trash tab records no visit. While it is active, `current` opens a page tab.
  */
 export function showPage(session: Session, page: PageRef, where: OpenWhere, tabId: string): Session {
   const named = renamePage(session, page.id, page.title);
   const tab = where === "current" ? activeTab(named) : null;
-  if (tab === null || tab.id === trashTabId) {
+  if (tab === null) {
     return {
       tabs: [...named.tabs, { id: tabId, entries: [page], index: 0 }],
       activeId: tabId,
@@ -101,57 +92,6 @@ export function showPage(session: Session, page: PageRef, where: OpenWhere, tabI
   if (shown !== undefined && shown.id === page.id) return named;
   const entries = [...tab.entries.slice(0, tab.index + 1), page];
   return replaceTab(named, { id: tab.id, entries, index: entries.length - 1 });
-}
-
-/**
- * Open the trash named by `entry`.
- * The one trash tab is appended, or, when it is already open, its entry is
- * replaced and the tab becomes active. The tab records no visits.
- */
-export function openTrash(session: Session, entry: PageRef): Session {
-  const existing = session.tabs.find((tab) => tab.id === trashTabId);
-  if (existing !== undefined) {
-    const shown = existing.entries[existing.index];
-    const same =
-      existing.entries.length === 1 &&
-      existing.index === 0 &&
-      shown !== undefined &&
-      shown.id === entry.id &&
-      shown.title === entry.title;
-    if (same) {
-      if (session.activeId === trashTabId) return session;
-      return { tabs: session.tabs, activeId: trashTabId };
-    }
-    return {
-      tabs: session.tabs.map((tab) =>
-        tab.id === trashTabId ? { id: trashTabId, entries: [entry], index: 0 } : tab,
-      ),
-      activeId: trashTabId,
-    };
-  }
-  return {
-    tabs: [...session.tabs, { id: trashTabId, entries: [entry], index: 0 }],
-    activeId: trashTabId,
-  };
-}
-
-/**
- * Open a page chosen from the trash list.
- * The first page tab already showing it becomes active. Otherwise a page tab is appended.
- * The trash tab stays, and it gains no visit. The command key is not an argument.
- * `tabId` is the id of a tab this call creates.
- */
-export function openTrashedPage(session: Session, page: PageRef, tabId: string): Session {
-  const named = renamePage(session, page.id, page.title);
-  const existing = named.tabs.find((tab) => tab.id !== trashTabId && tab.entries[tab.index]?.id === page.id);
-  if (existing !== undefined) {
-    if (named.activeId === existing.id) return named;
-    return { tabs: named.tabs, activeId: existing.id };
-  }
-  return {
-    tabs: [...named.tabs, { id: tabId, entries: [page], index: 0 }],
-    activeId: tabId,
-  };
 }
 
 export function back(session: Session): Session {
@@ -217,8 +157,8 @@ export function forgetMissingNotebooks(session: Session, notebookIds: ReadonlySe
 
 /**
  * Drop visits of pages that one notebook's listing no longer has.
- * A notebook entry and a trash entry stay. A page of another notebook stays.
- * `presentPageIds` are the page ids in that listing, in the tree and in the trash.
+ * A notebook entry stays. A page of another notebook stays.
+ * `presentPageIds` are the page ids in that listing.
  * An address that names no place is dropped with the missing pages.
  */
 export function forgetMissingPages(
@@ -237,6 +177,18 @@ export function forgetMissingPages(
       if (location.kind === "page" && location.notebookId === notebookId && !presentPageIds.has(location.pageId)) {
         gone.add(entry.id);
       }
+    }
+  }
+  return forgetPages(session, gone);
+}
+
+/** Drop every visit that belongs to one notebook. A tab with none left is closed. */
+export function forgetNotebook(session: Session, notebookId: string): Session {
+  const gone = new Set<string>();
+  for (const tab of session.tabs) {
+    for (const entry of tab.entries) {
+      const location = locationOf(entry.id);
+      if (location !== null && notebookOf(location) === notebookId) gone.add(entry.id);
     }
   }
   return forgetPages(session, gone);
@@ -279,7 +231,7 @@ function replaceTab(session: Session, tab: OpenTab): Session {
 
 function step(session: Session, delta: -1 | 1): Session {
   const tab = activeTab(session);
-  if (tab === null || tab.id === trashTabId) return session;
+  if (tab === null) return session;
   const index = tab.index + delta;
   if (index < 0 || index >= tab.entries.length) return session;
   return replaceTab(session, { id: tab.id, entries: tab.entries, index });

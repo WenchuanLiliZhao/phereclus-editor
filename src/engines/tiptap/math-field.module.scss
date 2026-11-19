@@ -116,7 +116,8 @@
 }
 
 .mark {
-  background: var(--color-bg-secondary);
+  /* Departs from the spec. The sheet names no selection. This mark takes Highlight, the platform's selection. A rule inside the spec would take a background name. */
+  background: Highlight;
 }
 
 .command {

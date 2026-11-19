@@ -4,7 +4,121 @@
     "type": "doc",
     "content": [
       {
-        "type": "paragraph"
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Our primitive notions are “class” and “membership”. A class is a collection of objects, denoted by letters "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "x"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "y"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "z"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", etc. A class we write "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "x \\in y"
+            }
+          },
+          {
+            "type": "text",
+            "text": " if "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "x"
+            }
+          },
+          {
+            "type": "text",
+            "text": " is a member (or an element) of "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "y"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". We write "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\mathfrak M(x)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " if "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "x"
+            }
+          },
+          {
+            "type": "text",
+            "text": " is a member of some "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "y"
+            }
+          },
+          {
+            "type": "text",
+            "text": "; i.e., "
+          }
+        ]
+      },
+      {
+        "type": "blockMath",
+        "attrs": {
+          "latex": "\\mathfrak{M}(x) \\iff \\exists y\\, (x \\in y)."
+        }
+      },
+      {
+        "type": "paragraph",
+        "attrs": {
+          "opens": true
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "ssss"
+          }
+        ]
       }
     ]
   }

@@ -95,6 +95,16 @@ function statementsOf(doc: Doc): Doc[] {
   return found;
 }
 
+function referencesOf(doc: Doc): Doc[] {
+  const found: Doc[] = [];
+  const walk = (node: Doc) => {
+    if (node.type === "statementRef") found.push(node);
+    for (const child of node.content ?? []) walk(child);
+  };
+  walk(doc);
+  return found;
+}
+
 function statementOf(doc: Doc): Doc {
   const found = statementsOf(doc);
   if (found.length !== 1 || found[0] === undefined) {
@@ -139,7 +149,7 @@ async function insertTheorem(page: Page) {
   await expect.poll(() => caretPlace(page)).toBe("name");
 }
 
-async function dragBar(page: Page, depth: "1" | "2", target: Locator, position: { x: number; y: number }) {
+async function dragBar(page: Page, depth: string, target: Locator, position: { x: number; y: number }) {
   const bar = page.locator(`[data-testid='block-bar'][data-bar-depth='${depth}']`);
   await expect(bar).toHaveCount(1);
   const before = outline(await readDoc(page));
@@ -365,11 +375,14 @@ test("a following empty paragraph is reused when a statement is left", async ({ 
 test("Enter after a block formula opens a paragraph, the next Enter leaves, and Backspace selects the formula", async ({ page }) => {
   await insertTheorem(page);
   await page.keyboard.press("Enter");
+  await page.keyboard.type("Lead");
   await page.keyboard.press("Shift+Meta+e");
   await expect(page.getByTestId("math-source")).toBeFocused();
   await page.keyboard.type("x");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("math-source")).toHaveCount(0);
+  await expect(page.locator(".tiptap-mathematics-render.ProseMirror-selectednode")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
 
   const paragraph = page.locator("[data-statement] > .tiptap-mathematics-render[data-type='block-math'] + p");
   await expect(paragraph).toHaveCount(1);
@@ -502,4 +515,173 @@ test("a blurred editor hides its block bar", async ({ page }) => {
   const focusedColor = await focused.evaluate((element) => getComputedStyle(element).backgroundColor);
   const hoveredColor = await hovered.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(focusedColor).not.toBe(hoveredColor);
+});
+
+test("a click on the head edits aliases and Enter stores them", async ({ page }) => {
+  await insertTheorem(page);
+  await page.getByTestId("statement-head").click();
+  const field = page.getByRole("textbox", { name: "Aliases" });
+  await expect(field).toBeVisible();
+  await expect(field).toBeFocused();
+  const caretInName = await page.evaluate(() => {
+    const node = document.activeElement;
+    return node instanceof Element && Boolean(node.closest("[data-statement-name]"));
+  });
+  expect(caretInName).toBe(false);
+
+  await field.fill("Mean value");
+  await field.press(",");
+  await expect(page.getByRole("button", { name: "Remove Mean value" })).toBeVisible();
+  await expect(field).toHaveValue("");
+  await field.type("choice");
+  await field.press("Enter");
+  await expect(field).toHaveCount(0);
+  await expect.poll(async () => statementOf(await readDoc(page)).attrs?.aliases).toEqual(["Mean value", "choice"]);
+
+  await page.getByTestId("statement-head").click();
+  await expect(page.getByRole("button", { name: "Remove Mean value" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove choice" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Aliases" })).toHaveValue("");
+});
+
+test("copy reference places a full reference on the clipboard", async ({ page }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await setDoc(page, statementDoc("copy-ref-1", [{ type: "paragraph", content: [{ type: "text", text: "Inside" }] }]));
+  const head = page.getByTestId("statement-head");
+  await expect(head).toBeVisible();
+  const headText = (await head.evaluate((element) => element.textContent ?? "")).trim();
+  const id = String(statementOf(await readDoc(page)).attrs?.id);
+
+  await head.click();
+  await page.getByRole("button", { name: "Copy reference" }).click();
+  await expect(page.getByRole("textbox", { name: "Aliases" })).toHaveCount(0);
+
+  const clip = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    let html = "";
+    let plain = "";
+    for (const item of items) {
+      if (item.types.includes("text/html")) html = await (await item.getType("text/html")).text();
+      if (item.types.includes("text/plain")) plain = await (await item.getType("text/plain")).text();
+    }
+    return { html, plain, types: items.flatMap((item) => item.types) };
+  });
+  expect(clip.plain).toBe(headText);
+  expect(clip.html).toContain(`data-statement-ref="${id}"`);
+
+  await editor(page).getByText("Below", { exact: true }).click();
+  await page.evaluate((html) => {
+    const view = document.querySelector(".ProseMirror");
+    if (!(view instanceof HTMLElement)) throw new Error("The editor is missing.");
+    view.focus();
+    const data = new DataTransfer();
+    data.setData("text/html", html);
+    data.setData("text/plain", "reference");
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: data });
+    view.dispatchEvent(event);
+  }, clip.html);
+
+  await expect.poll(async () => JSON.stringify(await readDoc(page))).toContain(`"target":"${id}"`);
+  const refs = referencesOf(await readDoc(page));
+  expect(refs).toHaveLength(1);
+  expect(refs[0]?.attrs?.target).toBe(id);
+  if (refs[0]?.attrs?.form !== undefined) expect(refs[0]?.attrs?.form).toBe("full");
+});
+
+test("a quotation and a list draw a bar for the block inside", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "blockquote",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "First" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Second" }] },
+        ],
+      },
+      {
+        type: "bulletList",
+        content: [
+          { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Alpha" }] }] },
+          {
+            type: "listItem",
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: "Line" }] },
+              { type: "paragraph", content: [{ type: "text", text: "More" }] },
+            ],
+          },
+        ],
+      },
+      { type: "paragraph" },
+    ],
+  });
+
+  const second = editor(page).locator("blockquote p", { hasText: "Second" });
+  await second.hover();
+  const quoteOuter = page.locator("[data-testid='block-bar'][data-bar-depth='1']");
+  const quoteInner = page.locator("[data-testid='block-bar'][data-bar-depth='2']");
+  await expect(quoteOuter).toHaveCount(1);
+  await expect(quoteInner).toHaveCount(1);
+  await expect(quoteOuter).toHaveAttribute("aria-label", "Move block");
+  await expect(quoteInner).toHaveAttribute("aria-label", "Move block");
+  const quotePlace = await page.evaluate(() => {
+    const ink1 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='1'] [data-ink]");
+    const ink2 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='2'] [data-ink]");
+    const block = [...document.querySelectorAll<HTMLElement>("blockquote p")].find((paragraph) =>
+      paragraph.textContent?.includes("Second"),
+    );
+    if (ink1 === null || ink2 === null || block === null) return null;
+    const box1 = ink1.getBoundingClientRect();
+    const box2 = ink2.getBoundingClientRect();
+    const blockBox = block.getBoundingClientRect();
+    const column = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sp-1"));
+    return {
+      gap: box1.left - box2.right,
+      step: column + (column - 2),
+      height: Math.abs(box2.height - blockBox.height),
+      top: Math.abs(box2.top - blockBox.top),
+    };
+  });
+  if (quotePlace === null) throw new Error("The quotation bars have no box.");
+  expect(Math.abs(quotePlace.gap - quotePlace.step)).toBeLessThan(1.5);
+  expect(quotePlace.height).toBeLessThan(1.5);
+  expect(quotePlace.top).toBeLessThan(1.5);
+
+  const first = editor(page).locator("blockquote p", { hasText: "First" });
+  const firstBox = await first.boundingBox();
+  if (firstBox === null) throw new Error("The paragraph First has no box.");
+  const movedQuote = await dragBar(page, "2", first, { x: 12, y: 2 });
+  expect(movedQuote.after[0]).toContain("SecondFirst");
+
+  const line = editor(page).locator("li p", { hasText: "Alpha" });
+  await line.click();
+  await expect(page.locator("[data-testid='block-bar'][data-bar-depth='1']")).toHaveCount(1);
+  await expect(page.locator("[data-testid='block-bar'][data-bar-depth='2']")).toHaveCount(1);
+  await expect(page.locator("[data-testid='block-bar'][data-bar-depth='3']")).toHaveCount(0);
+
+  const more = editor(page).locator("li p", { hasText: "More" });
+  await more.click();
+  const item = page.locator("[data-testid='block-bar'][data-bar-depth='2']");
+  const paragraph = page.locator("[data-testid='block-bar'][data-bar-depth='3']");
+  await expect(item).toHaveCount(1);
+  await expect(paragraph).toHaveCount(1);
+  const listPlace = await page.evaluate(() => {
+    const ink2 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='2'] [data-ink]");
+    const ink3 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='3'] [data-ink]");
+    const block = [...document.querySelectorAll<HTMLElement>("li p")].find((paragraph) => paragraph.textContent?.includes("More"));
+    if (ink2 === null || ink3 === null || block === null) return null;
+    const box2 = ink2.getBoundingClientRect();
+    const box3 = ink3.getBoundingClientRect();
+    const blockBox = block.getBoundingClientRect();
+    const column = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sp-1"));
+    return {
+      gap: box2.left - box3.right,
+      step: column + (column - 2),
+      height: Math.abs(box3.height - blockBox.height),
+    };
+  });
+  if (listPlace === null) throw new Error("The list bars have no box.");
+  expect(Math.abs(listPlace.gap - listPlace.step)).toBeLessThan(1.5);
+  expect(listPlace.height).toBeLessThan(1.5);
 });

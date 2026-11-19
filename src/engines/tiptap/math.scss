@@ -30,8 +30,8 @@
 .tiptap-mathematics-render mjx-container[display="true"] {
   overflow: auto clip;
   margin: 0;
-  /* Departs from the spec. The display skip is held as padding, one em, so ink standing above or below the formula is not cut away. This display has no padding, because a block formula is part of the reading. A display inside the spec would keep that padding. */
-  padding: 0;
+  /* Departs from the spec. The display skip is one em, held as padding, so ink standing above or below the formula is not cut away. This display takes one step of space on each side, so the ink is not cut and the formula stays centered. A display inside the spec would keep the skip of one em. */
+  padding-block: var(--sp-2);
   /* The reading's leading would leave a strut around the formula. The box is the formula's own height and depth. */
   line-height: 0;
   text-align: center;
@@ -44,6 +44,12 @@
 
 .tiptap-mathematics-render[data-empty="true"] {
   color: var(--color-text-negative);
+}
+
+/* A paragraph after a block formula keeps no space above it. The sheet gives every
+   paragraph that space, and takes it back only when the paragraph follows a paragraph. */
+[data-live-reading] .ProseMirror .tiptap-mathematics-render[data-type="block-math"] + p {
+  margin-top: 0;
 }
 
 /* A paragraph that opens after a block formula is indented. A continuation is not.

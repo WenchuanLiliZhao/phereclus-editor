@@ -56,6 +56,8 @@
   overflow: hidden;
   overflow-wrap: break-word;
   resize: none;
+  /* The height follows the lines, so a narrower column does not hide the rest of the title. */
+  field-sizing: content;
   min-height: 1lh;
   color: inherit;
   font: inherit;
@@ -109,4 +111,5 @@
   min-height: calc(var(--scale-body) * var(--scale-body-line-height));
   resize: none;
   overflow: hidden;
+  field-sizing: content;
 }

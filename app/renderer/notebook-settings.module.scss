@@ -80,6 +80,23 @@
   color: var(--color-text-primary);
 }
 
+/* The words that confirm deletion. The field takes the height of a medium control and the width of the window. */
+
+.phrase {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-medium);
+  margin-top: var(--sp-4);
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
 /* A short field for the joiner. It takes the height of a medium control. */
 
 .separator {

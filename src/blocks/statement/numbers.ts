@@ -2,19 +2,43 @@
  * The numerals a host publishes for the statements in one editor.
  * The map is not part of the document, and it is not an undo step.
  * The same plugin draws the head at the start of each name.
+ * A click on the head opens the panel through the bound slot. It does not
+ * place the caret in the name. The block does not import the engine.
  */
 
 import type { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { StatementKind } from "../../numbering/index.ts";
 import { styleOf } from "../../numbering/index.ts";
 
 const emptyNumbers: ReadonlyMap<string, string> = new Map();
 
 export const statementNumbersKey = new PluginKey<ReadonlyMap<string, string>>("statementNumbers");
+
+let openStatementPanel: ((view: EditorView, statementPos: number) => void) | null = null;
+
+/**
+ * The host binds the opener while its panel is mounted, and clears it on unmount.
+ * `statementPos` is the statement node. The block does not import the engine.
+ */
+export function bindStatementPanel(open: ((view: EditorView, statementPos: number) => void) | null): void {
+  openStatementPanel = open;
+}
+
+function statementAtHead(view: EditorView, head: HTMLElement): number | null {
+  const name = head.parentElement;
+  if (!(name instanceof HTMLElement)) return null;
+  const pos = view.posAtDOM(name, 0);
+  const at = view.state.doc.resolve(pos);
+  for (let depth = at.depth; depth > 0; depth -= 1) {
+    if (at.node(depth).type.name === "statement") return at.before(depth);
+  }
+  // A position on the boundary before the statement is not inside it.
+  if (at.nodeAfter?.type.name === "statement") return pos;
+  return null;
+}
 
 function sameNumbers(left: ReadonlyMap<string, string>, right: ReadonlyMap<string, string>): boolean {
   if (left.size !== right.size) return false;
@@ -88,18 +112,15 @@ export function statementNumbersPlugin(): Plugin<ReadonlyMap<string, string>> {
       },
       handleDOMEvents: {
         mousedown(view, event) {
-          const target = event.target;
-          if (!(target instanceof HTMLElement)) return false;
-          const head = target.closest("[data-testid='statement-head']");
+          const raw = event.target;
+          const element = raw instanceof Element ? raw : raw instanceof Node ? raw.parentElement : null;
+          if (!(element instanceof HTMLElement)) return false;
+          const head = element.closest("[data-testid='statement-head']");
           if (!(head instanceof HTMLElement)) return false;
+          // The press is taken here, so the caret does not move into the name.
           event.preventDefault();
-          const name = head.parentElement;
-          if (!(name instanceof HTMLElement)) return true;
-          const pos = view.posAtDOM(name, 0);
-          const at = view.state.doc.resolve(pos);
-          const caret = at.parent.type.name === "statementName" ? at.start() : pos;
-          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caret)));
-          view.focus();
+          const statementPos = statementAtHead(view, head);
+          if (statementPos !== null) openStatementPanel?.(view, statementPos);
           return true;
         },
       },

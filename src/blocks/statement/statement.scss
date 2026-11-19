@@ -10,7 +10,7 @@
    properties are repeated here, where that selector does not reach. */
 
 [data-statement] {
-  margin-top: var(--article-group-gap);
+  margin-block: var(--article-group-gap);
 }
 
 [data-statement]:first-child {
@@ -109,4 +109,9 @@
 [data-live-reading] .ProseMirror [data-statement] > [data-statement-name] + p {
   margin-top: 0;
   text-indent: 0;
+}
+
+/* A reference whose statement is not on a page of the sidebar. */
+[data-statement-ref][data-missing] {
+  color: var(--color-text-negative);
 }

@@ -1,15 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SIDEBAR_VERSION, TRASH_VERSION } from "../contract.ts";
-import {
-  contains,
-  formatSidebar,
-  formatTrash,
-  insertNode,
-  parseSidebar,
-  parseTrash,
-  reconcile,
-  removeNode,
-} from "./sidebar.ts";
+import { SIDEBAR_VERSION } from "../contract.ts";
+import { contains, formatSidebar, insertNode, parseSidebar, reconcile, removeNode } from "./sidebar.ts";
 
 describe("sidebar", () => {
   test("sorts present ids in code-unit order when nothing was recorded", () => {
@@ -86,30 +77,4 @@ describe("sidebar", () => {
     ]);
   });
 
-  test("reads the trash text it writes and rejects other text", () => {
-    const entries = [
-      { id: "home", parentId: null, index: 0 },
-      { id: "draft", parentId: "home", index: 1 },
-    ];
-    expect(parseTrash(formatTrash(entries))).toEqual({ version: TRASH_VERSION, entries });
-    expect(formatTrash(entries)).toBe(
-      JSON.stringify({ version: TRASH_VERSION, entries }, null, 2) + "\n",
-    );
-    expect(parseTrash("{")).toBeNull();
-    expect(parseTrash(JSON.stringify({ version: 2, entries: [] }))).toBeNull();
-    expect(
-      parseTrash(JSON.stringify({ version: TRASH_VERSION, entries: [{ id: "a", parentId: 1, index: 0 }] })),
-    ).toBeNull();
-    expect(
-      parseTrash(
-        JSON.stringify({ version: TRASH_VERSION, entries: [{ id: "a", parentId: null, index: -1 }] }),
-      ),
-    ).toBeNull();
-    expect(
-      parseTrash(
-        JSON.stringify({ version: TRASH_VERSION, entries: [{ id: "a", parentId: null, index: 1.5 }] }),
-      ),
-    ).toBeNull();
-    expect(parseTrash(JSON.stringify({ version: TRASH_VERSION, entries: [{ id: 1, parentId: null, index: 0 }] }))).toBeNull();
-  });
 });

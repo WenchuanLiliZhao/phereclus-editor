@@ -17,6 +17,7 @@ import {
   type NotebookSummary,
 } from "../contract.ts";
 import { allocateEntityId } from "./identity.ts";
+import { type TrashItem } from "./node-store.ts";
 import { applyNotebookPatch, formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
 
 function unknownNotebook(): never {
@@ -197,4 +198,10 @@ export async function updateNotebook(
     numbering: next.numbering,
     statements: next.statements,
   };
+}
+
+/** Move one notebook directory to the system trash. An unknown notebook is refused, and nothing is moved. */
+export async function deleteNotebook(root: string, id: string, trashItem: TrashItem): Promise<void> {
+  const directory = await resolveNotebook(root, id);
+  await trashItem(directory);
 }

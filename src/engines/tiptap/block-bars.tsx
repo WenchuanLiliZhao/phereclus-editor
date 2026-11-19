@@ -53,9 +53,10 @@ function placeBars(
     const dom = blockDom(editor.view, target.pos);
     if (!dom) continue;
     const box = dom.getBoundingClientRect();
-    const textLeft = box.left - frameBox.left;
+    const edge = blockDom(editor.view, target.edgePos) ?? dom;
+    const textLeft = edge.getBoundingClientRect().left - frameBox.left;
     const depth1Left = textLeft - gap - step;
-    const left = target.depth === 1 ? depth1Left : depth1Left - step - step;
+    const left = target.depth === 1 ? depth1Left : depth1Left - (target.depth - 1) * (step + step);
     const width = target.depth === 1 ? step + gap : step + step;
     const pointed = pointer === target.pos;
     const focused = showFocus && focus.some((item) => item.pos === target.pos);
