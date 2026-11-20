@@ -6,6 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
 import { blockExtensions } from "../../blocks/registry.ts";
 import { OnlyBodyDrop } from "./block-bars.ts";
+import { BlockMarquee } from "./block-range.ts";
 import { BlockComment } from "./comment.ts";
 import { Subsection } from "./heading.ts";
 import { InlineFocus } from "./inline-focus.ts";
@@ -33,6 +34,7 @@ export function tiptapExtensions(options?: { nodeViews?: boolean }) {
     TaskList,
     TaskItem.configure({ nested: true }),
     OnlyBodyDrop,
+    BlockMarquee,
     BlockComment,
     ...blockExtensions(options?.nodeViews === true),
   ];

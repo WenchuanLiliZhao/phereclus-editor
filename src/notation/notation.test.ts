@@ -7,7 +7,9 @@ import { describe, expect, test } from "vitest";
 import { defaultStatementNumbering, numberStatements } from "../numbering/index.ts";
 import {
   bindCustomLabels,
+  bindFormLabels,
   environmentWord,
+  formWord,
   macroPreface,
   parseNotation,
   statementKindSet,
@@ -34,10 +36,27 @@ describe("parseNotation", () => {
       }),
     ).toEqual({
       environments: [{ id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "own" } }],
+      forms: [],
       macros: [{ name: "R", arguments: 0, definition: "\\mathbb{R}", description: "The reals." }],
     });
     expect(parseNotation({ environments: [] })).toBeNull();
     expect(parseNotation(null)).toBeNull();
+    expect(
+      parseNotation({
+        environments: [],
+        macros: [{ name: "qed", definition: "\\blacksquare", description: "Taken." }],
+        forms: [
+          { id: "remark", label: " Remark ", description: "A note." },
+          { id: "proof", label: "Proof", description: "The preset stands apart." },
+          { id: "remark", label: "Later", description: "The first id stands." },
+        ],
+      }),
+    ).toEqual({
+      environments: [],
+      forms: [{ id: "remark", label: "Remark", description: "A note." }],
+      macros: [],
+    });
+    expect(parseNotation({ environments: [], macros: [] })?.forms).toEqual([]);
   });
 });
 
@@ -59,6 +78,7 @@ describe("macroPreface", () => {
       }),
     ).toEqual({
       environments: [],
+      forms: [],
       macros: [{ name: "norm", arguments: 1, definition: "\\lVert #1 \\rVert", description: "A norm." }],
     });
   });
@@ -109,5 +129,16 @@ describe("a custom environment", () => {
     expect(numbers.get("t1")?.parts).toEqual([1]);
     expect(numbers.get("p1")?.parts).toEqual([2]);
     expect(numbers.get("c1")?.parts).toEqual([2, 1]);
+  });
+});
+
+describe("an environment", () => {
+  test("uses Proof until a notebook form supplies another word", () => {
+    expect(formWord("proof")).toBe("Proof");
+    expect(formWord("remark")).toBe("");
+    bindFormLabels([{ id: "remark", label: "Remark", description: "" }]);
+    expect(formWord("remark")).toBe("Remark");
+    expect(formWord("proof")).toBe("Proof");
+    bindFormLabels([]);
   });
 });

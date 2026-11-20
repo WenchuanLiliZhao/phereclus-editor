@@ -121,7 +121,9 @@ describe("block bars", () => {
     expect(focusBarChain(doc(), editor.state.selection).map((bar) => bar.nodeName)).toEqual(["blockquote", "paragraph"]);
     expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
     expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("blockquote");
-    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(false);
+    // The quotation is a child of the document, so the next Escape lets it go.
+    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
+    expect(editor.state.selection instanceof NodeSelection).toBe(false);
     editor.destroy();
   });
 
@@ -210,7 +212,7 @@ describe("block bars", () => {
     editor.destroy();
   });
 
-  test("Alt-Shift moves a body block and not the name, and Escape climbs to the statement", () => {
+  test("Alt-Shift moves a body block and not the name, and Escape climbs to the statement and lets it go", () => {
     const editor = editorWith({ type: "doc", content: [statement, { type: "paragraph" }] });
     let second = 0;
     editor.state.doc.descendants((node, pos) => {
@@ -227,7 +229,8 @@ describe("block bars", () => {
     expect(statementNode.child(0).type.name).toBe("statementName");
     expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
     expect(editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name).toBe("statement");
-    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(false);
+    expect(handleEditorKey(editor, new KeyboardEvent("keydown", { key: "Escape" }), { mention: false })).toBe(true);
+    expect(editor.state.selection instanceof NodeSelection).toBe(false);
     editor.destroy();
   });
 

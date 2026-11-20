@@ -250,4 +250,57 @@ describe("statement shape", () => {
       ),
     ).not.toBeNull();
   });
+
+  test("accepts a proof and a qed mark, and refuses a nested environment", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "environment",
+          attrs: { kind: "proof" },
+          content: [
+            { type: "environmentHead", content: [{ type: "text", text: "Sketch." }] },
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Done" },
+                { type: "qed", attrs: { kind: "step" } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(checkDoc(doc)).toBeNull();
+    expect(
+      checkDoc({
+        type: "doc",
+        content: [
+          {
+            type: "blockquote",
+            content: [
+              {
+                type: "environment",
+                content: [{ type: "environmentHead" }, { type: "paragraph" }],
+              },
+            ],
+          },
+        ],
+      })?.message,
+    ).toBe("An environment is nested.");
+    expect(
+      checkDoc({
+        type: "doc",
+        content: [
+          {
+            type: "environment",
+            content: [
+              { type: "environmentHead", content: [{ type: "qed", attrs: { kind: "end" } }] },
+              { type: "paragraph" },
+            ],
+          },
+        ],
+      }),
+    ).not.toBeNull();
+  });
 });

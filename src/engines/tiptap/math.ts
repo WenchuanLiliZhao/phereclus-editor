@@ -112,6 +112,10 @@ function previewOf(decorations: readonly { spec: { latex?: unknown } }[]): strin
   return null;
 }
 
+function blockSelected(decorations: readonly { spec: { blockSelected?: unknown } }[]): boolean {
+  return decorations.some((decoration) => decoration.spec.blockSelected === true);
+}
+
 function mathView(displayMode: boolean) {
   return ({
     node,
@@ -137,10 +141,11 @@ function mathView(displayMode: boolean) {
       wrapper.append(target, slot);
     }
 
-    const draw = (current: ProseNode, outer: readonly { spec: { latex?: unknown } }[]) => {
+    const draw = (current: ProseNode, outer: readonly { spec: { latex?: unknown; blockSelected?: unknown } }[]) => {
       const preview = previewOf(outer);
       const stored = typeof current.attrs.latex === "string" ? current.attrs.latex : "";
       wrapper.setAttribute("data-latex", stored);
+      wrapper.classList.toggle("block-selected", blockSelected(outer));
       if (preview !== null) paint(wrapper, target, preview, displayMode, true);
       else paint(wrapper, target, stored, displayMode, false);
     };
@@ -158,7 +163,7 @@ function mathView(displayMode: boolean) {
 
     return {
       dom: wrapper,
-      update(current: ProseNode, outer: readonly { spec: { latex?: unknown } }[]) {
+      update(current: ProseNode, outer: readonly { spec: { latex?: unknown; blockSelected?: unknown } }[]) {
         if (current.type.name !== node.type.name) return false;
         draw(current, outer);
         return true;
@@ -251,7 +256,8 @@ export const BlockMathNode = BlockMath.extend({
           find: rule.find,
           undoable: rule.undoable,
           handler: (props) => {
-            if (props.state.doc.resolve(props.range.from).parent.type.name === "statementName") return null;
+            const parentName = props.state.doc.resolve(props.range.from).parent.type.name;
+            if (parentName === "statementName" || parentName === "environmentHead") return null;
             return rule.handler(props);
           },
         }),
@@ -478,14 +484,18 @@ export function previewAt(state: EditorState): Preview | null {
   return previewKey.getState(state) ?? null;
 }
 
+export type MathLeave = "stay" | "after" | "select" | "sentence";
+
 /**
  * Writes the source into the formula. Space at either end is dropped.
  * What remains is stored, and an empty source is stored as an empty formula.
  * The formula is the region or the block that was created, so clearing it
  * does not remove it. The selection is a separate choice. `stay` leaves it.
  * `after` puts the caret after the formula. `select` selects the formula.
+ * `sentence` puts the caret in the continuation after a block formula, the
+ * sentence that follows it, and not in a paragraph that opens.
  */
-export function commitMath(editor: Editor, source: string, place: "stay" | "after" | "select") {
+export function commitMath(editor: Editor, source: string, place: MathLeave) {
   const preview = previewKey.getState(editor.state);
   if (!preview) return;
   const node = editor.state.doc.nodeAt(preview.pos);
@@ -494,6 +504,7 @@ export function commitMath(editor: Editor, source: string, place: "stay" | "afte
   let tr = closeHistory(editor.state.tr).setMeta(previewKey, { clear: true });
   tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, latex: source.trim() });
   if (place === "after") tr = placeCaret(tr, pos, node);
+  if (place === "sentence") tr = sentenceAfter(tr, pos, node);
   if (place === "select") tr = tr.setSelection(NodeSelection.create(tr.doc, pos));
   editor.view.dispatch(tr);
   if (place !== "stay") editor.view.focus();
@@ -510,6 +521,36 @@ function placeCaret(tr: Transaction, pos: number, node: ProseNode): Transaction 
   if (!paragraph) return tr.setSelection(TextSelection.near($end, 1));
   tr = tr.insert(end, paragraph.create());
   return tr.setSelection(TextSelection.create(tr.doc, end + 1));
+}
+
+/* The line after a block formula is the sentence that continues its paragraph.
+   A continuation that is already there is used. An empty paragraph that opens
+   becomes that continuation. A paragraph that opens and has text stays, and an
+   empty continuation is placed before it. Where nothing follows, the continuation
+   is added. */
+function sentenceAfter(tr: Transaction, pos: number, node: ProseNode): Transaction {
+  if (node.type.name !== "blockMath") return placeCaret(tr, pos, node);
+  const end = pos + node.nodeSize;
+  const $end = tr.doc.resolve(end);
+  const next = $end.nodeAfter;
+  const paragraph = tr.doc.type.schema.nodes.paragraph;
+  let nextTr = tr;
+  if (!paragraph) {
+    nextTr = tr.setSelection(TextSelection.near($end, 1));
+  } else if (next?.type.name === "paragraph" && next.attrs.opens !== true) {
+    nextTr = tr.setSelection(TextSelection.create(tr.doc, end + 1));
+  } else if (next?.type.name === "paragraph" && next.content.size === 0) {
+    nextTr = tr.setNodeMarkup(end, undefined, { ...next.attrs, opens: false });
+    nextTr = nextTr.setSelection(TextSelection.create(nextTr.doc, end + 1));
+  } else if ($end.parent.canReplaceWith($end.index(), $end.index(), paragraph)) {
+    nextTr = tr.insert(end, paragraph.create({ opens: false }));
+    nextTr = nextTr.setSelection(TextSelection.create(nextTr.doc, end + 1));
+  } else if (next?.isTextblock) {
+    nextTr = tr.setSelection(TextSelection.create(tr.doc, end + 1));
+  } else {
+    nextTr = tr.setSelection(TextSelection.near($end, 1));
+  }
+  return nextTr.scrollIntoView();
 }
 
 /**
@@ -536,7 +577,8 @@ export function slashRange(state: EditorState): { from: number; to: number } | n
 
 export function atRange(state: EditorState): { from: number; to: number } | null {
   if (!state.selection.empty) return null;
-  if (state.selection.$from.parent.type.name === "statementName") return null;
+  const parentName = state.selection.$from.parent.type.name;
+  if (parentName === "statementName" || parentName === "environmentHead") return null;
   const found = markAtEnd(state, "@");
   if (!found) return null;
   const text = found.text;

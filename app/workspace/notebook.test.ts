@@ -58,6 +58,7 @@ const fieldNotes = `{
   },
   "notation": {
     "environments": [],
+    "forms": [],
     "macros": []
   }
 }

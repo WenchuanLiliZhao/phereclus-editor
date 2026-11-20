@@ -13,6 +13,7 @@ import { blockBarChain } from "./block-bars.ts";
 /** The blocks that draw a bar, and so may carry a comment. */
 export const commentTypes = [
   "statement",
+  "environment",
   "paragraph",
   "heading",
   "blockMath",
@@ -78,10 +79,11 @@ export function commentsOf(node: ProseNode | null | undefined): string[] {
  * The block Alt-Command-M comments.
  * A node selection comments that block when it draws a bar, and otherwise the
  * innermost bar that holds it. A caret in a name comments the statement,
- * because the name draws no bar.
+ * and a caret in a head comments the environment, because neither draws a bar.
  */
 export function commentTarget(doc: ProseNode, selection: Selection): number | null {
-  if (!(selection instanceof NodeSelection) && selection.$from.parent.type.name === "statementName") {
+  const parentName = selection.$from.parent.type.name;
+  if (!(selection instanceof NodeSelection) && (parentName === "statementName" || parentName === "environmentHead")) {
     const depth = selection.$from.depth;
     if (depth < 1) return null;
     return selection.$from.before(depth - 1);

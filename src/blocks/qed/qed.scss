@@ -1,0 +1,34 @@
+/* A qed mark.
+
+   In text, amsthm sets `\unskip`, a break that is almost forbidden, an empty
+   box, then `\nobreak\hfill\quad` and the symbol. The mark stays on the
+   line when a quad and the symbol fit, flush with the right margin. When
+   they do not fit, the mark stands alone on the next line, still flush
+   right. A float to the right, with a quad of padding before the symbol,
+   is that rule. The symbol rests on the baseline. */
+
+[data-qed] {
+  float: right;
+  clear: right;
+  box-sizing: border-box;
+  height: 1lh;
+  margin: 0;
+  padding: 0 0 calc((1lh - 1em) / 2) 1em;
+  display: flex;
+  align-items: flex-end;
+  line-height: inherit;
+  font-size: inherit;
+}
+
+[data-qed="step"] [data-qed-mark] {
+  box-sizing: border-box;
+  width: 0.6em;
+  height: 0.675em;
+  border: 0.04em solid currentColor;
+}
+
+[data-qed="end"] [data-qed-mark] {
+  width: 0.6em;
+  height: 0.6em;
+  background: currentColor;
+}

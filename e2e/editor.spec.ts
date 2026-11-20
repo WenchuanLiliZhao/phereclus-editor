@@ -255,13 +255,12 @@ test("the slash menu filters, chooses a formula, and Escape leaves the slash", a
   await page.keyboard.press("Backspace");
   await page.keyboard.type("/");
   await expect(page.getByPlaceholder("Search")).toBeFocused();
-  await page.getByPlaceholder("Search").fill("block");
-  await expect(page.getByRole("menuitem")).toHaveCount(1);
-  await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
   expect(await docText(page)).toContain('"text":"/"');
-  await page.keyboard.press("ArrowDown");
+  await page.getByPlaceholder("Search").fill("block");
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("math-source")).toBeFocused();
   await expect.poll(() => docText(page)).toContain('"type":"blockMath"');
@@ -325,4 +324,149 @@ test("Enter after a block formula indents a new paragraph, and Backspace returns
     .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
     .toBeGreaterThan(0);
   expect(await docText(page)).toContain("where x is real");
+});
+
+test("Command-Return leaves a block formula in the following sentence", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.press("Shift+Meta+e");
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await page.keyboard.type("x");
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  const sentence = page.locator(".ProseMirror .tiptap-mathematics-render[data-type='block-math'] + p");
+  await expect(sentence).toHaveCount(1);
+  await expect.poll(async () => sentence.evaluate((element) => element.getAttribute("data-opens"))).toBeNull();
+  await expect.poll(async () => sentence.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent))).toBe(0);
+  const left = await docText(page);
+  expect(left).toContain('"type":"blockMath"');
+  expect(left).toContain('"latex":"x"');
+  expect(left).not.toContain('"opens":true');
+  await page.keyboard.type("where");
+  await expect.poll(() => docText(page)).toContain("where");
+
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      { type: "blockMath", attrs: { latex: "a" } },
+      { type: "paragraph", attrs: { opens: true }, content: [{ type: "text", text: "Next." }] },
+    ],
+  });
+  await page.locator(".tiptap-mathematics-render[data-type='block-math']").click();
+  await expect(page.getByTestId("math-source")).toBeFocused();
+  await page.keyboard.press("Meta+Enter");
+  await expect(page.getByTestId("math-source")).toHaveCount(0);
+  const following = page.locator(".ProseMirror .tiptap-mathematics-render[data-type='block-math'] + p");
+  await expect(following).toHaveText("");
+  await expect.poll(async () => following.evaluate((element) => element.getAttribute("data-opens"))).toBeNull();
+  const opened = page.locator(".ProseMirror p[data-opens='true']");
+  await expect(opened).toHaveText("Next.");
+  expect(await docText(page)).toContain('"opens":true');
+});
+
+test("the last line keeps 370px under it when the caret is at the foot", async ({ page }) => {
+  await expect.poll(async () =>
+    page.locator("[data-live-reading]").evaluate((element) => getComputedStyle(element).paddingBottom),
+  ).toBe("370px");
+
+  const lines: Doc[] = Array.from({ length: 80 }, (_, index) => ({
+    type: "paragraph",
+    content: [{ type: "text", text: `Line ${index}` }],
+  }));
+  await setDoc(page, { type: "doc", content: lines });
+
+  await page.evaluate(() => {
+    const paragraph = document.querySelector(".ProseMirror p");
+    const scroller = document.scrollingElement;
+    if (!(paragraph instanceof HTMLElement) || !scroller) return;
+    const rect = paragraph.getBoundingClientRect();
+    scroller.scrollTop += rect.bottom - window.innerHeight + 8;
+  });
+  await firstParagraph(page).click();
+  const before = await page.evaluate(() => document.querySelector(".ProseMirror p")?.getBoundingClientRect().bottom ?? 0);
+  await page.keyboard.type("x");
+  await expect.poll(() => docText(page)).toContain("Line 0x");
+  const after = await page.evaluate(() => document.querySelector(".ProseMirror p")?.getBoundingClientRect().bottom ?? 0);
+  expect(Math.abs(after - before)).toBeLessThan(40);
+
+  await page.locator(".ProseMirror p").last().click();
+  await page.evaluate(() => {
+    const paragraphs = document.querySelectorAll(".ProseMirror p");
+    const last = paragraphs[paragraphs.length - 1];
+    const scroller = document.scrollingElement;
+    if (!(last instanceof HTMLElement) || !scroller) return;
+    const rect = last.getBoundingClientRect();
+    scroller.scrollTop += rect.bottom - window.innerHeight + 8;
+  });
+  await page.keyboard.type("z");
+  await expect.poll(() => docText(page)).toContain("Line 79z");
+  await expect.poll(async () =>
+    page.evaluate(() => {
+      const paragraphs = document.querySelectorAll(".ProseMirror p");
+      const last = paragraphs[paragraphs.length - 1];
+      if (!(last instanceof HTMLElement)) return 0;
+      return window.innerHeight - last.getBoundingClientRect().bottom;
+    }),
+  ).toBeGreaterThanOrEqual(360);
+});
+
+test("a box drawn in the sheet selects the blocks it covers", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Alpha" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Beta" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Gamma" }] },
+    ],
+  });
+  const first = page.locator(".ProseMirror p").nth(0);
+  const third = page.locator(".ProseMirror p").nth(2);
+  const start = await first.boundingBox();
+  const end = await third.boundingBox();
+  if (!start || !end) throw new Error("missing boxes");
+  await page.mouse.move(start.x + 8, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 8, end.y + end.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator(".block-selected")).toHaveCount(0);
+
+  await page.mouse.move(start.x + 200, end.y + end.height + 80);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y + start.height / 2, { steps: 8 });
+  const box = await page.getByTestId("block-marquee-box").boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThan(end.y + end.height - start.y);
+  expect(box?.width ?? 0).toBeGreaterThan(150);
+  await expect(page.locator(".block-selected")).toHaveCount(3);
+  await page.mouse.up();
+  await expect(page.getByTestId("block-marquee-box")).toHaveCount(0);
+  await expect(page.locator(".block-selected")).toHaveCount(3);
+
+  await page.mouse.move(start.x + 200, end.y + end.height + 80);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 220, end.y + end.height + 120, { steps: 4 });
+  await expect(page.locator(".block-selected")).toHaveCount(0);
+  await page.mouse.up();
+
+  // Beside the sheet, in the room the page leaves around it.
+  const sheet = await page.locator("[data-sheet]").boundingBox();
+  if (!sheet) throw new Error("missing sheet");
+  expect(sheet.x).toBeGreaterThan(8);
+  await page.mouse.move(sheet.x - 8, end.y + end.height + 40);
+  await page.mouse.down();
+  await page.mouse.move(sheet.x - 8, start.y + start.height / 2, { steps: 6 });
+  await expect(page.getByTestId("block-marquee-box")).toHaveCount(1);
+  await expect(page.locator(".block-selected")).toHaveCount(3);
+  await page.mouse.up();
+
+  const x = start.x - 20;
+  await page.mouse.move(x, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator(".block-selected")).toHaveCount(3);
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => docText(page)).not.toContain("Alpha");
+  const cleared = await docText(page);
+  expect(cleared).not.toContain("Beta");
+  expect(cleared).not.toContain("Gamma");
 });

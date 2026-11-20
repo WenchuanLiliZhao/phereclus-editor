@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import styles from "./math-field.module.scss";
-import { UNREADABLE } from "./math.ts";
+import { UNREADABLE, type MathLeave } from "./math.ts";
 import { texTokens, type TexKind } from "./tex-source.ts";
 
 export type MathSession = {
@@ -110,7 +110,7 @@ export function MathSource({
   source: string;
   error: boolean;
   onSource: (value: string) => void;
-  onLeave: (place: "stay" | "after" | "select") => void;
+  onLeave: (place: MathLeave) => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
@@ -198,6 +198,18 @@ export function MathSource({
     if (event.key === "Escape") {
       event.preventDefault();
       onLeave(session.kind === "blockMath" ? "select" : "after");
+      return;
+    }
+    if (
+      event.key === "Enter" &&
+      event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      session.kind === "blockMath"
+    ) {
+      event.preventDefault();
+      onLeave("sentence");
       return;
     }
     if (event.key === "Enter" && session.kind === "inlineMath") {

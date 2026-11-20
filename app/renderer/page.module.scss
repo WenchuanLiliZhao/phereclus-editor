@@ -52,7 +52,8 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0;
+  /* The leading of the heading is tighter than the ink of its face. A textarea clips the ink that passes its box, so the field keeps a little room above the line and below it. */
+  padding: 0.07em 0;
   overflow: hidden;
   overflow-wrap: break-word;
   resize: none;
@@ -75,6 +76,8 @@
 
 .number {
   flex: none;
+  /* The same room as the title field, so the number stays on the line of the title. */
+  padding-block: 0.07em;
 }
 
 /* The number stands on the first line of the title. Two spaces of that face part them. */

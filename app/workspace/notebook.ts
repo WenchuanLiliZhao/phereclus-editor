@@ -185,6 +185,11 @@ export function formatNotebook(meta: NotebookMeta): string {
             description: item.description,
             counter: formatCounter(item.counter),
           })),
+          forms: meta.notation.forms.map((item) => ({
+            id: item.id,
+            label: item.label,
+            description: item.description,
+          })),
           macros: meta.notation.macros.map((item) => ({
             name: item.name,
             arguments: item.arguments,

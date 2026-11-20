@@ -1,7 +1,8 @@
 /**
  * The settings of one notebook.
  * The sheet holds the numbering of its pages, the statements it may make,
- * and the macros its formulas may use. The window owns the saved value.
+ * the environments it may open, the marks a line may carry, and the macros its formulas may use.
+ * The window owns the saved value.
  */
 
 import { useState, type JSX, type KeyboardEvent } from "react";
@@ -22,7 +23,10 @@ import {
 } from "../../src/numbering/index.ts";
 import {
   builtinEnvironments,
+  builtinForms,
+  presetMarks,
   type CustomEnvironment,
+  type NotebookForm,
   type NotebookMacro,
   type NotebookNotation,
 } from "../../src/notation/notation.ts";
@@ -31,6 +35,18 @@ import warning from "./warning.module.scss";
 
 /** The words that confirm deletion of a notebook. Any other text leaves the notebook where it is. */
 const deletePhrase = "I know what I am doing";
+
+/** A notation patch that keeps the lists the patch does not name. */
+function carry(
+  notation: NotebookNotation,
+  patch: Partial<Pick<NotebookNotation, "environments" | "forms" | "macros">>,
+): NotebookNotation {
+  return {
+    environments: patch.environments ?? notation.environments,
+    forms: patch.forms ?? notation.forms,
+    macros: patch.macros ?? notation.macros,
+  };
+}
 
 /** What the notebook settings view is given. The window owns the saved value. */
 export type NotebookSettingsViewProps = {
@@ -493,10 +509,7 @@ function StatementSettings({
   const within = statements.within;
 
   function replaceCustom(index: number, next: CustomEnvironment) {
-    onNotation({
-      environments: environments.map((item, place) => (place === index ? next : item)),
-      macros: notation.macros,
-    });
+    onNotation(carry(notation, { environments: environments.map((item, place) => (place === index ? next : item)) }));
   }
 
   function removeCustom(id: string) {
@@ -513,15 +526,16 @@ function StatementSettings({
     ) {
       onStatements(released);
     }
-    onNotation({
-      environments: environments
-        .filter((item) => item.id !== id)
-        .map((item) => {
-          const counter = releaseCounter(item.counter, id);
-          return counter === item.counter ? item : { ...item, counter };
-        }),
-      macros: notation.macros,
-    });
+    onNotation(
+      carry(notation, {
+        environments: environments
+          .filter((item) => item.id !== id)
+          .map((item) => {
+            const counter = releaseCounter(item.counter, id);
+            return counter === item.counter ? item : { ...item, counter };
+          }),
+      }),
+    );
   }
 
   return (
@@ -581,13 +595,14 @@ function StatementSettings({
         size="medium"
         onClick={() => {
           const id = freshStatementId(environments);
-          onNotation({
-            environments: [
-              ...environments,
-              { id, label: freshStatementLabel(id), description: "", counter: { relation: "own" } },
-            ],
-            macros: notation.macros,
-          });
+          onNotation(
+            carry(notation, {
+              environments: [
+                ...environments,
+                { id, label: freshStatementLabel(id), description: "", counter: { relation: "own" } },
+              ],
+            }),
+          );
         }}
       >
         New statement
@@ -829,6 +844,132 @@ function MacroRow({
   );
 }
 
+function freshFormId(forms: readonly NotebookForm[]): string {
+  const used = new Set(forms.map((item) => item.id));
+  if (!used.has("environment")) return "environment";
+  let index = 2;
+  while (used.has(`environment${index}`)) index += 1;
+  return `environment${index}`;
+}
+
+function freshFormLabel(id: string): string {
+  if (id === "environment") return "Environment";
+  return `Environment ${id.slice("environment".length)}`;
+}
+
+function CustomFormRow({
+  item,
+  onChange,
+  onRemove,
+}: {
+  item: NotebookForm;
+  onChange: (next: NotebookForm) => void;
+  onRemove: () => void;
+}) {
+  const [labelDraft, setLabelDraft] = useState<string | null>(null);
+  return (
+    <div className={styles.entry}>
+      {/* Departs from the spec. The package exports no text field, so these controls are native. A rule inside the spec would use a control the package exports. */}
+      <input
+        className={styles.text}
+        type="text"
+        aria-label="Environment"
+        value={labelDraft ?? item.label}
+        onChange={(event) => {
+          const value = event.target.value.trim();
+          if (value === "") {
+            setLabelDraft(event.target.value);
+            return;
+          }
+          setLabelDraft(null);
+          if (value !== item.label) onChange({ ...item, label: value });
+        }}
+        onBlur={() => setLabelDraft(null)}
+      />
+      <textarea
+        className={styles.account}
+        aria-label="Environment account"
+        placeholder="What this environment is"
+        rows={2}
+        value={item.description}
+        onChange={(event) => onChange({ ...item, description: event.target.value })}
+      />
+      <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
+        Remove
+      </Button>
+    </div>
+  );
+}
+
+function EnvironmentSettings({
+  notation,
+  onNotation,
+}: {
+  notation: NotebookNotation;
+  onNotation: (next: NotebookNotation) => void;
+}) {
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupName}>Environments</div>
+      <p className={styles.line}>
+        An environment is unnumbered. The head is italic, and a period follows it unless the head already ends with
+        punctuation. The text continues on that line. Proof is preset. A head typed in the text replaces the name.
+      </p>
+      {builtinForms.map((item) => (
+        <div key={item.id} className={styles.entry}>
+          <span className={styles.fieldName}>{item.label}</span>
+          <p className={styles.accountCopy}>{item.description}</p>
+        </div>
+      ))}
+      {notation.forms.map((item, index) => (
+        <CustomFormRow
+          key={item.id}
+          item={item}
+          onChange={(next) =>
+            onNotation(carry(notation, { forms: notation.forms.map((form, place) => (place === index ? next : form)) }))
+          }
+          onRemove={() => onNotation(carry(notation, { forms: notation.forms.filter((form) => form.id !== item.id) }))}
+        />
+      ))}
+      <Button
+        type="button"
+        variant="outlined"
+        size="medium"
+        onClick={() => {
+          const id = freshFormId(notation.forms);
+          onNotation(
+            carry(notation, {
+              forms: [...notation.forms, { id, label: freshFormLabel(id), description: "" }],
+            }),
+          );
+        }}
+      >
+        New environment
+      </Button>
+    </div>
+  );
+}
+
+function MarkSettings() {
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupName}>Marks</div>
+      <p className={styles.line}>
+        qedstep and qed are preset. They stand in the text, not in a formula. Each stands at the right of its line, a
+        quad after the words before it. When the quad and the mark do not fit, the mark stands alone on the next line,
+        still at the right.
+      </p>
+      {presetMarks.map((item) => (
+        <div key={item.name} className={styles.entry}>
+          <span className={`${styles.fieldName} ${styles.code}`}>{item.name}</span>
+          <p className={`${styles.line} ${styles.code}`}>{item.renders}</p>
+          <p className={styles.accountCopy}>{item.description}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function NotationSettings({
   notation,
   onNotation,
@@ -836,30 +977,32 @@ function NotationSettings({
   notation: NotebookNotation;
   onNotation: (next: NotebookNotation) => void;
 }) {
+  const reserved = new Set(presetMarks.map((item) => item.name));
+
   function replaceMacro(index: number, next: NotebookMacro) {
-    onNotation({
-      environments: notation.environments,
-      macros: notation.macros.map((item, place) => (place === index ? next : item)),
-    });
+    onNotation(carry(notation, { macros: notation.macros.map((item, place) => (place === index ? next : item)) }));
   }
 
   return (
     <div className={styles.group}>
       <div className={styles.groupName}>Macros</div>
-      <p className={styles.line}>A macro is a command in a formula. The command, the number of arguments, and the TeX it renders as are set apart.</p>
+      <p className={styles.line}>
+        A macro is a command in a formula. The command, the number of arguments, and the TeX it renders as are set
+        apart.
+      </p>
       {/* The command is typed in the row, so the row is keyed by its place. A key taken from the command would remount the row on each letter, and the field would lose focus. */}
       {notation.macros.map((item, index) => (
         <MacroRow
           key={index}
           item={item}
-          taken={new Set(notation.macros.filter((_, place) => place !== index).map((macro) => macro.name))}
-          onChange={(next) => replaceMacro(index, next)}
-          onRemove={() =>
-            onNotation({
-              environments: notation.environments,
-              macros: notation.macros.filter((_, place) => place !== index),
-            })
+          taken={
+            new Set([
+              ...reserved,
+              ...notation.macros.filter((_, place) => place !== index).map((macro) => macro.name),
+            ])
           }
+          onChange={(next) => replaceMacro(index, next)}
+          onRemove={() => onNotation(carry(notation, { macros: notation.macros.filter((_, place) => place !== index) }))}
         />
       ))}
       <Button
@@ -867,13 +1010,14 @@ function NotationSettings({
         variant="outlined"
         size="medium"
         onClick={() =>
-          onNotation({
-            environments: notation.environments,
-            macros: [
-              ...notation.macros,
-              { name: freshMacroName(notation.macros), arguments: 0, definition: "", description: "" },
-            ],
-          })
+          onNotation(
+            carry(notation, {
+              macros: [
+                ...notation.macros,
+                { name: freshMacroName(notation.macros), arguments: 0, definition: "", description: "" },
+              ],
+            }),
+          )
         }
       >
         New macro
@@ -964,6 +1108,8 @@ export function NotebookSettingsView({
               onStatements={onStatements}
               onNotation={onNotation}
             />
+            <EnvironmentSettings notation={notation} onNotation={onNotation} />
+            <MarkSettings />
             <NotationSettings notation={notation} onNotation={onNotation} />
             <NotebookDelete title={title} onDelete={onDelete} />
           </div>

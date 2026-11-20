@@ -1,9 +1,10 @@
 /**
  * The bars beside the blocks that can be dragged.
- * A direct child of the document has a bar. A block inside a statement, a
- * quotation, or a list has one too, and so does each block that holds it.
- * The name of a statement has none. A paragraph that is the whole of a list
- * item has none: the item is that line. The chain is outermost first.
+ * A direct child of the document has a bar. A block inside a statement, an
+ * environment, a quotation, or a list has one too, and so does each block that
+ * holds it. The name of a statement has none, and the head of an environment
+ * has none. A paragraph that is the whole of a list item has none: the item
+ * is that line. The chain is outermost first.
  */
 
 import { Extension } from "@tiptap/core";
@@ -17,6 +18,7 @@ export type BarTarget = { pos: number; depth: number; nodeName: string; edgePos:
 
 const hostNames = new Set([
   "statement",
+  "environment",
   "blockquote",
   "bulletList",
   "orderedList",
@@ -33,6 +35,7 @@ function isHost(node: ProseNode): boolean {
 function shownChild(parent: ProseNode, child: ProseNode): boolean {
   if (!isHost(parent) || !child.isBlock) return false;
   if (parent.type.name === "statement") return child.type.name !== "statementName";
+  if (parent.type.name === "environment") return child.type.name !== "environmentHead";
   const item = parent.type.name === "listItem" || parent.type.name === "taskItem";
   if (item && parent.childCount === 1 && child.type.name === "paragraph") return false;
   return true;
@@ -95,13 +98,19 @@ export function holdingBar(doc: ProseNode, selection: NodeSelection): number | n
 }
 
 /**
- * Moves the only body block of a statement out of it.
- * The statement is deleted in the same transaction. The result is null when
- * the drop would land inside that statement, or when the schema refuses the move.
+ * Moves the only body block of a statement or an environment out of it.
+ * The block that held it is deleted in the same transaction. The result is
+ * null when the drop would land inside that block, or when the schema refuses the move.
  */
 export function relocateOnlyBody(state: EditorState, statementPos: number, dropPos: number): Transaction | null {
   const statement = state.doc.nodeAt(statementPos);
-  if (!statement || statement.type.name !== "statement" || statement.childCount !== 2) return null;
+  if (
+    !statement ||
+    (statement.type.name !== "statement" && statement.type.name !== "environment") ||
+    statement.childCount !== 2
+  ) {
+    return null;
+  }
   const body = statement.child(1);
   const statementEnd = statementPos + statement.nodeSize;
   const point = dropPoint(state.doc, dropPos, new Slice(Fragment.from(body), 0, 0));
@@ -117,7 +126,7 @@ export function relocateOnlyBody(state: EditorState, statementPos: number, dropP
   return tr.setSelection(NodeSelection.create(tr.doc, mapped));
 }
 
-/** A drop of a statement's only body block deletes the statement and moves the block. */
+/** A drop of the only body block of a statement or an environment deletes that block and moves the body. */
 export const OnlyBodyDrop = Extension.create({
   name: "onlyBodyDrop",
 
@@ -131,7 +140,14 @@ export const OnlyBodyDrop = Extension.create({
             const selected = dragging?.node;
             if (!(selected instanceof NodeSelection)) return false;
             const at = selected.$from;
-            if (at.parent.type.name !== "statement" || at.parent.childCount !== 2 || at.index() !== 1) return false;
+            const parentName = at.parent.type.name;
+            if (
+              (parentName !== "statement" && parentName !== "environment") ||
+              at.parent.childCount !== 2 ||
+              at.index() !== 1
+            ) {
+              return false;
+            }
             const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
             if (!coords) return false;
             const tr = relocateOnlyBody(view.state, at.before(), coords.pos);

@@ -15,10 +15,10 @@
       {
         "type": "heading",
         "attrs": {
-          "level": 2,
           "comments": [
             "Lorem ipsum dolor sit amet."
-          ]
+          ],
+          "level": 2
         },
         "content": [
           {
@@ -38,87 +38,87 @@
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Lorem ipsum dolor."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, ubi $x \\in X$ manet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Consectetur adipiscing."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, ubi $x \\in X$ manet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.\n\n$$\n\\int_a^b f(x) \\, dx\n= \\int_a^b f\n$$"
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Tempor incididunt ut."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.\n\n$$\n\\int_a^b f(x) \\, dx\n= \\int_a^b f\n$$"
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n- primum caput de margine longa;\n- secundum caput de nota longa;\n- tertium caput de linea longa."
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Dolore magna aliqua."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n- primum caput de margine longa;\n- secundum caput de nota longa;\n- tertium caput de linea longa."
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n1. primum caput numeratum est;\n2. secundum caput numeratum est;\n3. tertium caput numeratum est."
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Minim veniam quis."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.\n\n1. primum caput numeratum est;\n2. secundum caput numeratum est;\n3. tertium caput numeratum est."
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
+        "attrs": {
+          "comments": [
+            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Verbum *dolor* et verbum **ipsum** stant in linea, et nota `lorem` nominatur. Vide [lorem ipsum](https://example.org/margins), [ipsum dolor](@statement-crowdThm00000000000aa), et [dolor sit](@statement-missingStatement00000). Fons $\\notamacro{x}$ legi non potest. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."
+          ]
+        },
         "content": [
           {
             "type": "text",
             "text": "Ullamco laboris nisi."
           }
-        ],
-        "attrs": {
-          "comments": [
-            "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Verbum *dolor* et verbum **ipsum** stant in linea, et nota `lorem` nominatur. Vide [lorem ipsum](https://example.org/margins), [ipsum dolor](@statement-crowdThm00000000000aa), et [dolor sit](@statement-missingStatement00000). Fons $\\notamacro{x}$ legi non potest. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."
-          ]
-        }
+        ]
       },
       {
         "type": "paragraph",
@@ -176,12 +176,6 @@
       },
       {
         "type": "paragraph",
-        "content": [
-          {
-            "type": "text",
-            "text": "Praesent congue augue nec sem luctus lobortis, nec nec justo."
-          }
-        ],
         "attrs": {
           "comments": [
             "Pauca verba.",
@@ -189,7 +183,13 @@
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat."
           ]
-        }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Praesent congue augue nec sem luctus lobortis, nec nec justo."
+          }
+        ]
       },
       {
         "type": "paragraph",
@@ -221,12 +221,12 @@
       {
         "type": "statement",
         "attrs": {
-          "kind": "theorem",
-          "id": "crowdThm00000000000aa",
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
             "Sed do eiusmod tempor incididunt ut labore."
-          ]
+          ],
+          "kind": "theorem",
+          "id": "crowdThm00000000000aa"
         },
         "content": [
           {
@@ -240,32 +240,32 @@
           },
           {
             "type": "paragraph",
+            "attrs": {
+              "comments": [
+                "Ut enim ad minim veniam, quis nostrud exercitation."
+              ]
+            },
             "content": [
               {
                 "type": "text",
                 "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit."
               }
-            ],
-            "attrs": {
-              "comments": [
-                "Ut enim ad minim veniam, quis nostrud exercitation."
-              ]
-            }
+            ]
           },
           {
             "type": "paragraph",
-            "content": [
-              {
-                "type": "text",
-                "text": "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."
-              }
-            ],
             "attrs": {
               "comments": [
                 "Duis aute irure dolor in reprehenderit.",
                 "Excepteur sint occaecat cupidatat non proident."
               ]
-            }
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris."
+              }
+            ]
           }
         ]
       },
@@ -288,17 +288,17 @@
         "content": [
           {
             "type": "paragraph",
+            "attrs": {
+              "comments": [
+                "Sed do eiusmod tempor incididunt."
+              ]
+            },
             "content": [
               {
                 "type": "text",
                 "text": "Quisque eget lorem a nulla gravida orci."
               }
-            ],
-            "attrs": {
-              "comments": [
-                "Sed do eiusmod tempor incididunt."
-              ]
-            }
+            ]
           },
           {
             "type": "paragraph",
@@ -415,11 +415,11 @@
               {
                 "type": "orderedList",
                 "attrs": {
-                  "start": 1,
-                  "type": null,
                   "comments": [
                     "Consectetur adipiscing elit sed."
-                  ]
+                  ],
+                  "start": 1,
+                  "type": null
                 },
                 "content": [
                   {
@@ -473,10 +473,10 @@
       {
         "type": "blockMath",
         "attrs": {
-          "latex": "\\int_a^b f(x)\\,dx",
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit."
-          ]
+          ],
+          "latex": "\\int_a^b f(x)\\,dx"
         }
       },
       {
@@ -491,10 +491,10 @@
       {
         "type": "codeBlock",
         "attrs": {
-          "language": null,
           "comments": [
             "Sed do eiusmod tempor incididunt ut labore."
-          ]
+          ],
+          "language": null
         },
         "content": [
           {
@@ -631,65 +631,65 @@
       },
       {
         "type": "paragraph",
-        "content": [
-          {
-            "type": "text",
-            "text": "Finis primus."
-          }
-        ],
         "attrs": {
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Haec nota prima est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Haec nota altera est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Haec nota tertia est."
           ]
-        }
-      },
-      {
-        "type": "paragraph",
+        },
         "content": [
           {
             "type": "text",
-            "text": "Finis secundus."
+            "text": "Finis primus."
           }
-        ],
+        ]
+      },
+      {
+        "type": "paragraph",
         "attrs": {
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Integer in mauris eu nibh euismod gravida. Haec nota quarta est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Haec nota quinta est."
           ]
-        }
-      },
-      {
-        "type": "paragraph",
+        },
         "content": [
           {
             "type": "text",
-            "text": "Finis tertius."
+            "text": "Finis secundus."
           }
-        ],
+        ]
+      },
+      {
+        "type": "paragraph",
         "attrs": {
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Haec nota sexta est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Haec nota septima est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Integer in mauris eu nibh euismod gravida. Haec nota octava est."
           ]
-        }
-      },
-      {
-        "type": "paragraph",
+        },
         "content": [
           {
             "type": "text",
-            "text": "Finis quartus."
+            "text": "Finis tertius."
           }
-        ],
+        ]
+      },
+      {
+        "type": "paragraph",
         "attrs": {
           "comments": [
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Haec nota nona est.",
             "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus. Nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Haec nota decima est."
           ]
-        }
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Finis quartus."
+          }
+        ]
       }
     ]
   }

@@ -311,6 +311,76 @@ describe("math", () => {
     editor.destroy();
   });
 
+  test("a sentence is added when nothing follows the formula", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [{ type: "blockMath", attrs: { latex: "a" } }],
+    });
+    showPreview(editor.view, 0, "a+b");
+    commitMath(editor, "a+b", "sentence");
+    expect(latexOf(editor)).toEqual(["a+b"]);
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(1).type.name).toBe("paragraph");
+    expect(editor.state.doc.child(1).attrs.opens).toBe(false);
+    expect(editor.state.doc.child(1).textContent).toBe("");
+    expect(editor.state.selection.$from.parent).toBe(editor.state.doc.child(1));
+    editor.destroy();
+  });
+
+  test("a sentence that already follows is not duplicated", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "blockMath", attrs: { latex: "a" } },
+        { type: "paragraph", content: [{ type: "text", text: "where" }] },
+      ],
+    });
+    showPreview(editor.view, 0, "a");
+    commitMath(editor, "a", "sentence");
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(1).attrs.opens).toBe(false);
+    expect(editor.state.doc.child(1).textContent).toBe("where");
+    expect(editor.state.selection.$from.parentOffset).toBe(0);
+    editor.destroy();
+  });
+
+  test("an empty paragraph that opens becomes the sentence", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "blockMath", attrs: { latex: "a" } },
+        { type: "paragraph", attrs: { opens: true } },
+      ],
+    });
+    showPreview(editor.view, 0, "a+b");
+    commitMath(editor, "a+b", "sentence");
+    expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.doc.child(1).attrs.opens).toBe(false);
+    expect(editor.state.doc.child(1).textContent).toBe("");
+    expect(editor.state.selection.$from.parent).toBe(editor.state.doc.child(1));
+    editor.destroy();
+  });
+
+  test("a sentence is inserted before a paragraph that already opens", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "blockMath", attrs: { latex: "a" } },
+        { type: "paragraph", attrs: { opens: true }, content: [{ type: "text", text: "Next." }] },
+      ],
+    });
+    showPreview(editor.view, 0, "a+b");
+    commitMath(editor, "a+b", "sentence");
+    expect(latexOf(editor)).toEqual(["a+b"]);
+    expect(editor.state.doc.childCount).toBe(3);
+    expect(editor.state.doc.child(1).attrs.opens).toBe(false);
+    expect(editor.state.doc.child(1).textContent).toBe("");
+    expect(editor.state.doc.child(2).attrs.opens).toBe(true);
+    expect(editor.state.doc.child(2).textContent).toBe("Next.");
+    expect(editor.state.selection.$from.parent).toBe(editor.state.doc.child(1));
+    editor.destroy();
+  });
+
   test("closing a block formula by selecting it selects that formula", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     const pos = insertMath(editor, "blockMath");

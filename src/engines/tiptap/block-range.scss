@@ -1,0 +1,24 @@
+/* Blocks chosen with a box.
+
+   The wash is the blue at the third step. It covers the block.
+   The gap around the block stays the page. The box that the pointer draws
+   takes the same blue, so the blocks under it read as the ones it chooses.
+   It is fixed to the window and clipped to the part of the page in view.
+   While the pointer is choosing blocks, the page does not start a text
+   selection under it. */
+
+.ProseMirror .block-selected {
+  background: var(--blue-3);
+}
+
+.block-marquee-box {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: var(--blue-3);
+}
+
+html.block-marquee {
+  user-select: none;
+}

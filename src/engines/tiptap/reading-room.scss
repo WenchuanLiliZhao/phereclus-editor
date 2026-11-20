@@ -1,0 +1,10 @@
+/* Room under the reading, so the last line can sit above the foot of the page.
+   The number is the same as WRITING_ROOM. */
+
+[data-live-reading] {
+  padding-bottom: 370px;
+}
+
+[data-live-reading] .ProseMirror {
+  overflow-anchor: none;
+}

@@ -1,8 +1,10 @@
 /**
- * The statements a notebook adds, and the macros of its formulas.
+ * The statements a notebook adds, the TeX environments it adds, and the macros of its formulas.
  * A built-in statement has a fixed account. A statement this notebook adds,
  * and a macro, are written by the notebook, and each carries an account of what it is.
  * A statement this notebook adds can be referenced, and it has a counter.
+ * An environment is unnumbered. Proof is preset. One this notebook adds is a `form`.
+ * qedstep and qed are preset marks in the text. They are not stored, and they are not macros.
  */
 
 import type { StatementCounter, StatementKind } from "../numbering/settings.ts";
@@ -30,9 +32,24 @@ export type NotebookMacro = {
   readonly description: string;
 };
 
-/** The statements this notebook adds, and the macros stored with it. */
+/** An unnumbered environment this notebook adds. `id` is the kind stored on the block. `label` is the head when the block's own head is empty. */
+export type NotebookForm = {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+};
+
+/** A mark the text places at the right of a line. It is not a macro. */
+export type PresetMark = {
+  readonly name: string;
+  readonly renders: string;
+  readonly description: string;
+};
+
+/** The statements this notebook adds, the environments it adds, and the macros stored with it. */
 export type NotebookNotation = {
   readonly environments: readonly CustomEnvironment[];
+  readonly forms: readonly NotebookForm[];
   readonly macros: readonly NotebookMacro[];
 };
 
@@ -54,9 +71,37 @@ export const builtinEnvironments: readonly BuiltinEnvironment[] = [
   },
 ];
 
+/** Proof is the preset environment. Its head is this word until the block replaces it. */
+export const builtinForms: readonly NotebookForm[] = [
+  {
+    id: "proof",
+    label: "Proof",
+    description: "An argument that a statement holds. A head typed in the text replaces Proof.",
+  },
+];
+
+/**
+ * The two marks a text may place at the right of a line.
+ * qedstep closes a stage of a proof. qed closes the proof.
+ */
+export const presetMarks: readonly PresetMark[] = [
+  {
+    name: "qedstep",
+    renders: "\\Box",
+    description: "A stage of a proof is complete.",
+  },
+  {
+    name: "qed",
+    renders: "\\blacksquare",
+    description: "The proof is complete.",
+  },
+];
+
 const builtinIds = new Set<string>(builtinEnvironments.map((item) => item.id));
+const presetMarkNames = new Set<string>(presetMarks.map((item) => item.name));
 
 let customLabels = new Map<string, string>();
+let formLabels = new Map<string, string>();
 
 /** The words the heads and the references use for statements this notebook adds. */
 export function bindCustomLabels(environments: readonly CustomEnvironment[]): void {
@@ -75,6 +120,24 @@ export function environmentWord(kind: string): string {
 export function statementKindSet(environments: readonly CustomEnvironment[]): Set<string> {
   const kinds = new Set<string>(builtinIds);
   for (const item of environments) kinds.add(item.id);
+  return kinds;
+}
+
+/** The words the heads use for environments this notebook adds. Proof is not among them. */
+export function bindFormLabels(forms: readonly NotebookForm[]): void {
+  formLabels = new Map(forms.map((item) => [item.id, item.label]));
+}
+
+/** The word at the head of an environment when the block does not replace it. An unknown kind has none. */
+export function formWord(kind: string): string {
+  if (kind === "proof") return builtinForms[0]?.label ?? "Proof";
+  return formLabels.get(kind) ?? "";
+}
+
+/** Kinds a document may treat as environments: proof, and these. */
+export function formKindSet(forms: readonly NotebookForm[]): Set<string> {
+  const kinds = new Set<string>(["proof"]);
+  for (const item of forms) kinds.add(item.id);
   return kinds;
 }
 
@@ -114,7 +177,12 @@ function environmentId(value: unknown): string | null {
 }
 
 function macroName(value: unknown): string | null {
-  if (typeof value !== "string" || !/^[A-Za-z]+$/.test(value)) return null;
+  if (typeof value !== "string" || !/^[A-Za-z]+$/.test(value) || presetMarkNames.has(value)) return null;
+  return value;
+}
+
+function formId(value: unknown): string | null {
+  if (typeof value !== "string" || !/^[a-z][a-z0-9]*$/.test(value) || value === "proof") return null;
   return value;
 }
 
@@ -122,10 +190,28 @@ function text(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function readForms(value: unknown): NotebookForm[] {
+  if (!Array.isArray(value)) return [];
+  const forms: NotebookForm[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item)) continue;
+    const id = formId(item.id);
+    const label = text(item.label)?.trim() ?? "";
+    const description = text(item.description);
+    if (id === null || label === "" || description === null || seen.has(id)) continue;
+    seen.add(id);
+    forms.push({ id, label, description });
+  }
+  return forms;
+}
+
 /**
  * Read a notation value.
- * The result is null when the value is not an object with the two arrays.
+ * The result is null when the value is not an object with the statement array and the macro array.
+ * A missing environment array is an empty list, so a notebook written before environments keeps its statements.
  * An item that is not usable is left out. A repeated id or name keeps the first.
+ * qed and qedstep are marks, so a formula command of either name is left out.
  */
 export function parseNotation(value: unknown): NotebookNotation | null {
   if (!isRecord(value) || !Array.isArray(value.environments) || !Array.isArray(value.macros)) return null;
@@ -151,12 +237,12 @@ export function parseNotation(value: unknown): NotebookNotation | null {
     seenNames.add(name);
     macros.push({ name, arguments: readArguments(item.arguments, definition), definition, description });
   }
-  return { environments, macros };
+  return { environments, forms: readForms(value.forms), macros };
 }
 
 /** Notation for a notebook that does not store one. Each call returns a new object. */
 export function defaultNotation(): NotebookNotation {
-  return { environments: [], macros: [] };
+  return { environments: [], forms: [], macros: [] };
 }
 
 function readArguments(value: unknown, definition: string): number {
@@ -181,7 +267,7 @@ function argumentCount(definition: string): number {
 export function macroPreface(macros: readonly NotebookMacro[]): string {
   let preface = "";
   for (const macro of macros) {
-    if (!/^[A-Za-z]+$/.test(macro.name)) continue;
+    if (!/^[A-Za-z]+$/.test(macro.name) || presetMarkNames.has(macro.name)) continue;
     const count = Math.min(Math.max(0, Math.floor(macro.arguments)), 9);
     const mark = count > 0 ? `[${count}]` : "";
     preface += `\\newcommand{\\${macro.name}}${mark}{${macro.definition}}`;

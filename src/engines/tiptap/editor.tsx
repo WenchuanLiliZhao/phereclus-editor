@@ -14,9 +14,13 @@ import { publishStatementNumbers } from "../../blocks/statement/index.ts";
 import type { DocNode } from "../../document/node.ts";
 import {
   bindCustomLabels,
+  bindFormLabels,
   builtinEnvironments,
+  builtinForms,
   defaultNotation,
+  formKindSet,
   macroPreface,
+  presetMarks,
   statementKindSet,
   type NotebookNotation,
 } from "../../notation/notation.ts";
@@ -28,6 +32,7 @@ import fieldStyles from "./math-field.module.scss";
 import { setFormulaMacros } from "./math-face.ts";
 import { MathSource, type MathSession } from "./math-field.tsx";
 import { StatementPanelHost } from "./statement-panel.tsx";
+import "./block-range.scss";
 import "./inline-focus.scss";
 import "./math.scss";
 import {
@@ -42,7 +47,10 @@ import {
   slashRange,
   repaintFormulas,
   type MathKind,
+  type MathLeave,
 } from "./math.ts";
+import { keepWritingRoom } from "./reading-room.ts";
+import "./reading-room.scss";
 import { bindPendingEdit } from "./pending.ts";
 import rowStyles from "./reference-menu.module.scss";
 import {
@@ -53,6 +61,7 @@ import {
   slashDeletion,
   statementHead,
 } from "./reference-menu.ts";
+import { insertEnvironment, insertQed, type QedKind } from "./environments.ts";
 import { insertStatement, publishStatementTargets, type StatementTarget, type StatementTargets } from "./statements.ts";
 import { ReferenceHost } from "./reference-host.tsx";
 import { storedJSON } from "./stored.ts";
@@ -85,6 +94,22 @@ const commands: { key: string; label: string; kind: MathKind }[] = [
   { key: "inline", label: "Inline math", kind: "inlineMath" },
   { key: "block", label: "Block math", kind: "blockMath" },
 ];
+
+/* A label that is the search stands before one that only begins with it, and that before one that only contains it. */
+function queryRank(label: string, needle: string): number {
+  const text = label.toLowerCase();
+  if (text === needle) return 0;
+  if (needle.length > 0 && text.startsWith(needle)) return 1;
+  return 2;
+}
+
+function rankedByQuery<T extends { label: string }>(items: readonly T[], needle: string): T[] {
+  if (needle === "") return [...items];
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => queryRank(left.item.label, needle) - queryRank(right.item.label, needle) || left.index - right.index)
+    .map((entry) => entry.item);
+}
 
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
 const emptyStatementTargets: StatementTargets = new Map();
@@ -173,6 +198,7 @@ export function TiptapEditor({
         at.parent.textContent === "@" &&
         !at.parent.type.spec.code &&
         at.parent.type.name !== "statementName" &&
+        at.parent.type.name !== "environmentHead" &&
         !at.marks().some((mark) => mark.type.name === "code")
       ) {
         created.commands.setTextSelection(at.end());
@@ -191,6 +217,7 @@ export function TiptapEditor({
 
   useLayoutEffect(() => {
     bindCustomLabels(notation.environments);
+    bindFormLabels(notation.forms);
     setFormulaMacros(macroPreface(notation.macros));
     if (!editor || editor.isDestroyed) return;
     editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
@@ -286,7 +313,7 @@ export function TiptapEditor({
     });
   }
 
-  function closeField(place: "stay" | "after" | "select") {
+  function closeField(place: MathLeave) {
     const current = editorRef.current;
     if (!current || leaving.current || !sessionRef.current) return;
     leaving.current = true;
@@ -310,7 +337,8 @@ export function TiptapEditor({
   function begin(kind: MathKind) {
     const current = editorRef.current;
     if (!current) return;
-    if (kind === "blockMath" && current.state.selection.$from.parent.type.name === "statementName") return;
+    const parentName = current.state.selection.$from.parent.type.name;
+    if (kind === "blockMath" && (parentName === "statementName" || parentName === "environmentHead")) return;
     const pos = insertMath(current, kind);
     if (pos == null) return;
     openAt(pos);
@@ -340,10 +368,36 @@ export function TiptapEditor({
     current.view.focus();
   }
 
+  function chooseEnvironment(kind: string) {
+    const current = editorRef.current;
+    if (!current) return;
+    if (sessionRef.current) closeField("stay");
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    const pos = insertEnvironment(current, kind, range, formKindSet(notation.forms));
+    if (pos == null) return;
+    current.view.focus();
+  }
+
+  function chooseQed(kind: QedKind) {
+    const current = editorRef.current;
+    if (!current) return;
+    if (sessionRef.current) closeField("stay");
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    if (!insertQed(current, kind, range)) return;
+    current.view.focus();
+  }
+
   function chooseComment() {
     const current = editorRef.current;
     if (!current || current.isDestroyed) return;
-    if (current.state.selection.$from.parent.type.name === "statementName") return;
+    const parentName = current.state.selection.$from.parent.type.name;
+    if (parentName === "statementName" || parentName === "environmentHead") return;
     const range = slashRange(current.state);
     if (!range) return;
     commentHold.current = true;
@@ -358,7 +412,8 @@ export function TiptapEditor({
   function chooseReference() {
     const current = editorRef.current;
     if (!current || current.isDestroyed) return;
-    if (current.state.selection.$from.parent.type.name === "statementName") return;
+    const parentName = current.state.selection.$from.parent.type.name;
+    if (parentName === "statementName" || parentName === "environmentHead") return;
     const range = slashRange(current.state);
     if (!range) return;
     refSourceRef.current = "slash";
@@ -477,8 +532,9 @@ export function TiptapEditor({
         event.preventDefault();
         event.stopPropagation();
         if (sessionRef.current) closeField("after");
-        const inName = editor.state.selection.$from.parent.type.name === "statementName";
-        if (!(event.shiftKey && inName)) begin(event.shiftKey ? "blockMath" : "inlineMath");
+        const parentName = editor.state.selection.$from.parent.type.name;
+        const inHead = parentName === "statementName" || parentName === "environmentHead";
+        if (!(event.shiftKey && inHead)) begin(event.shiftKey ? "blockMath" : "inlineMath");
         closeReference();
         setSlashOpen(false);
         return;
@@ -505,13 +561,29 @@ export function TiptapEditor({
     return () => editor.view.dom.removeEventListener("keydown", onKeyDown, true);
   }, [editor]);
 
+  useEffect(() => {
+    if (!editor) return;
+    const keep = () => {
+      if (!editor.isDestroyed) keepWritingRoom(editor.view);
+    };
+    keep();
+    editor.on("transaction", keep);
+    const observer = new ResizeObserver(keep);
+    observer.observe(editor.view.dom);
+    return () => {
+      editor.off("transaction", keep);
+      observer.disconnect();
+    };
+  }, [editor]);
+
   const needle = query.trim().toLowerCase();
   const matches = (label: string) => label.toLowerCase().includes(needle);
-  const inName = editor?.state.selection.$from.parent.type.name === "statementName";
+  const parentName = editor?.state.selection.$from.parent.type.name;
+  const inHead = parentName === "statementName" || parentName === "environmentHead";
   const mathItems = commands
-    .filter((command) => matches(command.label) && (!inName || command.kind === "inlineMath"))
+    .filter((command) => matches(command.label) && (!inHead || command.kind === "inlineMath"))
     .map((command) => ({ key: command.key, label: command.label, onSelect: () => choose(command.kind) }));
-  const statementItems = inName
+  const statementItems = inHead
     ? []
     : [...builtinEnvironments, ...notation.environments]
         .filter((command) => matches(command.label))
@@ -521,14 +593,38 @@ export function TiptapEditor({
           onSelect: () => chooseStatement(command.id),
         }));
   const referenceRow =
-    !inName && matches("Reference")
+    !inHead && matches("Reference")
       ? [{ key: "reference", label: "Reference", onSelect: chooseReference }]
       : [];
   const commentRow =
-    !inName && matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: chooseComment }] : [];
-  const items: DropdownEntry[] = [...mathItems, ...referenceRow, ...commentRow];
+    !inHead && matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: chooseComment }] : [];
+  const environmentItems = inHead
+    ? []
+    : [...builtinForms, ...notation.forms]
+        .filter((command) => matches(command.label))
+        .map((command) => ({
+          key: command.id,
+          label: command.label,
+          onSelect: () => chooseEnvironment(command.id),
+        }));
+  const qedItems = inHead
+    ? []
+    : presetMarks
+        .filter((command) => matches(command.name))
+        .map((command) => ({
+          key: command.name,
+          label: command.name,
+          onSelect: () => chooseQed(command.name === "qedstep" ? "step" : "end"),
+        }));
+  const items: DropdownEntry[] = rankedByQuery([...mathItems, ...referenceRow, ...commentRow], needle);
   if (statementItems.length > 0) {
-    items.push({ key: "statements", label: "Statements", items: statementItems });
+    items.push({ key: "statements", label: "Statements", items: rankedByQuery(statementItems, needle) });
+  }
+  if (environmentItems.length > 0) {
+    items.push({ key: "environments", label: "Environments", items: rankedByQuery(environmentItems, needle) });
+  }
+  if (qedItems.length > 0) {
+    items.push({ key: "marks", label: "Marks", items: rankedByQuery(qedItems, needle) });
   }
 
   const refWords = referenceQueryWords(refQuery);

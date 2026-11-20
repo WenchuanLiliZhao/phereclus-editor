@@ -33,6 +33,7 @@ import {
 } from "../../src/numbering/index.ts";
 import {
   bindCustomLabels,
+  bindFormLabels,
   defaultNotation,
   macroPreface,
   statementKindSet,
@@ -1029,6 +1030,7 @@ export function Shell() {
   const statementSettings = notebookSummary?.statements ?? defaultStatementNumbering();
   const notation = notebookSummary?.notation ?? defaultNotation();
   bindCustomLabels(notation.environments);
+  bindFormLabels(notation.forms);
   setFormulaMacros(macroPreface(notation.macros));
   const kinds = useMemo(() => statementKindSet(notation.environments), [notation]);
   const numbers = pageNumbers(drawn?.tree ?? [], numbering, bookStyle);

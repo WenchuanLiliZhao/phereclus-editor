@@ -458,7 +458,7 @@ test("dragging the statement bar moves the statement", async ({ page }) => {
   ]);
 });
 
-test("Alt-Shift moves a selected block and Escape selects the statement", async ({ page }) => {
+test("Alt-Shift moves a selected block, and Escape selects the statement and lets it go", async ({ page }) => {
   await setDoc(
     page,
     statementDoc("move-block-1", [
@@ -490,8 +490,10 @@ test("Alt-Shift moves a selected block and Escape selects the statement", async 
   await expect(page.locator("[data-statement].ProseMirror-selectednode")).toHaveCount(1);
   await expect(page.locator("[data-statement] > p.ProseMirror-selectednode")).toHaveCount(0);
 
+  // The statement is a child of the document, so the next Escape lets it go.
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-statement].ProseMirror-selectednode")).toHaveCount(1);
+  await expect(page.locator(".ProseMirror-selectednode")).toHaveCount(0);
+  await expect(page.locator(".block-selected")).toHaveCount(0);
 });
 
 test("a blurred editor hides its block bar", async ({ page }) => {

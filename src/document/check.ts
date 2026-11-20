@@ -19,11 +19,12 @@ export function checkDoc(doc: DocNode): Error | null {
   } catch (error) {
     return error instanceof Error ? error : new Error("Invalid document.");
   }
-  if (hasNestedStatement(doc, "doc")) return new Error("A statement is nested.");
+  if (hasNested(doc, "doc", "statement")) return new Error("A statement is nested.");
+  if (hasNested(doc, "doc", "environment")) return new Error("An environment is nested.");
   return null;
 }
 
-function hasNestedStatement(node: DocNode, parentType: string): boolean {
-  if (node.type === "statement" && parentType !== "doc") return true;
-  return (node.content ?? []).some((child) => hasNestedStatement(child, node.type));
+function hasNested(node: DocNode, parentType: string, type: string): boolean {
+  if (node.type === type && parentType !== "doc") return true;
+  return (node.content ?? []).some((child) => hasNested(child, node.type, type));
 }

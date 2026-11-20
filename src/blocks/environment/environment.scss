@@ -1,0 +1,89 @@
+/* An environment in the reading.
+
+   The head is italic and run in, and a period follows it unless the head
+   already ends in punctuation. The gap after the head is a labelsep. The
+   space above and below is the topsep amsthm gives a proof, six tenths of
+   the body size. The body is roman. A paragraph inside takes the voice of a
+   paragraph of the sheet, because the package writes that voice only for a
+   direct child of the editor. */
+
+[data-environment] {
+  margin-block: calc(0.6 * var(--scale-body));
+}
+
+[data-environment]:first-child {
+  margin-top: 0;
+}
+
+[data-environment-head] {
+  float: left;
+  margin: 0 0.5em 0 0;
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: italic;
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  color: var(--color-text-primary);
+}
+
+[data-environment-head] .tiptap-mathematics-render {
+  font-style: normal;
+}
+
+/* A formula at the end of the head leaves a break so the caret has a line.
+   That break would push the period onto the next line. */
+[data-environment-head] br.ProseMirror-trailingBreak {
+  display: none;
+}
+
+[data-environment]:has(> :nth-child(2):not(p)) > [data-environment-head] {
+  float: none;
+  display: block;
+  margin: 0 0 var(--sp-3) 0;
+}
+
+[data-environment-head][data-empty]:not([data-caret])[data-label]::before {
+  content: attr(data-label);
+}
+
+[data-environment-head][data-empty][data-caret][data-label]::before {
+  content: attr(data-label);
+  color: var(--color-text-negative);
+}
+
+[data-environment-head][data-empty][data-caret][data-label]::after {
+  content: ".";
+  color: var(--color-text-negative);
+}
+
+[data-environment-head]:not([data-empty]):not([data-punct])::after,
+[data-environment-head][data-empty]:not([data-caret])[data-label]::after {
+  content: ".";
+}
+
+[data-live-reading] .ProseMirror [data-environment] + p {
+  margin-top: 0;
+}
+
+[data-live-reading] .ProseMirror [data-environment] > p {
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+  color: var(--color-text-primary);
+  margin-top: var(--sp-3);
+}
+
+[data-live-reading] .ProseMirror [data-environment] > p + p {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+[data-live-reading] .ProseMirror [data-environment] > [data-environment-head] + p {
+  margin-top: 0;
+  text-indent: 0;
+}
