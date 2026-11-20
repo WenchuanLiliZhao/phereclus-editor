@@ -34,22 +34,5 @@
       }
     ],
     "unnumbered": []
-  },
-  "statements": {
-    "within": null,
-    "theorem": {
-      "relation": "own"
-    },
-    "definition": {
-      "relation": "own"
-    },
-    "lemma": {
-      "relation": "share",
-      "with": "theorem"
-    }
-  },
-  "notation": {
-    "environments": [],
-    "macros": []
   }
 }

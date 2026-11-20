@@ -1,7 +1,8 @@
 /**
- * The settings of one notebook.
- * The sheet holds the numbering of its pages, the statements it may make,
- * the environments it may open, the marks a line may carry, and the macros its formulas may use.
+ * The settings of one notebook, and the notation groups the workspace settings draw.
+ * The sheet of a notebook holds the numbering of its pages.
+ * Statements, environments, marks, and macros are the workspace's. They are drawn
+ * here and placed on the workspace settings. A notebook does not replace them.
  * The window owns the saved value.
  */
 
@@ -9,6 +10,7 @@ import { useState, type JSX, type KeyboardEvent } from "react";
 import { Button, Dropdown, Masthead, Pop, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import {
+  defaultNumbering,
   numberStatements,
   styleOf,
   type BookStyle,
@@ -25,6 +27,8 @@ import {
   builtinEnvironments,
   builtinForms,
   presetMarks,
+  statementWord,
+  type BuiltinEnvironment,
   type CustomEnvironment,
   type NotebookForm,
   type NotebookMacro,
@@ -42,6 +46,7 @@ function carry(
   patch: Partial<Pick<NotebookNotation, "environments" | "forms" | "macros">>,
 ): NotebookNotation {
   return {
+    words: notation.words,
     environments: patch.environments ?? notation.environments,
     forms: patch.forms ?? notation.forms,
     macros: patch.macros ?? notation.macros,
@@ -53,12 +58,8 @@ export type NotebookSettingsViewProps = {
   title: string;
   style: BookStyle;
   settings: NumberingSettings;
-  statements: StatementNumbering;
-  notation: NotebookNotation;
   tree: readonly PageNode[];
   onSettings: (next: NumberingSettings) => void;
-  onStatements: (next: StatementNumbering) => void;
-  onNotation: (next: NotebookNotation) => void;
   onDelete: () => void;
 };
 
@@ -299,59 +300,41 @@ function LevelGroup({
   );
 }
 
-function statementName(id: string, environments: readonly CustomEnvironment[]): string {
-  const builtin = builtinEnvironments.find((item) => item.id === id);
-  if (builtin !== undefined) return builtin.label;
-  return environments.find((item) => item.id === id)?.label ?? id;
-}
-
 function replaceCounter(
   statements: StatementNumbering,
   kind: StatementKind,
   counter: StatementCounter,
 ): StatementNumbering {
   return {
-    within: statements.within,
     theorem: kind === "theorem" ? counter : statements.theorem,
     definition: kind === "definition" ? counter : statements.definition,
     lemma: kind === "lemma" ? counter : statements.lemma,
-  };
-}
-
-function replaceWithin(statements: StatementNumbering, within: number | null): StatementNumbering {
-  return {
-    within,
-    theorem: statements.theorem,
-    definition: statements.definition,
-    lemma: statements.lemma,
+    axiom: kind === "axiom" ? counter : statements.axiom,
   };
 }
 
 function releaseCounter(counter: StatementCounter, id: string): StatementCounter {
-  if (counter.relation === "share" && counter.with === id) return { relation: "own" };
-  if (counter.relation === "sub" && counter.of === id) return { relation: "own" };
+  if (counter.relation === "share" && counter.with === id) return { relation: "page" };
   return counter;
 }
 
 function counterKey(counter: StatementCounter): string {
-  if (counter.relation === "own") return "own";
   if (counter.relation === "share") return `share:${counter.with}`;
-  return `sub:${counter.of}`;
+  return counter.relation;
 }
 
-function counterLabel(counter: StatementCounter, environments: readonly CustomEnvironment[]): string {
-  if (counter.relation === "own") return "Own counter";
-  if (counter.relation === "share") return `Share with ${statementName(counter.with, environments)}`;
-  return `Sub of ${statementName(counter.of, environments)}`;
+function counterLabel(counter: StatementCounter, notation: NotebookNotation): string {
+  if (counter.relation === "book") return "Through the book";
+  if (counter.relation === "page") return "Within the page";
+  if (counter.relation === "share") return `Share with ${statementWord(counter.with, notation)}`;
+  return "Under the previous statement";
 }
 
 type CounterRow = { id: string; counter: StatementCounter };
 
 function counterRows(statements: StatementNumbering, environments: readonly CustomEnvironment[]): CounterRow[] {
   return [
-    { id: "theorem", counter: statements.theorem },
-    { id: "definition", counter: statements.definition },
-    { id: "lemma", counter: statements.lemma },
+    ...builtinEnvironments.map((item) => ({ id: item.id, counter: statements[item.id] })),
     ...environments.map((item) => ({ id: item.id, counter: item.counter })),
   ];
 }
@@ -365,10 +348,9 @@ function counterRepeats(rows: readonly CounterRow[]): boolean {
       if (seen.has(current)) return true;
       seen.add(current);
       const counter = byId.get(current);
-      if (counter === undefined || counter.relation === "own") break;
-      const next = counter.relation === "share" ? counter.with : counter.of;
-      if (!byId.has(next)) break;
-      current = next;
+      if (counter === undefined || counter.relation !== "share") break;
+      if (!byId.has(counter.with)) break;
+      current = counter.with;
     }
   }
   return false;
@@ -376,81 +358,57 @@ function counterRepeats(rows: readonly CounterRow[]): boolean {
 
 function counterChoices(
   statements: StatementNumbering,
-  environments: readonly CustomEnvironment[],
+  notation: NotebookNotation,
   id: string,
 ): { key: string; label: string; counter: StatementCounter }[] {
+  const environments = notation.environments;
   const rows = counterRows(statements, environments);
-  const candidates: StatementCounter[] = [{ relation: "own" }];
+  const candidates: StatementCounter[] = [{ relation: "book" }, { relation: "page" }, { relation: "sub" }];
   for (const other of rows) {
     if (other.id === id) continue;
     candidates.push({ relation: "share", with: other.id });
-    candidates.push({ relation: "sub", of: other.id });
   }
   const found: { key: string; label: string; counter: StatementCounter }[] = [];
   for (const counter of candidates) {
     const next = rows.map((row) => (row.id === id ? { id, counter } : row));
     if (counterRepeats(next)) continue;
-    found.push({ key: counterKey(counter), label: counterLabel(counter, environments), counter });
+    found.push({ key: counterKey(counter), label: counterLabel(counter, notation), counter });
   }
   return found;
 }
 
-function deepestPage(nodes: readonly PageNode[]): number {
-  let deepest = 0;
-  const walk = (pages: readonly PageNode[], depth: number) => {
-    for (const page of pages) {
-      if (depth > deepest) deepest = depth;
-      walk(page.children, depth + 1);
-    }
-  };
-  walk(nodes, 0);
-  return deepest;
-}
+/**
+ * The sample the line under the counters is drawn on: the second page under
+ * the first chapter of a book, so the page reads 1.2. Each notebook still spells
+ * the prefix of a statement with its own page numbering.
+ */
+const schematicRoots: readonly NumberNode[] = [
+  {
+    id: "schematic-chapter",
+    children: [
+      { id: "schematic-first", children: [] },
+      { id: "schematic-page", children: [] },
+    ],
+  },
+];
 
-function depthLabel(depth: number): string {
-  return depth === 0 ? "Each root page" : `Each page at depth ${depth}`;
-}
-
-function withinDepths(tree: readonly PageNode[], within: number | null): number[] {
-  const deepest = deepestPage(tree);
-  const depths: number[] = [];
-  for (let depth = 0; depth <= deepest; depth += 1) depths.push(depth);
-  if (within !== null && within > deepest) depths.push(within);
-  return depths;
-}
-
-function schematicPlace(within: number | null): { roots: NumberNode[]; pageId: string; chain: string[] } {
-  const depth = within ?? 0;
-  const ids = Array.from({ length: depth + 1 }, (_, index) => `schematic-${index}`);
-  let node: NumberNode = { id: ids[depth] ?? "schematic-0", children: [] };
-  for (let index = depth - 1; index >= 0; index -= 1) {
-    const id = ids[index];
-    if (id === undefined) continue;
-    node = { id, children: [node] };
-  }
-  return { roots: [node], pageId: ids[depth] ?? node.id, chain: ids };
-}
-
-function schematicLine(
-  statements: StatementNumbering,
-  environments: readonly CustomEnvironment[],
-  style: BookStyle,
-  numbering: NumberingSettings,
-): string {
-  const order = ["theorem", "lemma", "definition", ...environments.map((item) => item.id)];
-  const place = schematicPlace(statements.within);
+function schematicLine(statements: StatementNumbering, notation: NotebookNotation): string {
+  const style: BookStyle = "mathematics";
+  const numbering: NumberingSettings = { ...defaultNumbering(), enabled: true };
+  const environments = notation.environments;
+  const order = ["theorem", "lemma", "definition", "axiom", ...environments.map((item) => item.id)];
   const occurrences = order.map((kind) => ({
     id: kind,
     kind,
-    pageId: place.pageId,
-    chain: place.chain,
+    pageId: "schematic-page",
+    chain: ["schematic-chapter", "schematic-page"],
   }));
-  const numbers = numberStatements(occurrences, place.roots, statements, numbering, environments);
+  const numbers = numberStatements(occurrences, schematicRoots, statements, numbering, environments);
   const spelling = styleOf(style);
   return order
     .map((kind) => {
       const number = numbers.get(kind);
-      const label = statementName(kind, environments);
+      const label = statementWord(kind, notation);
       if (number === undefined) return label;
       return `${label} ${spelling.formatStatementNumber(number)}`;
     })
@@ -461,13 +419,13 @@ function CounterMenu({
   name,
   current,
   choices,
-  environments,
+  notation,
   onSelect,
 }: {
   name: string;
   current: StatementCounter;
   choices: { key: string; label: string; counter: StatementCounter }[];
-  environments: readonly CustomEnvironment[];
+  notation: NotebookNotation;
   onSelect: (counter: StatementCounter) => void;
 }) {
   return (
@@ -481,7 +439,7 @@ function CounterMenu({
       }))}
       trigger={
         <Button type="button" variant="outlined" size="medium" aria-label={`${name} counter`}>
-          {counterLabel(current, environments)}
+          {counterLabel(current, notation)}
         </Button>
       }
     />
@@ -489,40 +447,34 @@ function CounterMenu({
 }
 
 function StatementSettings({
-  style,
   statements,
   notation,
-  numbering,
-  tree,
   onStatements,
   onNotation,
 }: {
-  style: BookStyle;
   statements: StatementNumbering;
   notation: NotebookNotation;
-  numbering: NumberingSettings;
-  tree: readonly PageNode[];
   onStatements: (next: StatementNumbering) => void;
   onNotation: (next: NotebookNotation) => void;
 }) {
   const environments = notation.environments;
-  const within = statements.within;
 
   function replaceCustom(index: number, next: CustomEnvironment) {
     onNotation(carry(notation, { environments: environments.map((item, place) => (place === index ? next : item)) }));
   }
 
   function removeCustom(id: string) {
-    const released = {
-      within: statements.within,
+    const released: StatementNumbering = {
       theorem: releaseCounter(statements.theorem, id),
       definition: releaseCounter(statements.definition, id),
       lemma: releaseCounter(statements.lemma, id),
+      axiom: releaseCounter(statements.axiom, id),
     };
     if (
       released.theorem !== statements.theorem ||
       released.definition !== statements.definition ||
-      released.lemma !== statements.lemma
+      released.lemma !== statements.lemma ||
+      released.axiom !== statements.axiom
     ) {
       onStatements(released);
     }
@@ -541,50 +493,24 @@ function StatementSettings({
   return (
     <div className={styles.group}>
       <div className={styles.groupName}>Statements</div>
-      <div className={styles.field}>
-        <span className={styles.fieldName}>Within</span>
-        <Dropdown
-          size="medium"
-          items={[
-            {
-              key: "book",
-              label: "Through the book",
-              selected: within === null,
-              onSelect: () => onStatements(replaceWithin(statements, null)),
-            },
-            ...withinDepths(tree, within).map((depth) => ({
-              key: `depth-${depth}`,
-              label: depthLabel(depth),
-              selected: within === depth,
-              onSelect: () => onStatements(replaceWithin(statements, depth)),
-            })),
-          ]}
-          trigger={
-            <Button type="button" variant="outlined" size="medium" aria-label="Within">
-              {within === null ? "Through the book" : depthLabel(within)}
-            </Button>
-          }
-        />
-      </div>
       {builtinEnvironments.map((item) => (
-        <div key={item.id} className={styles.entry}>
-          <span className={styles.fieldName}>{item.label}</span>
-          <p className={styles.accountCopy}>{item.description}</p>
-          <CounterMenu
-            name={item.label}
-            current={statements[item.id]}
-            choices={counterChoices(statements, environments, item.id)}
-            environments={environments}
-            onSelect={(counter) => onStatements(replaceCounter(statements, item.id, counter))}
-          />
-        </div>
+        <PresetStatementRow
+          key={item.id}
+          item={item}
+          word={notation.words[item.id]}
+          current={statements[item.id]}
+          choices={counterChoices(statements, notation, item.id)}
+          notation={notation}
+          onWord={(word) => onNotation({ ...notation, words: { ...notation.words, [item.id]: word } })}
+          onCounter={(counter) => onStatements(replaceCounter(statements, item.id, counter))}
+        />
       ))}
       {environments.map((item, index) => (
         <CustomStatementRow
           key={item.id}
           item={item}
-          choices={counterChoices(statements, environments, item.id)}
-          environments={environments}
+          choices={counterChoices(statements, notation, item.id)}
+          notation={notation}
           onChange={(next) => replaceCustom(index, next)}
           onRemove={() => removeCustom(item.id)}
         />
@@ -599,7 +525,7 @@ function StatementSettings({
             carry(notation, {
               environments: [
                 ...environments,
-                { id, label: freshStatementLabel(id), description: "", counter: { relation: "own" } },
+                { id, label: freshStatementLabel(id), description: "", counter: { relation: "share", with: "theorem" } },
               ],
             }),
           );
@@ -607,7 +533,7 @@ function StatementSettings({
       >
         New statement
       </Button>
-      <div className={styles.line}>{schematicLine(statements, environments, style, numbering)}</div>
+      <div className={styles.line}>{schematicLine(statements, notation)}</div>
     </div>
   );
 }
@@ -693,16 +619,65 @@ function freshStatementLabel(id: string): string {
   return `Statement ${id.slice("statement".length)}`;
 }
 
+function PresetStatementRow({
+  item,
+  word,
+  current,
+  choices,
+  notation,
+  onWord,
+  onCounter,
+}: {
+  item: BuiltinEnvironment;
+  word: string;
+  current: StatementCounter;
+  choices: { key: string; label: string; counter: StatementCounter }[];
+  notation: NotebookNotation;
+  onWord: (word: string) => void;
+  onCounter: (counter: StatementCounter) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className={styles.entry}>
+      {/* Departs from the spec. The package exports no text field, so this control is native. A rule inside the spec would use a control the package exports. */}
+      <input
+        className={styles.text}
+        type="text"
+        aria-label={`${item.label} word`}
+        value={draft ?? word}
+        onChange={(event) => {
+          const value = event.target.value.trim();
+          if (value === "") {
+            setDraft(event.target.value);
+            return;
+          }
+          setDraft(null);
+          if (value !== word) onWord(value);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      <p className={styles.accountCopy}>{item.description}</p>
+      <CounterMenu
+        name={item.label}
+        current={current}
+        choices={choices}
+        notation={notation}
+        onSelect={onCounter}
+      />
+    </div>
+  );
+}
+
 function CustomStatementRow({
   item,
   choices,
-  environments,
+  notation,
   onChange,
   onRemove,
 }: {
   item: CustomEnvironment;
   choices: { key: string; label: string; counter: StatementCounter }[];
-  environments: readonly CustomEnvironment[];
+  notation: NotebookNotation;
   onChange: (next: CustomEnvironment) => void;
   onRemove: () => void;
 }) {
@@ -737,7 +712,7 @@ function CustomStatementRow({
         name={item.label}
         current={item.counter}
         choices={choices}
-        environments={environments}
+        notation={notation}
         onSelect={(counter) => onChange({ ...item, counter })}
       />
       <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
@@ -1026,16 +1001,39 @@ function NotationSettings({
   );
 }
 
+/** Statements, environments, marks, and macros. The workspace settings view places this on its sheet. */
+export function WorkspaceNotationSettings({
+  statements,
+  notation,
+  onStatements,
+  onNotation,
+}: {
+  statements: StatementNumbering;
+  notation: NotebookNotation;
+  onStatements: (next: StatementNumbering) => void;
+  onNotation: (next: NotebookNotation) => void;
+}): JSX.Element {
+  return (
+    <>
+      <StatementSettings
+        statements={statements}
+        notation={notation}
+        onStatements={onStatements}
+        onNotation={onNotation}
+      />
+      <EnvironmentSettings notation={notation} onNotation={onNotation} />
+      <MarkSettings />
+      <NotationSettings notation={notation} onNotation={onNotation} />
+    </>
+  );
+}
+
 export function NotebookSettingsView({
   title,
   style,
   settings,
-  statements,
-  notation,
   tree,
   onSettings,
-  onStatements,
-  onNotation,
   onDelete,
 }: NotebookSettingsViewProps): JSX.Element {
   return (
@@ -1099,18 +1097,6 @@ export function NotebookSettingsView({
                 </div>
               </>
             ) : null}
-            <StatementSettings
-              style={style}
-              statements={statements}
-              notation={notation}
-              numbering={settings}
-              tree={tree}
-              onStatements={onStatements}
-              onNotation={onNotation}
-            />
-            <EnvironmentSettings notation={notation} onNotation={onNotation} />
-            <MarkSettings />
-            <NotationSettings notation={notation} onNotation={onNotation} />
             <NotebookDelete title={title} onDelete={onDelete} />
           </div>
         </Sheet>

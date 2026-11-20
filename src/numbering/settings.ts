@@ -79,18 +79,24 @@ export type Preset = {
 };
 
 /** A statement this editor numbers. */
-export type StatementKind = "theorem" | "definition" | "lemma";
+export type StatementKind = "theorem" | "definition" | "lemma" | "axiom";
 
 /**
  * How one statement takes its number.
- * `own` keeps a register. `share` uses another statement's register.
- * `sub` keeps a register under another statement. The other statement is named
- * by its kind, which may be one this notebook adds.
+ * `book` keeps one register through the book, and the number has no prefix.
+ * `page` keeps a register on each numbered page, and the number begins with
+ * that page's number. On a page without a number there is no prefix, and the
+ * register runs on through every such page.
+ * `share` uses another statement's register, and so its prefix as well.
+ * `sub` continues under the previous statement that is not itself a sub.
+ * The parts are that statement's number, then 1, 2, 3, until a statement
+ * that is not a sub appears.
  */
 export type StatementCounter =
-  | { readonly relation: "own" }
+  | { readonly relation: "book" }
+  | { readonly relation: "page" }
   | { readonly relation: "share"; readonly with: string }
-  | { readonly relation: "sub"; readonly of: string };
+  | { readonly relation: "sub" };
 
 /** The counter of a statement this notebook adds. `id` is the kind stored on the statement. */
 export type ExtraStatementCounter = {
@@ -98,18 +104,12 @@ export type ExtraStatementCounter = {
   readonly counter: StatementCounter;
 };
 
-/**
- * The statement numbering stored with a notebook.
- * `within` is the depth of the index, or null when the counters run through
- * the book. At depth \(n\), a statement's number begins with the page number
- * through that depth. A statement on a page at depth \(n-1\) has 0 in the
- * missing place. Each kind has one counter.
- */
+/** The counter of each preset statement. Each kind sets its own. */
 export type StatementNumbering = {
-  readonly within: number | null;
   readonly theorem: StatementCounter;
   readonly definition: StatementCounter;
   readonly lemma: StatementCounter;
+  readonly axiom: StatementCounter;
 };
 
 /** One statement, as much of it as numbering needs. A kind this notebook adds uses the counter stored with that statement. */

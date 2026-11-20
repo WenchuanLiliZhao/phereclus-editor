@@ -19,6 +19,7 @@ import {
   type MetaPatch,
   type NotebookPatch,
   type PageMove,
+  type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { readBodyValue } from "../workspace/body.ts";
 import { readIntro, writeIntro } from "../workspace/intro.ts";
@@ -29,6 +30,7 @@ import {
   resolveNotebook,
   updateNotebook,
 } from "../workspace/notebook-store.ts";
+import { defaultWorkspaceSettings, readSettings, updateSettings } from "../workspace/settings.ts";
 import {
   createPage,
   deletePage,
@@ -58,6 +60,10 @@ function unknownPage(): never {
 
 function unknownNotebook(): never {
   throw new Error("Unknown notebook.");
+}
+
+function invalidSettings(): never {
+  throw new Error("Invalid settings.");
 }
 
 function pageId(value: unknown): string {
@@ -165,6 +171,30 @@ function readNotebookPatch(value: unknown): NotebookPatch {
   return patch;
 }
 
+function readSettingsPatch(value: unknown): WorkspaceSettingsPatch {
+  if (typeof value !== "object" || value === null) invalidSettings();
+  const record = value as { statements?: unknown; notation?: unknown };
+  const keys = Object.keys(record);
+  if (keys.length === 0) invalidSettings();
+  const patch: WorkspaceSettingsPatch = {};
+  for (const key of keys) {
+    if (key === "statements") {
+      const statements = parseStatementNumbering(record.statements);
+      if (statements === null) invalidSettings();
+      patch.statements = statements;
+      continue;
+    }
+    if (key === "notation") {
+      const notation = parseNotation(record.notation);
+      if (notation === null) invalidSettings();
+      patch.notation = notation;
+      continue;
+    }
+    invalidSettings();
+  }
+  return patch;
+}
+
 function readMove(value: unknown): PageMove {
   if (typeof value !== "object" || value === null) {
     unknownPage();
@@ -225,6 +255,15 @@ ipcMain.handle(workspaceChannels.listNotebooks, async () => {
     return [];
   }
   return listNotebooks(openedFolder);
+});
+
+ipcMain.handle(workspaceChannels.readSettings, async () => {
+  if (openedFolder === null) return defaultWorkspaceSettings();
+  return readSettings(openedFolder);
+});
+
+ipcMain.handle(workspaceChannels.updateSettings, async (_event, patch: unknown) => {
+  return updateSettings(requireFolder(), readSettingsPatch(patch));
 });
 
 ipcMain.handle(workspaceChannels.createNotebook, async (_event, title: unknown) => {

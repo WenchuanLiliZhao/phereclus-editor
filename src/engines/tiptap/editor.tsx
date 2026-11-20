@@ -15,6 +15,7 @@ import type { DocNode } from "../../document/node.ts";
 import {
   bindCustomLabels,
   bindFormLabels,
+  bindStatementWords,
   builtinEnvironments,
   builtinForms,
   defaultNotation,
@@ -22,6 +23,7 @@ import {
   macroPreface,
   presetMarks,
   statementKindSet,
+  statementWord,
   type NotebookNotation,
 } from "../../notation/notation.ts";
 import { EditorFrame } from "./block-bars.tsx";
@@ -217,6 +219,7 @@ export function TiptapEditor({
 
   useLayoutEffect(() => {
     bindCustomLabels(notation.environments);
+    bindStatementWords(notation.words);
     bindFormLabels(notation.forms);
     setFormulaMacros(macroPreface(notation.macros));
     if (!editor || editor.isDestroyed) return;
@@ -586,12 +589,12 @@ export function TiptapEditor({
   const statementItems = inHead
     ? []
     : [...builtinEnvironments, ...notation.environments]
-        .filter((command) => matches(command.label))
         .map((command) => ({
           key: command.id,
-          label: command.label,
+          label: statementWord(command.id, notation),
           onSelect: () => chooseStatement(command.id),
-        }));
+        }))
+        .filter((command) => matches(command.label));
   const referenceRow =
     !inHead && matches("Reference")
       ? [{ key: "reference", label: "Reference", onSelect: chooseReference }]

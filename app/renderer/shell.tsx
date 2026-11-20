@@ -14,6 +14,8 @@ import {
   type NotebookSummary,
   type PageNode,
   type WorkspaceListing,
+  type WorkspaceSettings,
+  type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { emptyDocument } from "../../src/document/node.ts";
 import { commitPendingEdit, abandonPendingEdit } from "../../src/engines/tiptap/pending.ts";
@@ -34,6 +36,7 @@ import {
 import {
   bindCustomLabels,
   bindFormLabels,
+  bindStatementWords,
   defaultNotation,
   macroPreface,
   statementKindSet,
@@ -105,6 +108,12 @@ type PendingNotebook = {
 
 type PendingIntro = {
   doc: DocNode;
+  timer: number;
+};
+
+type PendingLibrary = {
+  statements?: StatementNumbering;
+  notation?: NotebookNotation;
   timer: number;
 };
 
@@ -288,6 +297,10 @@ function pageNumbers(tree: readonly PageNode[], numbering: NumberingSettings, st
 
 export function Shell() {
   const [notebooks, setNotebooks] = useState<readonly NotebookSummary[]>([]);
+  const [library, setLibrary] = useState<WorkspaceSettings>(() => ({
+    statements: defaultStatementNumbering(),
+    notation: defaultNotation(),
+  }));
   const [listing, setListing] = useState<NotebookListing | null>(null);
   const [session, setSession] = useState<Session>(() => readWindowSession(window.sessionStorage));
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
@@ -309,6 +322,7 @@ export function Shell() {
   const requestedTicket = useRef(0);
   const pendingNotebooks = useRef(new Map<string, PendingNotebook>());
   const pendingIntros = useRef(new Map<string, PendingIntro>());
+  const pendingLibrary = useRef<PendingLibrary | null>(null);
   const notebookWrites = useRef(new Map<string, Promise<void>>());
   const openingEpoch = useRef(0);
   const flushRef = useRef<(keep?: boolean) => Promise<void>>(async () => undefined);
@@ -358,6 +372,8 @@ export function Shell() {
     pendingNotebooks.current.clear();
     for (const pending of pendingIntros.current.values()) window.clearTimeout(pending.timer);
     pendingIntros.current.clear();
+    if (pendingLibrary.current !== null) window.clearTimeout(pendingLibrary.current.timer);
+    pendingLibrary.current = null;
   }
 
   function applyNotebookUpdated(id: string, updated: string, folder: number) {
@@ -428,7 +444,12 @@ export function Shell() {
     const introJobs = [...pendingIntros.current.entries()];
     pendingIntros.current.clear();
     for (const [, job] of introJobs) window.clearTimeout(job.timer);
-    if (!api || (jobs.length === 0 && notebookJobs.length === 0 && introJobs.length === 0)) return Promise.resolve();
+    const libraryJob = pendingLibrary.current;
+    pendingLibrary.current = null;
+    if (libraryJob !== null) window.clearTimeout(libraryJob.timer);
+    if (!api || (jobs.length === 0 && notebookJobs.length === 0 && introJobs.length === 0 && libraryJob === null)) {
+      return Promise.resolve();
+    }
     const folder = folderEpoch.current;
     const writes: Promise<unknown>[] = [];
     for (const [key, job] of jobs) {
@@ -444,6 +465,10 @@ export function Shell() {
       if (patch !== null) writes.push(saveNotebook(id, patch, folder));
     }
     for (const [id, job] of introJobs) writes.push(saveIntro(id, job.doc, folder));
+    if (libraryJob !== null) {
+      const patch = libraryPatch(libraryJob);
+      if (patch !== null) writes.push(saveLibrary(patch));
+    }
     return Promise.all(writes).then(
       () => undefined,
       () => undefined,
@@ -569,31 +594,53 @@ export function Shell() {
     scheduleNotebook(id, { numbering });
   }
 
-  // The summary takes the statement settings at once, so the heads can show them before the write returns.
-  function applyStatements(id: string, statements: StatementNumbering) {
-    setNotebooks((current) => {
-      const index = current.findIndex((notebook) => notebook.id === id);
-      if (index < 0) return current;
-      const notebook = current[index];
-      if (notebook === undefined || notebook.statements === statements) return current;
-      const next = current.slice();
-      next[index] = { ...notebook, statements };
-      return next;
-    });
-    scheduleNotebook(id, { statements });
+  function libraryPatch(pending: PendingLibrary): WorkspaceSettingsPatch | null {
+    const patch: WorkspaceSettingsPatch = {};
+    if (pending.statements !== undefined) patch.statements = pending.statements;
+    if (pending.notation !== undefined) patch.notation = pending.notation;
+    if (patch.statements === undefined && patch.notation === undefined) return null;
+    return patch;
   }
 
-  function applyNotation(id: string, notation: NotebookNotation) {
-    setNotebooks((current) => {
-      const index = current.findIndex((notebook) => notebook.id === id);
-      if (index < 0) return current;
-      const notebook = current[index];
-      if (notebook === undefined || notebook.notation === notation) return current;
-      const next = current.slice();
-      next[index] = { ...notebook, notation };
-      return next;
-    });
-    scheduleNotebook(id, { notation });
+  function saveLibrary(patch: WorkspaceSettingsPatch): Promise<void> {
+    const api = window.workspace;
+    if (!api) return Promise.resolve();
+    return api.updateSettings(patch).then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+
+  // The window takes the workspace value at once, so every notebook can show it before the write returns.
+  function scheduleLibrary(patch: WorkspaceSettingsPatch) {
+    const existing = pendingLibrary.current;
+    if (existing !== null) window.clearTimeout(existing.timer);
+    const folder = folderEpoch.current;
+    const timer = window.setTimeout(() => {
+      if (folderEpoch.current !== folder) {
+        if (pendingLibrary.current?.timer === timer) pendingLibrary.current = null;
+        return;
+      }
+      const current = pendingLibrary.current;
+      if (current === null || current.timer !== timer) return;
+      pendingLibrary.current = null;
+      const next = libraryPatch(current);
+      if (next === null) return;
+      void saveLibrary(next);
+    }, writeDelay);
+    pendingLibrary.current = {
+      statements: patch.statements !== undefined ? patch.statements : existing?.statements,
+      notation: patch.notation !== undefined ? patch.notation : existing?.notation,
+      timer,
+    };
+  }
+
+  function applyLibrary(patch: WorkspaceSettingsPatch) {
+    setLibrary((current) => ({
+      statements: patch.statements ?? current.statements,
+      notation: patch.notation ?? current.notation,
+    }));
+    scheduleLibrary(patch);
   }
 
   function show(page: PageRef, where: OpenWhere) {
@@ -637,6 +684,15 @@ export function Shell() {
       setBodies(new Map());
       setIntros(new Map());
       setOpening(null);
+      const folder = folderEpoch.current;
+      try {
+        const settings = await api.readSettings();
+        if (folderEpoch.current !== folder) return;
+        setLibrary(settings);
+      } catch {
+        if (folderEpoch.current !== folder) return;
+        setLibrary({ statements: defaultStatementNumbering(), notation: defaultNotation() });
+      }
     } catch {
       return;
     }
@@ -856,6 +912,19 @@ export function Shell() {
     const api = window.workspace;
     if (!api) return;
     const folder = folderEpoch.current;
+    void api.readSettings().then(
+      (next) => {
+        if (folderEpoch.current !== folder) return;
+        setLibrary(next);
+      },
+      () => undefined,
+    );
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    const folder = folderEpoch.current;
     const epoch = notebooksEpoch.current;
     let cancelled = false;
     void api.listNotebooks().then(
@@ -1027,9 +1096,13 @@ export function Shell() {
     activeNotebookId === null ? undefined : notebooks.find((notebook) => notebook.id === activeNotebookId);
   const bookStyle = notebookSummary?.style ?? "mathematics";
   const numbering = notebookSummary?.numbering ?? defaultNumbering();
-  const statementSettings = notebookSummary?.statements ?? defaultStatementNumbering();
-  const notation = notebookSummary?.notation ?? defaultNotation();
+  // Statements, environments, and macros are the workspace's, so every notebook uses them.
+  // A notebook may still store its own. This stage does not apply them.
+  // How a notebook would replace the workspace value is not decided.
+  const statementSettings = library.statements;
+  const notation = library.notation;
   bindCustomLabels(notation.environments);
+  bindStatementWords(notation.words);
   bindFormLabels(notation.forms);
   setFormulaMacros(macroPreface(notation.macros));
   const kinds = useMemo(() => statementKindSet(notation.environments), [notation]);
@@ -1110,7 +1183,18 @@ export function Shell() {
       />
     );
   } else if (location.kind === "settings") {
-    column = <SettingsView />;
+    column = (
+      <SettingsView
+        statements={statementSettings}
+        notation={notation}
+        onStatements={(next) => {
+          applyLibrary({ statements: next });
+        }}
+        onNotation={(next) => {
+          applyLibrary({ notation: next });
+        }}
+      />
+    );
   } else if (location.kind === "notebook") {
     const notebookId = location.notebookId;
     column = (
@@ -1141,17 +1225,9 @@ export function Shell() {
         title={notebookSummary?.title ?? ""}
         style={bookStyle}
         settings={numbering}
-        statements={statementSettings}
-        notation={notation}
         tree={drawn?.tree ?? []}
         onSettings={(next) => {
           applyNumbering(notebookId, next);
-        }}
-        onStatements={(next) => {
-          applyStatements(notebookId, next);
-        }}
-        onNotation={(next) => {
-          applyNotation(notebookId, next);
         }}
         onDelete={() => {
           void deleteNotebook(notebookId);

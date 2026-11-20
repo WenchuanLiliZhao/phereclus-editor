@@ -1,0 +1,29 @@
+{
+  "statements": {
+    "theorem": {
+      "relation": "page"
+    },
+    "definition": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "lemma": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "axiom": {
+      "relation": "book"
+    }
+  },
+  "notation": {
+    "words": {
+      "theorem": "Theorem",
+      "definition": "Definition",
+      "lemma": "Lemma",
+      "axiom": "Axiom"
+    },
+    "environments": [],
+    "forms": [],
+    "macros": []
+  }
+}

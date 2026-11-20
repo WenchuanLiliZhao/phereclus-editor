@@ -6,6 +6,8 @@
 export {
   defaultNumbering,
   defaultStatementNumbering,
+  isStatementKind,
+  legacyOwn,
   numberStatements,
   numberTree,
   parseBookStyle,

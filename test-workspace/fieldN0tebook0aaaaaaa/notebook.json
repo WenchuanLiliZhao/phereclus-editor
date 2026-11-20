@@ -39,18 +39,5 @@
       }
     ],
     "unnumbered": []
-  },
-  "statements": {
-    "within": 2,
-    "theorem": {
-      "relation": "own"
-    },
-    "definition": {
-      "relation": "own"
-    },
-    "lemma": {
-      "relation": "share",
-      "with": "theorem"
-    }
   }
 }

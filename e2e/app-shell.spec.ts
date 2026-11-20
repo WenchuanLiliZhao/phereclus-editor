@@ -1367,7 +1367,7 @@ test("a new notebook opens on its own page, and its title is written there", asy
   }
 });
 
-test("Settings has an entry and an empty view", async () => {
+test("Settings holds the statements, environments, marks, and macros of the folder", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
@@ -1378,6 +1378,23 @@ test("Settings has an entry and an empty view", async () => {
     await expect(tab).toBeVisible();
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(window.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(window.getByText("Statements", { exact: true })).toBeVisible();
+    await expect(window.getByText("Environments", { exact: true })).toBeVisible();
+    await expect(window.getByText("Marks", { exact: true })).toBeVisible();
+    await expect(window.getByText("Macros", { exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Within", exact: true })).toHaveCount(0);
+    await expect(window.getByRole("button", { name: "Theorem counter", exact: true })).toHaveText("Within the page");
+    await expect(window.getByRole("button", { name: "Axiom counter", exact: true })).toHaveText("Through the book");
+    await expect(
+      window.getByText("Theorem 1.2.1, Lemma 1.2.2, Definition 1.2.3, Axiom 1", { exact: true }),
+    ).toBeVisible();
+    await window.getByRole("button", { name: "Lemma counter", exact: true }).click();
+    await window.getByRole("menuitemradio", { name: "Under the previous statement", exact: true }).click();
+    await expect(window.getByText("Theorem 1.2.1, Lemma 1.2.1.1, Definition 1.2.2, Axiom 1", { exact: true })).toBeVisible();
+    await window.getByRole("textbox", { name: "Axiom word", exact: true }).fill("Postulate");
+    await expect.poll(async () => readFile(join(folder, "settings.json"), "utf8")).toContain('"axiom": "Postulate"');
+    await window.getByRole("button", { name: "New statement", exact: true }).click();
+    await expect.poll(async () => readFile(join(folder, "settings.json"), "utf8")).toContain('"id": "statement"');
   } finally {
     await app?.close();
   }

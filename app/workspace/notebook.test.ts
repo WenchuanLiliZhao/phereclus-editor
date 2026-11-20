@@ -44,19 +44,28 @@ const fieldNotes = `{
     "unnumbered": []
   },
   "statements": {
-    "within": null,
     "theorem": {
-      "relation": "own"
+      "relation": "page"
     },
     "definition": {
-      "relation": "own"
+      "relation": "share",
+      "with": "theorem"
     },
     "lemma": {
       "relation": "share",
       "with": "theorem"
+    },
+    "axiom": {
+      "relation": "book"
     }
   },
   "notation": {
+    "words": {
+      "theorem": "Theorem",
+      "definition": "Definition",
+      "lemma": "Lemma",
+      "axiom": "Axiom"
+    },
     "environments": [],
     "forms": [],
     "macros": []
@@ -230,24 +239,49 @@ describe("notebook metadata", () => {
     expect(created.numbering).toEqual(numbering);
   });
 
-  test("writes own, share, and sub counters in that key order", () => {
+  test("writes page, sub, share, and book counters in that key order", () => {
     const created = newNotebook(earlier);
     const text = formatNotebook({
       ...created,
       statements: {
-        within: 0,
-        theorem: { relation: "own" },
-        definition: { relation: "sub", of: "theorem" },
+        theorem: { relation: "page" },
+        definition: { relation: "sub" },
         lemma: { relation: "share", with: "theorem" },
+        axiom: { relation: "book" },
       },
     });
     const stored = JSON.parse(text) as {
-      statements: { theorem: object; definition: object; lemma: object };
+      statements: { theorem: object; definition: object; lemma: object; axiom: object };
     };
-    expect(Object.keys(stored.statements)).toEqual(["within", "theorem", "definition", "lemma"]);
+    expect(Object.keys(stored.statements)).toEqual(["theorem", "definition", "lemma", "axiom"]);
     expect(Object.keys(stored.statements.theorem)).toEqual(["relation"]);
-    expect(Object.keys(stored.statements.definition)).toEqual(["relation", "of"]);
+    expect(Object.keys(stored.statements.definition)).toEqual(["relation"]);
     expect(Object.keys(stored.statements.lemma)).toEqual(["relation", "with"]);
+    expect(Object.keys(stored.statements.axiom)).toEqual(["relation"]);
+  });
+
+  test("reads an own counter of an older file by the within it stored", () => {
+    const created = newNotebook(earlier);
+    const old = JSON.parse(formatNotebook(created)) as Record<string, unknown>;
+    const meta = parseNotebook(
+      JSON.stringify({
+        ...old,
+        statements: {
+          within: null,
+          theorem: { relation: "own" },
+          definition: { relation: "own" },
+          lemma: { relation: "share", with: "theorem" },
+        },
+        notation: {
+          environments: [{ id: "remark", label: "Remark", description: "", counter: { relation: "own" } }],
+          macros: [],
+        },
+      }),
+    );
+    expect(meta.statements.theorem).toEqual({ relation: "book" });
+    expect(meta.statements.definition).toEqual({ relation: "book" });
+    expect(meta.statements.axiom).toEqual({ relation: "book" });
+    expect(meta.notation.environments[0]?.counter).toEqual({ relation: "book" });
   });
 
   test("rejects a text that is not a notebook", () => {

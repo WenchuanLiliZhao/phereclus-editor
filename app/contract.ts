@@ -26,6 +26,9 @@ export const INTRO_FILE = "intro.json";
 /** The sidebar of a notebook, beside its node directories. */
 export const SIDEBAR_FILE = "sidebar.json";
 
+/** The settings of the opened folder, beside the notebook directories. */
+export const SETTINGS_FILE = "settings.json";
+
 /** The document file version this editor writes. */
 export const BODY_VERSION = 1;
 
@@ -114,6 +117,20 @@ export type NotebookMeta = {
 export type NotebookPatch = Partial<Pick<NotebookMeta, "title" | "style" | "numbering" | "statements" | "notation">>;
 
 /**
+ * Statements, environments, and macros for every notebook in the opened folder.
+ * Marks are preset and are not stored. A notebook may still carry the same two
+ * keys. This stage does not apply those keys. How a notebook would replace this
+ * value is left open.
+ */
+export type WorkspaceSettings = {
+  statements: StatementNumbering;
+  notation: NotebookNotation;
+};
+
+/** The fields of the folder settings a person may change. */
+export type WorkspaceSettingsPatch = Partial<WorkspaceSettings>;
+
+/**
  * One notebook as the home lists it. A notebook whose file cannot be read is
  * listed with an empty title, empty instants, the mathematics style, the
  * default numbering, and the default statement settings.
@@ -140,6 +157,9 @@ export type WorkspaceApi = {
   openFolder(): Promise<readonly NotebookSummary[] | null>;
   onOpenFolderRequest(listener: () => void): () => void;
   listNotebooks(): Promise<readonly NotebookSummary[]>;
+  /** The folder settings. A missing file is the default. No open folder is the default. */
+  readSettings(): Promise<WorkspaceSettings>;
+  updateSettings(patch: WorkspaceSettingsPatch): Promise<WorkspaceSettings>;
   createNotebook(title: string): Promise<CreatedNotebook>;
   updateNotebook(notebookId: string, patch: NotebookPatch): Promise<NotebookSummary>;
   readIntro(notebookId: string): Promise<BodyFile>;
@@ -160,6 +180,8 @@ export type WorkspaceApi = {
 export const workspaceChannels = {
   openFolder: "workspace:open-folder",
   listNotebooks: "workspace:list-notebooks",
+  readSettings: "workspace:read-settings",
+  updateSettings: "workspace:update-settings",
   createNotebook: "workspace:create-notebook",
   updateNotebook: "workspace:update-notebook",
   readIntro: "workspace:read-intro",

@@ -77,6 +77,7 @@ const statementLabels: Record<StatementKind, string> = {
   theorem: "Theorem",
   definition: "Definition",
   lemma: "Lemma",
+  axiom: "Axiom",
 };
 
 function formatStatementNumber(number: StatementNumber): string {
@@ -87,7 +88,7 @@ function formatStatementNumber(number: StatementNumber): string {
 }
 
 function statementLabel(kind: string): string {
-  if (kind === "theorem" || kind === "definition" || kind === "lemma") return statementLabels[kind];
+  if (kind === "theorem" || kind === "definition" || kind === "lemma" || kind === "axiom") return statementLabels[kind];
   return kind;
 }
 

@@ -8,6 +8,8 @@ import { defaultStatementNumbering, numberStatements } from "../numbering/index.
 import {
   bindCustomLabels,
   bindFormLabels,
+  bindStatementWords,
+  defaultStatementWords,
   environmentWord,
   formWord,
   macroPreface,
@@ -35,7 +37,8 @@ describe("parseNotation", () => {
         ],
       }),
     ).toEqual({
-      environments: [{ id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "own" } }],
+      words: defaultStatementWords(),
+      environments: [{ id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "share", with: "theorem" } }],
       forms: [],
       macros: [{ name: "R", arguments: 0, definition: "\\mathbb{R}", description: "The reals." }],
     });
@@ -52,6 +55,7 @@ describe("parseNotation", () => {
         ],
       }),
     ).toEqual({
+      words: defaultStatementWords(),
       environments: [],
       forms: [{ id: "remark", label: "Remark", description: "A note." }],
       macros: [],
@@ -77,6 +81,7 @@ describe("macroPreface", () => {
         macros: [{ name: "norm", definition: "\\lVert #1 \\rVert", description: "A norm." }],
       }),
     ).toEqual({
+      words: defaultStatementWords(),
       environments: [],
       forms: [],
       macros: [{ name: "norm", arguments: 1, definition: "\\lVert #1 \\rVert", description: "A norm." }],
@@ -85,9 +90,9 @@ describe("macroPreface", () => {
 });
 
 describe("a custom environment", () => {
-  test("numbers on its own register, and its word is the label", () => {
+  test("shares theorem's register when no counter is stored, and its word is the label", () => {
     const environments = [
-      { id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "own" as const } },
+      { id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "share" as const, with: "theorem" } },
     ];
     expect(statementKindSet(environments).has("proposition")).toBe(true);
     expect(statementKindSet(environments).has("theorem")).toBe(true);
@@ -101,14 +106,44 @@ describe("a custom environment", () => {
       defaultStatementNumbering(),
     );
     expect(numbers.get("p1")?.parts).toEqual([1]);
-    expect(numbers.get("t1")?.parts).toEqual([1]);
-    expect(numbers.get("p2")?.parts).toEqual([2]);
+    expect(numbers.get("t1")?.parts).toEqual([2]);
+    expect(numbers.get("p2")?.parts).toEqual([3]);
     expect(environmentWord("proposition")).toBe("");
     bindCustomLabels(environments);
     expect(environmentWord("proposition")).toBe("Proposition");
     expect(environmentWord("theorem")).toBe("Theorem");
     expect(environmentWord("note")).toBe("");
     bindCustomLabels([]);
+    bindStatementWords({ ...defaultStatementWords(), theorem: "Satz" });
+    expect(environmentWord("theorem")).toBe("Satz");
+    bindStatementWords(defaultStatementWords());
+    expect(environmentWord("theorem")).toBe("Theorem");
+    expect(
+      parseNotation({
+        environments: [],
+        macros: [],
+        words: { theorem: " Satz ", definition: " ", lemma: 1 },
+      })?.words,
+    ).toEqual({ ...defaultStatementWords(), theorem: "Satz" });
+    expect(environmentWord("axiom")).toBe("Axiom");
+  });
+
+  test("reads an own counter as the caller says, and a book or page counter as stored", () => {
+    const stored = {
+      environments: [
+        { id: "remark", label: "Remark", description: "", counter: { relation: "own" } },
+        { id: "claim", label: "Claim", description: "", counter: { relation: "book" } },
+      ],
+      macros: [],
+    };
+    expect(parseNotation(stored)?.environments.map((item) => item.counter)).toEqual([
+      { relation: "page" },
+      { relation: "book" },
+    ]);
+    expect(parseNotation(stored, "book")?.environments.map((item) => item.counter)).toEqual([
+      { relation: "book" },
+      { relation: "book" },
+    ]);
   });
 
   test("shares a register with theorem, and counts a sub under it", () => {
@@ -123,7 +158,7 @@ describe("a custom environment", () => {
       undefined,
       [
         { id: "proposition", counter: { relation: "share", with: "theorem" } },
-        { id: "corollary", counter: { relation: "sub", of: "theorem" } },
+        { id: "corollary", counter: { relation: "sub" } },
       ],
     );
     expect(numbers.get("t1")?.parts).toEqual([1]);

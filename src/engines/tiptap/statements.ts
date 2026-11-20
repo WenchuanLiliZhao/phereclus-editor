@@ -18,7 +18,7 @@ export { publishStatementTargets, readStatementTargets } from "../../blocks/stat
 function isKind(value: unknown, allowed?: ReadonlySet<string>): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
   if (allowed) return allowed.has(value);
-  return value === "theorem" || value === "definition" || value === "lemma";
+  return value === "theorem" || value === "definition" || value === "lemma" || value === "axiom";
 }
 
 function runsOf(node: DocNode): { name: NameRun[]; nameText: string } {

@@ -153,7 +153,7 @@ describe("statementOccurrences", () => {
       ],
     };
     const allowed = statementKindSet([
-      { id: "proposition", label: "Proposition", description: "", counter: { relation: "own" } },
+      { id: "proposition", label: "Proposition", description: "", counter: { relation: "page" } },
     ]);
     expect(statementOccurrences(doc, allowed).map((item) => item.id)).toEqual(["p1", "t1"]);
     expect(statementOccurrences(doc).map((item) => item.id)).toEqual(["t1"]);
@@ -163,7 +163,7 @@ describe("statementOccurrences", () => {
 describe("insertStatement", () => {
   test("inserts a custom environment when the notebook allows that kind", () => {
     const allowed = statementKindSet([
-      { id: "proposition", label: "Proposition", description: "", counter: { relation: "own" } },
+      { id: "proposition", label: "Proposition", description: "", counter: { relation: "page" } },
     ]);
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     expect(insertStatement(editor, "proposition")).toBeNull();

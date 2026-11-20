@@ -15,6 +15,8 @@ const api: WorkspaceApi = {
     };
   },
   listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),
+  readSettings: () => ipcRenderer.invoke(workspaceChannels.readSettings),
+  updateSettings: (patch) => ipcRenderer.invoke(workspaceChannels.updateSettings, patch),
   createNotebook: (title) => ipcRenderer.invoke(workspaceChannels.createNotebook, title),
   updateNotebook: (notebookId, patch) =>
     ipcRenderer.invoke(workspaceChannels.updateNotebook, notebookId, patch),

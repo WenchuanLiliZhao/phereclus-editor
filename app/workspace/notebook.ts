@@ -8,6 +8,7 @@ import type { StatementCounter } from "../../src/numbering/index.ts";
 import {
   defaultNumbering,
   defaultStatementNumbering,
+  legacyOwn,
   parseBookStyle,
   parseNumbering,
   parseStatementNumbering,
@@ -30,10 +31,9 @@ function invalidNotation(): never {
   throw new Error("Invalid notation.");
 }
 
-function formatCounter(counter: StatementCounter): { relation: string; with?: string; of?: string } {
+function formatCounter(counter: StatementCounter): { relation: string; with?: string } {
   if (counter.relation === "share") return { relation: "share", with: counter.with };
-  if (counter.relation === "sub") return { relation: "sub", of: counter.of };
-  return { relation: "own" };
+  return { relation: counter.relation };
 }
 
 function instant(now: Date): IsoInstant {
@@ -130,7 +130,8 @@ export function parseNotebook(text: string): NotebookMeta {
   }
   const numbering = parseNumbering(record.numbering);
   const statements = parseStatementNumbering(record.statements);
-  const notation = record.notation === undefined ? defaultNotation() : parseNotation(record.notation);
+  const notation =
+    record.notation === undefined ? defaultNotation() : parseNotation(record.notation, legacyOwn(record.statements));
   return {
     title: record.title,
     created: record.created,
@@ -145,6 +146,8 @@ export function parseNotebook(text: string): NotebookMeta {
 /**
  * The text of a notebook file, with a trailing newline.
  * The keys are title, created, updated, style, numbering, statements, and notation, in that order.
+ * `statements` and `notation` stay on the file so a later stage can decide how a notebook
+ * replaces the folder settings. This stage does not apply them.
  */
 export function formatNotebook(meta: NotebookMeta): string {
   return (
@@ -173,12 +176,18 @@ export function formatNotebook(meta: NotebookMeta): string {
           unnumbered: meta.numbering.unnumbered,
         },
         statements: {
-          within: meta.statements.within,
           theorem: formatCounter(meta.statements.theorem),
           definition: formatCounter(meta.statements.definition),
           lemma: formatCounter(meta.statements.lemma),
+          axiom: formatCounter(meta.statements.axiom),
         },
         notation: {
+          words: {
+            theorem: meta.notation.words.theorem,
+            definition: meta.notation.words.definition,
+            lemma: meta.notation.words.lemma,
+            axiom: meta.notation.words.axiom,
+          },
           environments: meta.notation.environments.map((item) => ({
             id: item.id,
             label: item.label,
