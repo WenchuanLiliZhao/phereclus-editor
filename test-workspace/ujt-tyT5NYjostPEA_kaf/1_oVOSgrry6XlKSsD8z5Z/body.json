@@ -18,7 +18,7 @@
           },
           {
             "type": "text",
-            "text": " be a time interval, and let "
+            "text": " be an open time interval, and let "
           },
           {
             "type": "inlineMath",
@@ -91,7 +91,7 @@
       {
         "type": "blockMath",
         "attrs": {
-          "latex": "\\mathbf r(t) = \\Tuple{r_x(t), r_y(t), r_{z}(t)}."
+          "latex": "\\mathbf r(t) = \\Tuple{r_x(t), r_y(t), r_{z}(t)} \\quad \\mathrm{(m)}."
         }
       },
       {
@@ -179,6 +179,49 @@
           {
             "type": "text",
             "text": "."
+          }
+        ]
+      },
+      {
+        "type": "blockMath",
+        "attrs": {
+          "latex": "\\mathbf v(t) = \\mathbf r'(t) = \\lim_{\\delta \\to 0} \\frac{\\mathbf r(t + \\delta) - \\mathbf r(t)}{\\delta} \\quad \\mathrm{(m/sec)}."
+        }
+      },
+      {
+        "type": "statement",
+        "attrs": {
+          "kind": "theorem",
+          "id": "m8bSeQqcjgqi-1qd3dnuP"
+        },
+        "content": [
+          {
+            "type": "statementName"
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "The distance traveled of the particle on "
+              },
+              {
+                "type": "inlineMath",
+                "attrs": {
+                  "latex": "[t_1, t_2]"
+                }
+              },
+              {
+                "type": "text",
+                "text": " is the integral"
+              }
+            ]
+          },
+          {
+            "type": "blockMath",
+            "attrs": {
+              "latex": "s = \\int_{t_1}^{t_2} |\\mathbf v (t)| \\, \\mathrm{d} t \\quad \\mathrm{(m)}."
+            }
           }
         ]
       },

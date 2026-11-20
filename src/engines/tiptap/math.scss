@@ -14,10 +14,8 @@
   text-indent: 0;
 }
 
-/* A short formula is shorter than a line of the reading. The view writes
-   padding above and below the ink, half of that spare room on each side.
-   The formula is not given the leading of a paragraph. The source, when it
-   is open, stands under this box and is not inside the padding. */
+/* The source, when it is open, stands under this box. The skip above and below
+   the formula is the sheet's, not written here. */
 
 .block-math-inner {
   text-align: center;
@@ -30,12 +28,17 @@
 .tiptap-mathematics-render mjx-container[display="true"] {
   overflow: auto clip;
   margin: 0;
-  /* Departs from the spec. The display skip is one em, held as padding, so ink standing above or below the formula is not cut away. This display takes one step of space on each side, so the ink is not cut and the formula stays centered. A display inside the spec would keep the skip of one em. */
-  padding-block: var(--sp-2);
-  /* The reading's leading would leave a strut around the formula. The box is the formula's own height and depth. */
+  /* One em above and below the ink, and none at the sides. The reading's leading would leave a strut around the formula. The box is the formula's own height and depth. */
+  padding: 1em 0;
   line-height: 0;
   text-align: center;
   text-indent: 0;
+}
+
+/* An empty block has no formula box. It keeps the same padding. */
+
+.tiptap-mathematics-render[data-type="block-math"][data-empty="true"] {
+  padding: 1em 0;
 }
 
 .tiptap-mathematics-render mjx-utext {
