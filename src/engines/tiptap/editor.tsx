@@ -700,6 +700,7 @@ export function TiptapEditor({
           session={session}
           source={source}
           error={error}
+          macros={notation.macros}
           onSource={onSource}
           onLeave={closeField}
         />

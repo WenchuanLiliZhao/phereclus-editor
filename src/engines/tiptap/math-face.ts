@@ -83,6 +83,39 @@ export function setFormulaMacros(source: string): void {
   preface = source;
 }
 
+/** A command or an environment the formula face already knows. */
+export type FormulaName = { readonly name: string };
+
+type NamedMap = { map?: Map<string, unknown> };
+type Configured = { _configuration?: Iterable<{ item: NamedMap }> };
+
+let catalog: { commands: FormulaName[]; environments: FormulaName[] } | null = null;
+
+function listed(handler: Configured | undefined): FormulaName[] {
+  const names = new Set<string>();
+  for (const entry of handler?._configuration ?? []) {
+    for (const name of entry.item.map?.keys() ?? []) {
+      if (/^[A-Za-z]+$/.test(name)) names.add(name);
+    }
+  }
+  return [...names].sort().map((name) => ({ name }));
+}
+
+/**
+ * The commands and the environments the loaded TeX packages define.
+ * A macro this folder adds is not among them. The caller supplies those.
+ */
+export function formulaCatalog(): { commands: readonly FormulaName[]; environments: readonly FormulaName[] } {
+  if (catalog) return catalog;
+  engine();
+  const handlers = tex?.parseOptions.handlers as { get(name: string): Configured | undefined } | undefined;
+  catalog = {
+    commands: listed(handlers?.get("macro")),
+    environments: listed(handlers?.get("environment")),
+  };
+  return catalog;
+}
+
 function prepared(latex: string): string {
   return preface === "" ? latex : `${preface}${latex}`;
 }

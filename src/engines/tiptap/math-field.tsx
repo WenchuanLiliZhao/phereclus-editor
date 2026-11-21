@@ -5,10 +5,23 @@
  * field takes space in the reading. The block stops the field's keys.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 import styles from "./math-field.module.scss";
+import {
+  applySuggestion,
+  closingPair,
+  commandPool,
+  environmentPool,
+  overtypeCloser,
+  pairBackspace,
+  stemAt,
+  suggestions,
+  type CompletionMacro,
+  type Suggestion,
+} from "./math-complete.ts";
+import { formulaCatalog } from "./math-face.ts";
 import { UNREADABLE, type MathLeave } from "./math.ts";
 import { texTokens, type TexKind } from "./tex-source.ts";
 
@@ -97,11 +110,59 @@ function gapOf(node: HTMLElement): number {
   return Number.isFinite(parsed) ? parsed : 4;
 }
 
+function SuggestList({
+  joined,
+  command,
+  items,
+  lit,
+  onTake,
+}: {
+  joined: boolean;
+  command: boolean;
+  items: readonly Suggestion[];
+  lit: number;
+  onTake: (item: Suggestion) => void;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    listRef.current?.querySelector("[data-active='true']")?.scrollIntoView({ block: "nearest" });
+  }, [lit, items]);
+  if (items.length === 0) return null;
+  return (
+    // The suggestion list is not the package dropdown. The field keeps the caret, and Tab and Enter accept a row while the list is open.
+    <div
+      ref={listRef}
+      id="math-suggest"
+      className={joined ? styles.suggestJoined : styles.suggestApart}
+      role="listbox"
+      aria-label="Formula suggestions"
+    >
+      {items.map((item, index) => (
+        <button
+          key={`${item.custom ? "macro" : "command"}-${item.name}`}
+          type="button"
+          role="option"
+          id={`math-suggest-${index}`}
+          className={styles.suggestRow}
+          data-active={index === lit ? "true" : undefined}
+          aria-selected={index === lit}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onTake(item)}
+        >
+          <span className={styles.suggestName}>{command ? `\\${item.name}` : item.name}</span>
+          {item.detail !== "" ? <span className={styles.suggestDetail}>{item.detail}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function MathSource({
   editor,
   session,
   source,
   error,
+  macros,
   onSource,
   onLeave,
 }: {
@@ -109,15 +170,49 @@ export function MathSource({
   session: MathSession;
   source: string;
   error: boolean;
+  macros: readonly CompletionMacro[];
   onSource: (value: string) => void;
   onLeave: (place: MathLeave) => void;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const pendingCaret = useRef<number | null>(null);
   const [span, setSpan] = useState<Span | null>(null);
+  const [caret, setCaret] = useState(0);
+  const [lit, setLit] = useState(0);
+  const [forced, setForced] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const block = session.kind === "blockMath";
   const label = block ? "Block math" : "Inline math";
   const slot = block ? blockSlot(editor, session.pos) : null;
+  const catalog = useMemo(() => formulaCatalog(), []);
+  const commands = useMemo(() => commandPool(catalog.commands, macros), [catalog, macros]);
+  const environments = useMemo(() => environmentPool(catalog.environments), [catalog]);
+  const stem = stemAt(source, caret);
+  const shown =
+    stem && !dismissed && (stem.prefix.length > 0 || forced)
+      ? suggestions(stem.prefix, stem.kind === "environment" ? environments : commands)
+      : [];
+  const active = shown.length === 0 ? 0 : Math.min(lit, shown.length - 1);
+
+  function commit(next: string, at: number) {
+    if (next === source) {
+      const field = fieldRef.current;
+      field?.setSelectionRange(at, at);
+      setCaret(at);
+      return;
+    }
+    pendingCaret.current = at;
+    onSource(next);
+  }
+
+  function take(item: Suggestion) {
+    if (!stem) return;
+    const next = applySuggestion(source, stem, item);
+    setForced(false);
+    setLit(0);
+    commit(next.source, next.caret);
+  }
 
   useLayoutEffect(() => {
     const field = fieldRef.current;
@@ -126,10 +221,27 @@ export function MathSource({
     field.focus();
     const end = field.value.length;
     field.setSelectionRange(end, end);
+    setCaret(end);
+    setForced(false);
+    setDismissed(false);
+    setLit(0);
   }, [session.pos, session.kind, slot]);
 
   useEffect(() => {
-    if (!block) return;
+    setDismissed(false);
+    setLit(0);
+  }, [stem?.kind, stem?.from, stem?.prefix]);
+
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    const next = pendingCaret.current;
+    if (!field || next === null) return;
+    pendingCaret.current = null;
+    field.setSelectionRange(next, next);
+    setCaret(next);
+  }, [source]);
+
+  useEffect(() => {
     let frame = 0;
     const read = () => {
       const field = fieldRef.current;
@@ -143,6 +255,9 @@ export function MathSource({
       });
     };
     const onSelection = () => {
+      const field = fieldRef.current;
+      if (field && document.activeElement === field) setCaret(field.selectionStart ?? 0);
+      if (!block) return;
       read();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(read);
@@ -191,10 +306,45 @@ export function MathSource({
       scroller?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
     };
-  }, [block, editor, session.pos, error, source]);
+  }, [block, editor, session.pos, error, source, shown.length]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (composing(event)) return;
+    const field = event.currentTarget;
+    const start = field.selectionStart ?? 0;
+    const end = field.selectionEnd ?? 0;
+    const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+    if ((event.metaKey || event.ctrlKey) && event.key === " " && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      setDismissed(false);
+      setForced(true);
+      return;
+    }
+    if (shown.length > 0) {
+      if (event.key === "ArrowDown" && plain) {
+        event.preventDefault();
+        setLit((active + 1) % shown.length);
+        return;
+      }
+      if (event.key === "ArrowUp" && plain) {
+        event.preventDefault();
+        setLit((active - 1 + shown.length) % shown.length);
+        return;
+      }
+      if ((event.key === "Tab" || event.key === "Enter") && plain) {
+        event.preventDefault();
+        const item = shown[active];
+        if (item) take(item);
+        return;
+      }
+      if (event.key === "Escape" && plain) {
+        event.preventDefault();
+        setForced(false);
+        setDismissed(true);
+        setLit(0);
+        return;
+      }
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       onLeave(session.kind === "blockMath" ? "select" : "after");
@@ -215,6 +365,28 @@ export function MathSource({
     if (event.key === "Enter" && session.kind === "inlineMath") {
       event.preventDefault();
       onLeave("after");
+      return;
+    }
+    if (event.key === "Backspace" && plain) {
+      const cleared = pairBackspace(source, start, end);
+      if (cleared) {
+        event.preventDefault();
+        commit(cleared.source, cleared.caret);
+      }
+    }
+    if (event.key.length === 1 && plain) {
+      const wrapped = closingPair(source, start, end, event.key);
+      const stepped = wrapped ?? overtypeCloser(source, start, end, event.key);
+      if (stepped) {
+        event.preventDefault();
+        commit(stepped.source, stepped.caret);
+        return;
+      }
+    }
+    if (event.key === "Tab" && plain) {
+      event.preventDefault();
+      const item = shown[0];
+      if (stem && stem.prefix.length > 0 && item) take(item);
     }
   };
 
@@ -256,6 +428,10 @@ export function MathSource({
             className={styles.blockInput}
             aria-label={label}
             aria-invalid={error || undefined}
+            aria-autocomplete="list"
+            aria-expanded={shown.length > 0}
+            aria-controls={shown.length > 0 ? "math-suggest" : undefined}
+            aria-activedescendant={shown.length > 0 ? `math-suggest-${active}` : undefined}
             data-testid="math-source"
             value={source}
             placeholder="Formula"
@@ -267,6 +443,7 @@ export function MathSource({
           />
         </div>
         {note}
+        <SuggestList joined={false} command={stem?.kind !== "environment"} items={shown} lit={active} onTake={take} />
       </div>,
       slot,
     );
@@ -287,6 +464,10 @@ export function MathSource({
         type="text"
         aria-label={label}
         aria-invalid={error || undefined}
+        aria-autocomplete="list"
+        aria-expanded={shown.length > 0}
+        aria-controls={shown.length > 0 ? "math-suggest" : undefined}
+        aria-activedescendant={shown.length > 0 ? `math-suggest-${active}` : undefined}
         data-testid="math-source"
         value={source}
         placeholder="Formula"
@@ -295,6 +476,7 @@ export function MathSource({
         onBlur={onBlur}
       />
       {note}
+      <SuggestList joined command={stem?.kind !== "environment"} items={shown} lit={active} onTake={take} />
     </div>
   );
 }
