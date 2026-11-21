@@ -1,7 +1,7 @@
 /**
  * The settings of one notebook, and the notation groups the workspace settings draw.
  * The sheet of a notebook holds the numbering of its pages.
- * Statements, environments, marks, and macros are the workspace's. They are drawn
+ * Statements, environments, marks, macros, and the labels of lists are the workspace's. They are drawn
  * here and placed on the workspace settings. A notebook does not replace them.
  * The window owns the saved value.
  */
@@ -23,6 +23,7 @@ import {
   type StatementKind,
   type StatementNumbering,
 } from "../../src/numbering/index.ts";
+import { spellLabel, type ListFont } from "../../src/notation/lists.ts";
 import {
   builtinEnvironments,
   builtinForms,
@@ -50,6 +51,7 @@ function carry(
     environments: patch.environments ?? notation.environments,
     forms: patch.forms ?? notation.forms,
     macros: patch.macros ?? notation.macros,
+    lists: notation.lists,
   };
 }
 
@@ -1001,7 +1003,109 @@ function NotationSettings({
   );
 }
 
-/** Statements, environments, marks, and macros. The workspace settings view places this on its sheet. */
+const LEVEL_NAMES = ["First", "Second", "Third", "Fourth"];
+
+function levelName(index: number): string {
+  return LEVEL_NAMES[index] ?? `Level ${index + 1}`;
+}
+
+const LIST_FONTS: { key: string; label: string; font: ListFont | null }[] = [
+  { key: "text", label: "As the text", font: null },
+  { key: "upright", label: "Upright", font: "upright" },
+  { key: "bold", label: "Bold", font: "bold" },
+  { key: "italic", label: "Italic", font: "italic" },
+];
+
+function ListSettings({
+  notation,
+  onNotation,
+}: {
+  notation: NotebookNotation;
+  onNotation: (next: NotebookNotation) => void;
+}) {
+  const lists = notation.lists;
+
+  function setEnumerate(index: number, patch: { label?: string; font?: ListFont | null }) {
+    onNotation({
+      ...notation,
+      lists: {
+        ...lists,
+        enumerate: lists.enumerate.map((level, place) => (place === index ? { ...level, ...patch } : level)),
+      },
+    });
+  }
+
+  return (
+    <div className={styles.group}>
+      <div className={styles.groupName}>Lists</div>
+      {lists.enumerate.map((level, index) => (
+        <EnumerateLevelRow
+          key={`enumerate-${index}`}
+          name={levelName(index)}
+          label={level.label}
+          font={level.font}
+          onLabel={(label) => setEnumerate(index, { label })}
+          onFont={(font) => setEnumerate(index, { font })}
+        />
+      ))}
+    </div>
+  );
+}
+
+function EnumerateLevelRow({
+  name,
+  label,
+  font,
+  onLabel,
+  onFont,
+}: {
+  name: string;
+  label: string;
+  font: ListFont | null;
+  onLabel: (label: string) => void;
+  onFont: (font: ListFont | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = LIST_FONTS.find((row) => row.font === font)?.label ?? "As the text";
+  return (
+    <div className={styles.entry}>
+      {/* Departs from the spec. The package exports no text field, so this control is native. A rule inside the spec would use a control the package exports. */}
+      <input
+        className={styles.text}
+        type="text"
+        aria-label={`Enumerate ${name} label`}
+        value={draft ?? label}
+        onChange={(event) => {
+          const value = event.target.value.trim();
+          if (value === "") {
+            setDraft(event.target.value);
+            return;
+          }
+          setDraft(null);
+          if (value !== label) onLabel(value);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      <Dropdown
+        size="medium"
+        items={LIST_FONTS.map((row) => ({
+          key: row.key,
+          label: row.label,
+          selected: row.font === font,
+          onSelect: () => onFont(row.font),
+        }))}
+        trigger={
+          <Button type="button" variant="outlined" size="medium" aria-label={`Enumerate ${name} font`}>
+            {shown}
+          </Button>
+        }
+      />
+      <div className={styles.line}>{[1, 2, 3].map((value) => spellLabel(draft?.trim() || label, value)).join(" ")}</div>
+    </div>
+  );
+}
+
+/** Statements, environments, marks, macros, and the labels of ordered lists. The workspace settings view places this on its sheet. */
 export function WorkspaceNotationSettings({
   statements,
   notation,
@@ -1021,6 +1125,7 @@ export function WorkspaceNotationSettings({
         onStatements={onStatements}
         onNotation={onNotation}
       />
+      <ListSettings notation={notation} onNotation={onNotation} />
       <EnvironmentSettings notation={notation} onNotation={onNotation} />
       <MarkSettings />
       <NotationSettings notation={notation} onNotation={onNotation} />

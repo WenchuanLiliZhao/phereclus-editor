@@ -3,7 +3,8 @@
  * A paragraph stores `opens` only when it is true, so a body that never
  * opened a paragraph is not rewritten. A statement stores `aliases` only
  * when the list is not empty. A block stores `comments` only when the list
- * is not empty.
+ * is not empty. A list stores a label, a face, or a continuation only when
+ * one is set.
  */
 
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -33,6 +34,13 @@ function storedNode(node: JSONContent): JSONContent {
     const comments = commentStrings(attrs.comments);
     if (comments.length === 0) delete attrs.comments;
     else attrs.comments = comments;
+  }
+  if (next.type === "orderedList" || next.type === "bulletList" || next.type === "listItem") {
+    if (attrs.label == null) delete attrs.label;
+  }
+  if (next.type === "orderedList") {
+    if (attrs.font == null) delete attrs.font;
+    if (attrs.resume !== true) delete attrs.resume;
   }
   if (Object.keys(attrs).length === 0) delete next.attrs;
   else next.attrs = attrs;

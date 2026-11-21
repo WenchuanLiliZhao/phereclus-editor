@@ -6,11 +6,12 @@
  * A statement added here can be referenced, and it has a counter.
  * An environment is unnumbered. Proof is preset. One added here is a `form`.
  * qedstep and qed are preset marks in the text. They are not stored, and they are not macros.
- * The opened folder stores one notation for every notebook. A notebook file may still
- * carry the same shape. This stage does not apply that copy.
+ * The opened folder stores one notation for every notebook, and with it the labels of its lists.
+ * A notebook file may still carry the same shape. This stage does not apply that copy.
  */
 
 import type { StatementCounter, StatementKind } from "../numbering/settings.ts";
+import { defaultListLabels, parseListLabels, type ListLabels } from "./lists.ts";
 
 /** A statement the mathematics style already numbers. */
 export type BuiltinEnvironment = {
@@ -57,12 +58,13 @@ export type StatementWords = {
   readonly axiom: string;
 };
 
-/** The statements this notebook adds, the words of the preset statements, the environments it adds, and the macros stored with it. */
+/** The statements this notebook adds, the words of the preset statements, the environments it adds, the macros stored with it, and the labels of its lists. */
 export type NotebookNotation = {
   readonly words: StatementWords;
   readonly environments: readonly CustomEnvironment[];
   readonly forms: readonly NotebookForm[];
   readonly macros: readonly NotebookMacro[];
+  readonly lists: ListLabels;
 };
 
 export const builtinEnvironments: readonly BuiltinEnvironment[] = [
@@ -296,12 +298,12 @@ export function parseNotation(value: unknown, own: "book" | "page" = "page"): No
     seenNames.add(name);
     macros.push({ name, arguments: readArguments(item.arguments, definition), definition, description });
   }
-  return { words: readWords(value.words), environments, forms: readForms(value.forms), macros };
+  return { words: readWords(value.words), environments, forms: readForms(value.forms), macros, lists: parseListLabels(value.lists) };
 }
 
 /** Notation for a notebook that does not store one. Each call returns a new object. */
 export function defaultNotation(): NotebookNotation {
-  return { words: defaultStatementWords(), environments: [], forms: [], macros: [] };
+  return { words: defaultStatementWords(), environments: [], forms: [], macros: [], lists: defaultListLabels() };
 }
 
 function readArguments(value: unknown, definition: string): number {

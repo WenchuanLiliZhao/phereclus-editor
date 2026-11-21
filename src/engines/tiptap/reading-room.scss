@@ -8,3 +8,12 @@
 [data-live-reading] .ProseMirror {
   overflow-anchor: none;
 }
+
+/* An item keeps no margin of its own.
+   A child margin stays inside the item, so it cannot collapse out and read as the item's margin.
+   The outer skip stays on the list. */
+
+[data-live-reading] .ProseMirror :is(ul:not([data-type="taskList"]), ol) > li {
+  display: flow-root;
+  margin: 0;
+}

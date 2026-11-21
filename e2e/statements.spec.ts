@@ -245,6 +245,9 @@ test("the statement body offers block math and does not hold a heading", async (
   await page.keyboard.type("/");
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Itemize" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Theorem" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Proof" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   await page.keyboard.press("Backspace");

@@ -1,7 +1,7 @@
 {
   "title": "Styles",
   "created": "2026-11-16T01:00:00.000Z",
-  "updated": "2026-11-21T01:55:55.898Z",
+  "updated": "2026-11-21T03:55:36.864Z",
   "style": "mathematics",
   "numbering": {
     "enabled": false,
@@ -60,6 +60,22 @@
     },
     "environments": [],
     "forms": [],
-    "macros": []
+    "macros": [],
+    "lists": {
+      "enumerate": [
+        {
+          "label": "1."
+        },
+        {
+          "label": "(a)"
+        },
+        {
+          "label": "i."
+        },
+        {
+          "label": "A."
+        }
+      ]
+    }
   }
 }

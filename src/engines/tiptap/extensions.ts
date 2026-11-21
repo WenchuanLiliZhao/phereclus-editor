@@ -10,6 +10,8 @@ import { BlockMarquee } from "./block-range.ts";
 import { BlockComment } from "./comment.ts";
 import { Subsection } from "./heading.ts";
 import { InlineFocus } from "./inline-focus.ts";
+import { ListMarks } from "./list-marks.ts";
+import { BulletList, ListItem, OrderedList } from "./lists.ts";
 import { BlockMathNode, InlineMathNode, MathPreview, ParagraphOpens } from "./math.ts";
 import { Mention } from "./mention.ts";
 
@@ -18,7 +20,11 @@ const lowlight = createLowlight(common);
 /** Schema shared by the headless adapter and the React editor. */
 export function tiptapExtensions(options?: { nodeViews?: boolean }) {
   return [
-    StarterKit.configure({ codeBlock: false, heading: false }),
+    StarterKit.configure({ codeBlock: false, heading: false, orderedList: false, bulletList: false, listItem: false }),
+    OrderedList,
+    BulletList,
+    ListItem,
+    ListMarks,
     Subsection,
     CodeBlockLowlight.configure({ lowlight }),
     BlockMathNode,

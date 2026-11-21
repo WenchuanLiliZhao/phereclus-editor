@@ -108,6 +108,20 @@ describe("statement shape", () => {
       },
     ],
     [
+      "orderedList label",
+      {
+        type: "orderedList",
+        attrs: { label: "(i)", font: "bold", resume: true, start: 4 },
+        content: [
+          {
+            type: "listItem",
+            attrs: { label: "Note." },
+            content: [{ type: "paragraph" }],
+          },
+        ],
+      },
+    ],
+    [
       "taskList",
       {
         type: "taskList",

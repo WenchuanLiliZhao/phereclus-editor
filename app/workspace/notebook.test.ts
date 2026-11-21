@@ -68,7 +68,23 @@ const fieldNotes = `{
     },
     "environments": [],
     "forms": [],
-    "macros": []
+    "macros": [],
+    "lists": {
+      "enumerate": [
+        {
+          "label": "1."
+        },
+        {
+          "label": "(a)"
+        },
+        {
+          "label": "i."
+        },
+        {
+          "label": "A."
+        }
+      ]
+    }
   }
 }
 `;

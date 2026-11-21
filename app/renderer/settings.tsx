@@ -1,6 +1,6 @@
 /**
  * The settings of the opened folder.
- * Statements, environments, marks, and macros apply to every notebook.
+ * Statements, environments, marks, macros, and the labels of lists apply to every notebook.
  * A notebook does not replace them. How it would is left open.
  */
 

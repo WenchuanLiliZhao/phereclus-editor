@@ -125,12 +125,13 @@
   counter-increment: item;
 }
 
+/* Departs from the spec. The Markup page draws a list mark in the secondary ink. A mark in a comment keeps the ink of the note. A rule inside the spec would keep the secondary ink. */
+
 .reading ul > li::before,
 .reading ol > li::before {
   position: absolute;
   top: 0;
   right: calc(100% + 0.5em);
-  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 

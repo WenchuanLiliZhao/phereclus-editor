@@ -14,6 +14,7 @@ import {
   parseStatementNumbering,
   type StatementCounter,
 } from "../../src/numbering/index.ts";
+import { formatListLabels } from "../../src/notation/lists.ts";
 import { defaultNotation, parseNotation, type NotebookForm, type NotebookMacro } from "../../src/notation/notation.ts";
 import {
   SETTINGS_FILE,
@@ -93,6 +94,7 @@ export function formatWorkspaceSettings(settings: WorkspaceSettings): string {
             definition: item.definition,
             description: item.description,
           })),
+          lists: formatListLabels(settings.notation.lists),
         },
       },
       null,

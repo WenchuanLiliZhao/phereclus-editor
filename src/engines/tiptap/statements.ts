@@ -15,6 +15,21 @@ import type { DocNode } from "../../document/node.ts";
 export type { NameRun, StatementTarget, StatementTargets } from "../../blocks/statement/targets.ts";
 export { publishStatementTargets, readStatementTargets } from "../../blocks/statement/targets.ts";
 
+/**
+ * The caret stands in the body of a statement or an environment.
+ * The name and the head are not that body. The body holds a fixed list of
+ * blocks, so the slash menu omits a statement and an environment there.
+ */
+export function caretInBody(state: EditorState): boolean {
+  const at = state.selection.$from;
+  for (let depth = at.depth; depth > 0; depth -= 1) {
+    const name = at.node(depth).type.name;
+    if (name === "statementName" || name === "environmentHead") return false;
+    if (name === "statement" || name === "environment") return true;
+  }
+  return false;
+}
+
 function isKind(value: unknown, allowed?: ReadonlySet<string>): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
   if (allowed) return allowed.has(value);
@@ -95,6 +110,22 @@ function holds(tr: Transaction): boolean {
 
 function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind: string): ProseNode {
   return type.create({ kind, id: drawStatementId() }, [name.create(), paragraph.create()]);
+}
+
+/**
+ * The selection a document should open on, when the opening caret stands in an empty name.
+ * That caret draws the name prompt. The name was not being edited, so the caret moves into the body.
+ * A name that holds text is left as it is, and so is a caret that is already in the body.
+ */
+export function openedSelection(state: EditorState): TextSelection | null {
+  const selection = state.selection;
+  if (!selection.empty) return null;
+  const at = selection.$from;
+  if (at.parent.type.name !== "statementName" || at.parent.content.size !== 0) return null;
+  const next = TextSelection.near(state.doc.resolve(at.after()), 1);
+  if (!(next instanceof TextSelection)) return null;
+  if (next.$from.parent.type.name === "statementName" || next.eq(selection)) return null;
+  return next;
 }
 
 /** Places the caret at the start of the name of the statement at `pos`. */

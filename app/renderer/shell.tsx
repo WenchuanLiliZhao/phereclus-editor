@@ -33,6 +33,7 @@ import {
   type StatementNumbering,
   type StatementOccurrence,
 } from "../../src/numbering/index.ts";
+import { bindListLabels } from "../../src/notation/lists.ts";
 import {
   bindCustomLabels,
   bindFormLabels,
@@ -1104,6 +1105,7 @@ export function Shell() {
   bindCustomLabels(notation.environments);
   bindStatementWords(notation.words);
   bindFormLabels(notation.forms);
+  bindListLabels(notation.lists);
   setFormulaMacros(macroPreface(notation.macros));
   const kinds = useMemo(() => statementKindSet(notation.environments), [notation]);
   const numbers = pageNumbers(drawn?.tree ?? [], numbering, bookStyle);

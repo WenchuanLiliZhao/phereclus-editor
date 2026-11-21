@@ -13,6 +13,7 @@ import {
   parseNumbering,
   parseStatementNumbering,
 } from "../../src/numbering/index.ts";
+import { formatListLabels } from "../../src/notation/lists.ts";
 import { defaultNotation, parseNotation } from "../../src/notation/notation.ts";
 
 function invalid(): never {
@@ -205,6 +206,7 @@ export function formatNotebook(meta: NotebookMeta): string {
             definition: item.definition,
             description: item.description,
           })),
+          lists: formatListLabels(meta.notation.lists),
         },
       },
       null,

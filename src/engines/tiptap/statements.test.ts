@@ -15,7 +15,9 @@ import { statementKindSet } from "../../notation/notation.ts";
 import { tiptapExtensions } from "./extensions.ts";
 import { storedJSON } from "./stored.ts";
 import {
+  caretInBody,
   insertStatement,
+  openedSelection,
   publishStatementTargets,
   readStatementTargets,
   statementOccurrences,
@@ -157,6 +159,90 @@ describe("statementOccurrences", () => {
     ]);
     expect(statementOccurrences(doc, allowed).map((item) => item.id)).toEqual(["p1", "t1"]);
     expect(statementOccurrences(doc).map((item) => item.id)).toEqual(["t1"]);
+  });
+});
+
+describe("openedSelection", () => {
+  test("moves an opening caret out of an empty name and into the body", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [
+            { type: "statementName" },
+            { type: "paragraph", content: [{ type: "text", text: "Let X be a set." }] },
+          ],
+        },
+      ],
+    });
+    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
+    const next = openedSelection(editor.state);
+    expect(next).not.toBeNull();
+    if (next) editor.view.dispatch(editor.state.tr.setSelection(next));
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.parent.textContent).toBe("Let X be a set.");
+    editor.destroy();
+  });
+
+  test("leaves a caret in a name that holds text", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [
+            { type: "statementName", content: [{ type: "text", text: "Topology" }] },
+            { type: "paragraph" },
+          ],
+        },
+      ],
+    });
+    expect(openedSelection(editor.state)).toBeNull();
+    editor.destroy();
+  });
+});
+
+describe("caretInBody", () => {
+  test("is true in a body paragraph and in a list inside that body, and false in the name and at the top", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Above." }] },
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [
+            { type: "statementName" },
+            { type: "paragraph", content: [{ type: "text", text: "Let X be a set." }] },
+            {
+              type: "bulletList",
+              content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "item" }] }] }],
+            },
+          ],
+        },
+        {
+          type: "environment",
+          attrs: { kind: "proof" },
+          content: [{ type: "environmentHead" }, { type: "paragraph", content: [{ type: "text", text: "Done." }] }],
+        },
+      ],
+    });
+    caretIn(editor, "paragraph", 0);
+    expect(caretInBody(editor.state)).toBe(false);
+    caretIn(editor, "statementName");
+    expect(caretInBody(editor.state)).toBe(false);
+    caretIn(editor, "paragraph", 1);
+    expect(caretInBody(editor.state)).toBe(true);
+    caretIn(editor, "paragraph", 2);
+    expect(caretInBody(editor.state)).toBe(true);
+    caretIn(editor, "environmentHead");
+    expect(caretInBody(editor.state)).toBe(false);
+    caretIn(editor, "paragraph", 3);
+    expect(caretInBody(editor.state)).toBe(true);
+    editor.destroy();
   });
 });
 

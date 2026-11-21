@@ -26,6 +26,7 @@ import {
   statementWord,
   type NotebookNotation,
 } from "../../notation/notation.ts";
+import { bindListLabels } from "../../notation/lists.ts";
 import { EditorFrame } from "./block-bars.tsx";
 import { abandonCommentSession, addComment, commentTarget, commitCommentSession } from "./comment.ts";
 import { tiptapExtensions } from "./extensions.ts";
@@ -33,6 +34,8 @@ import { isImeKey, handleEditorKey } from "./keys.ts";
 import fieldStyles from "./math-field.module.scss";
 import { setFormulaMacros } from "./math-face.ts";
 import { MathSource, type MathSession } from "./math-field.tsx";
+import { ListPanelHost } from "./list-panel.tsx";
+import { insertList } from "./lists.ts";
 import { StatementPanelHost } from "./statement-panel.tsx";
 import "./block-range.scss";
 import "./inline-focus.scss";
@@ -64,7 +67,14 @@ import {
   statementHead,
 } from "./reference-menu.ts";
 import { insertEnvironment, insertQed, type QedKind } from "./environments.ts";
-import { insertStatement, publishStatementTargets, type StatementTarget, type StatementTargets } from "./statements.ts";
+import {
+  caretInBody,
+  insertStatement,
+  openedSelection,
+  publishStatementTargets,
+  type StatementTarget,
+  type StatementTargets,
+} from "./statements.ts";
 import { ReferenceHost } from "./reference-host.tsx";
 import { storedJSON } from "./stored.ts";
 
@@ -190,6 +200,8 @@ export function TiptapEditor({
     onCreate: ({ editor: created }) => {
       publishStatementNumbers(created, numbersRef.current);
       publishStatementTargets(created, targetsRef.current);
+      const opened = openedSelection(created.state);
+      if (opened) created.view.dispatch(created.state.tr.setSelection(opened));
       const at = created.state.selection.$from;
       // A stored at sign opens the menu only with the caret at its end. A document
       // opened on that sign leaves the caret there.
@@ -221,6 +233,7 @@ export function TiptapEditor({
     bindCustomLabels(notation.environments);
     bindStatementWords(notation.words);
     bindFormLabels(notation.forms);
+    bindListLabels(notation.lists);
     setFormulaMacros(macroPreface(notation.macros));
     if (!editor || editor.isDestroyed) return;
     editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
@@ -345,6 +358,16 @@ export function TiptapEditor({
     const pos = insertMath(current, kind);
     if (pos == null) return;
     openAt(pos);
+  }
+
+  function chooseList(kind: "bulletList" | "orderedList") {
+    const current = editorRef.current;
+    if (!current) return;
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    insertList(current, kind, range);
   }
 
   function choose(kind: MathKind) {
@@ -583,10 +606,12 @@ export function TiptapEditor({
   const matches = (label: string) => label.toLowerCase().includes(needle);
   const parentName = editor?.state.selection.$from.parent.type.name;
   const inHead = parentName === "statementName" || parentName === "environmentHead";
+  // The body holds a fixed list of blocks. A statement and an environment are not on it.
+  const inBody = editor != null && caretInBody(editor.state);
   const mathItems = commands
     .filter((command) => matches(command.label) && (!inHead || command.kind === "inlineMath"))
     .map((command) => ({ key: command.key, label: command.label, onSelect: () => choose(command.kind) }));
-  const statementItems = inHead
+  const statementItems = inHead || inBody
     ? []
     : [...builtinEnvironments, ...notation.environments]
         .map((command) => ({
@@ -601,7 +626,7 @@ export function TiptapEditor({
       : [];
   const commentRow =
     !inHead && matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: chooseComment }] : [];
-  const environmentItems = inHead
+  const environmentItems = inHead || inBody
     ? []
     : [...builtinForms, ...notation.forms]
         .filter((command) => matches(command.label))
@@ -619,7 +644,16 @@ export function TiptapEditor({
           label: command.name,
           onSelect: () => chooseQed(command.name === "qedstep" ? "step" : "end"),
         }));
+  const listItems = inHead
+    ? []
+    : [
+        { key: "itemize", label: "Itemize", onSelect: () => chooseList("bulletList") },
+        { key: "enumerate", label: "Enumerate", onSelect: () => chooseList("orderedList") },
+      ].filter((command) => matches(command.label));
   const items: DropdownEntry[] = rankedByQuery([...mathItems, ...referenceRow, ...commentRow], needle);
+  if (listItems.length > 0) {
+    items.push({ key: "lists", label: "Lists", items: rankedByQuery(listItems, needle) });
+  }
   if (statementItems.length > 0) {
     items.push({ key: "statements", label: "Statements", items: rankedByQuery(statementItems, needle) });
   }
@@ -706,6 +740,7 @@ export function TiptapEditor({
         />
       ) : null}
       <StatementPanelHost editor={editor} />
+      <ListPanelHost editor={editor} />
       <EditorFrame
         editor={editor}
         editingPos={session?.kind === "blockMath" ? session.pos : null}

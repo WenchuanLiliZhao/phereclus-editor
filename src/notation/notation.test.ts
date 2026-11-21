@@ -5,6 +5,7 @@
 
 import { describe, expect, test } from "vitest";
 import { defaultStatementNumbering, numberStatements } from "../numbering/index.ts";
+import { defaultListLabels } from "./lists.ts";
 import {
   bindCustomLabels,
   bindFormLabels,
@@ -41,6 +42,7 @@ describe("parseNotation", () => {
       environments: [{ id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "share", with: "theorem" } }],
       forms: [],
       macros: [{ name: "R", arguments: 0, definition: "\\mathbb{R}", description: "The reals." }],
+      lists: defaultListLabels(),
     });
     expect(parseNotation({ environments: [] })).toBeNull();
     expect(parseNotation(null)).toBeNull();
@@ -59,6 +61,7 @@ describe("parseNotation", () => {
       environments: [],
       forms: [{ id: "remark", label: "Remark", description: "A note." }],
       macros: [],
+      lists: defaultListLabels(),
     });
     expect(parseNotation({ environments: [], macros: [] })?.forms).toEqual([]);
   });
@@ -85,6 +88,7 @@ describe("macroPreface", () => {
       environments: [],
       forms: [],
       macros: [{ name: "norm", arguments: 1, definition: "\\lVert #1 \\rVert", description: "A norm." }],
+      lists: defaultListLabels(),
     });
   });
 });

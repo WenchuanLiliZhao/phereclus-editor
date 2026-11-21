@@ -40,7 +40,7 @@ The contract, the workspace, and the window may import this module. The engine m
 
 ## Notation
 
-`src/notation/` holds the statements a workspace adds, the environments it adds, and the macros of its formulas. It is pure: it does not draw, and it does not read the disk. A built-in statement has a fixed account. A statement added here can be referenced, and it has a counter. An environment is unnumbered. A macro is a command a formula may use. The module may import the numbering. It does not import `app/`, the engine, the document, a block, or the schema check.
+`src/notation/` holds the statements a workspace adds, the environments it adds, the macros of its formulas, and the labels of its lists. It is pure: it does not draw, and it does not read the disk. A built-in statement has a fixed account. A statement added here can be referenced, and it has a counter. An environment is unnumbered. A macro is a command a formula may use. The module may import the numbering. It does not import `app/`, the engine, the document, a block, or the schema check.
 
 The contract, the workspace, the window, the engine, and a block may import this module. A design component does not import it.
 
@@ -66,7 +66,7 @@ A module imports from a module that does not know it.
 
 - The window imports a design component, the `phereclus` package, the document view, the numbering, and the notation. A design component may import that package. A design component does not import the window.
 - The numbering module imports nothing of this program. The contract, the workspace, the window, and the engine may import it.
-- The notation module may import the numbering. The contract, the workspace, the window, the engine, and a block may import it. It does not import them. A statement the workspace adds is stored there, with its counter.
+- The notation module may import the numbering. The contract, the workspace, the window, the engine, and a block may import it. It does not import them. A statement the workspace adds is stored there, with its counter. The labels of a list are stored there.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.
 - The shell imports the workspace. The workspace does not import the shell or the window.
 - The lab imports the document and the engine. Those two do not import the lab.

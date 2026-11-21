@@ -1367,6 +1367,56 @@ test("a new notebook opens on its own page, and its title is written there", asy
   }
 });
 
+test("a list mark follows its template and keeps the ink of the item", async () => {
+  const folder = requireWorkspace();
+  const bodyPath = join(folder, "styleN0tebook0ddddddd", "elementsPage0000eeeee", "body.json");
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await window.getByRole("button", { name: "Styles", exact: true }).click();
+    await contents(window).getByRole("button", { name: "Elements", exact: true }).click();
+    const clause = window.locator("li", { hasText: "The first clause." });
+    await expect(clause).toBeVisible();
+    const reading = await clause.evaluate((element) => {
+      const mark = getComputedStyle(element, "::before");
+      const text = getComputedStyle(element);
+      const list = element.parentElement ? getComputedStyle(element.parentElement) : null;
+      const margin = list ? Number.parseFloat(list.marginTop) : 0;
+      const size = list ? Number.parseFloat(list.fontSize) : 0;
+      return { content: mark.content, markColor: mark.color, textColor: text.color, margin, size };
+    });
+    expect(reading.content.replace(/^"|"$/g, "")).toBe("(i)");
+    expect(reading.markColor).toBe(reading.textColor);
+    expect(Math.abs(reading.margin - 0.8 * reading.size)).toBeLessThan(1);
+    const addition = window.locator("li", { hasText: "Addition." });
+    const continued = await addition.evaluate((element) => getComputedStyle(element, "::before").content);
+    expect(continued.replace(/^"|"$/g, "")).toBe("P4.");
+    await clause.scrollIntoViewIfNeeded();
+    const list = clause.locator("xpath=..");
+    const box = await clause.boundingBox();
+    const listBox = await list.boundingBox();
+    if (!box || !listBox) throw new Error("The list mark has no box.");
+    await list.click({ position: { x: (box.x - listBox.x) / 2, y: box.y - listBox.y + Math.min(12, box.height / 2) } });
+    const panel = window.getByTestId("list-panel");
+    await expect(panel).toBeVisible();
+    await panel.getByRole("textbox", { name: "List label", exact: true }).fill("Q1.");
+    await panel.getByRole("textbox", { name: "List label", exact: true }).press("Escape");
+    await expect.poll(async () => readFile(bodyPath, "utf8")).toContain('"Q1."');
+    await app.close();
+    app = await launch(folder);
+    const again = await app.firstWindow();
+    await again.getByRole("button", { name: "Styles", exact: true }).click();
+    await contents(again).getByRole("button", { name: "Elements", exact: true }).click();
+    const rewritten = again.locator("li", { hasText: "The first clause." });
+    await expect(rewritten).toBeVisible();
+    const next = await rewritten.evaluate((element) => getComputedStyle(element, "::before").content);
+    expect(next.replace(/^"|"$/g, "")).toBe("Q1.");
+  } finally {
+    await app?.close();
+  }
+});
+
 test("Settings holds the statements, environments, marks, and macros of the folder", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
@@ -1379,6 +1429,8 @@ test("Settings holds the statements, environments, marks, and macros of the fold
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(window.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(window.getByText("Statements", { exact: true })).toBeVisible();
+    await expect(window.getByText("Lists", { exact: true })).toBeVisible();
+    await expect(window.getByText("(a) (b) (c)", { exact: true })).toBeVisible();
     await expect(window.getByText("Environments", { exact: true })).toBeVisible();
     await expect(window.getByText("Marks", { exact: true })).toBeVisible();
     await expect(window.getByText("Macros", { exact: true })).toBeVisible();
