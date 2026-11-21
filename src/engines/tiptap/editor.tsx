@@ -67,6 +67,8 @@ import {
   statementHead,
 } from "./reference-menu.ts";
 import { insertEnvironment, insertQed, type QedKind } from "./environments.ts";
+import { insertFigure, type FigureSources } from "./figure.ts";
+import { publishFigureSources } from "../../blocks/figure/index.ts";
 import {
   caretInBody,
   insertStatement,
@@ -126,6 +128,7 @@ function rankedByQuery<T extends { label: string }>(items: readonly T[], needle:
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
 const emptyStatementTargets: StatementTargets = new Map();
 const emptyNotation: NotebookNotation = defaultNotation();
+const readyFigures: FigureSources = { settled: true, urls: new Map(), programs: new Map(), sheet: "" };
 
 export function TiptapEditor({
   doc,
@@ -134,6 +137,7 @@ export function TiptapEditor({
   statementNumbers = emptyStatementNumbers,
   statementTargets = emptyStatementTargets,
   notation = emptyNotation,
+  figureSources = readyFigures,
   pageId = "",
   onOpenStatement,
   onOpenLink,
@@ -146,6 +150,7 @@ export function TiptapEditor({
   statementNumbers?: ReadonlyMap<string, string>;
   statementTargets?: StatementTargets;
   notation?: NotebookNotation;
+  figureSources?: FigureSources;
   pageId?: string;
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
   onOpenLink?: (url: string) => void;
@@ -360,6 +365,16 @@ export function TiptapEditor({
     openAt(pos);
   }
 
+  function chooseFigure() {
+    const current = editorRef.current;
+    if (!current) return;
+    const range = slashRange(current.state);
+    setSlashOpen(false);
+    setQuery("");
+    if (!range) return;
+    insertFigure(current, range);
+  }
+
   function chooseList(kind: "bulletList" | "orderedList") {
     const current = editorRef.current;
     if (!current) return;
@@ -537,6 +552,12 @@ export function TiptapEditor({
   useEffect(() => {
     const current = editorRef.current;
     if (!current || current.isDestroyed) return;
+    publishFigureSources(current, figureSources);
+  }, [editor, figureSources]);
+
+  useEffect(() => {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
     publishStatementTargets(current, statementTargets);
   }, [editor, statementTargets]);
 
@@ -650,9 +671,17 @@ export function TiptapEditor({
         { key: "itemize", label: "Itemize", onSelect: () => chooseList("bulletList") },
         { key: "enumerate", label: "Enumerate", onSelect: () => chooseList("orderedList") },
       ].filter((command) => matches(command.label));
+  const figureItems = inHead
+    ? []
+    : [
+        { key: "circle", label: "Circle", onSelect: chooseFigure },
+      ].filter((command) => matches(command.label));
   const items: DropdownEntry[] = rankedByQuery([...mathItems, ...referenceRow, ...commentRow], needle);
   if (listItems.length > 0) {
     items.push({ key: "lists", label: "Lists", items: rankedByQuery(listItems, needle) });
+  }
+  if (figureItems.length > 0) {
+    items.push({ key: "figures", label: "Figures", items: rankedByQuery(figureItems, needle) });
   }
   if (statementItems.length > 0) {
     items.push({ key: "statements", label: "Statements", items: rankedByQuery(statementItems, needle) });

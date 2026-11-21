@@ -17,6 +17,7 @@ export const commentTypes = [
   "paragraph",
   "heading",
   "blockMath",
+  "figure",
   "bulletList",
   "orderedList",
   "taskList",

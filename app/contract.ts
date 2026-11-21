@@ -143,19 +143,33 @@ export type CreatedNotebook = {
   notebooks: readonly NotebookSummary[];
 };
 
+/** The workspace the shell holds. Its path stays in the main process. */
+export type WorkspaceInfo = { title: string };
+
+/**
+ * The outcome of creating a workspace. `folder` is the name of the new directory, not its path.
+ * A refusal carries the sentence the window shows.
+ */
+export type CreateWorkspaceResult =
+  | { status: "created"; workspace: WorkspaceInfo; folder: string; notebooks: readonly NotebookSummary[] }
+  | { status: "cancelled" }
+  | { status: "refused"; reason: string };
+
 /**
  * What the renderer may ask of the main process.
- * The opened folder stays in the main process. These methods take ids, not paths.
+ * The workspace stays in the main process. These methods take ids, not paths.
  * A page is named by the id of its notebook and its own id, in that order.
- * `openFolder` yields null when the person cancels the dialog.
- * The window does not draw that command. The application menu asks the window to call it.
- * `onOpenFolderRequest` reports that ask, and the function it returns removes the listener.
- * `listNotebooks` yields an empty list when no folder is open.
+ * `readWorkspace` yields null when no workspace is open.
+ * `createWorkspace` asks the person where to place the new directory, then opens it.
+ * The application menu asks the window to show the form; `onNewWorkspaceRequest` reports that ask,
+ * and the function it returns removes the listener.
+ * `listNotebooks` yields an empty list when no workspace is open.
  * `readIntro` yields an empty document when the notebook has no introduction file.
  */
 export type WorkspaceApi = {
-  openFolder(): Promise<readonly NotebookSummary[] | null>;
-  onOpenFolderRequest(listener: () => void): () => void;
+  readWorkspace(): Promise<WorkspaceInfo | null>;
+  createWorkspace(title: string): Promise<CreateWorkspaceResult>;
+  onNewWorkspaceRequest(listener: () => void): () => void;
   listNotebooks(): Promise<readonly NotebookSummary[]>;
   /** The folder settings. A missing file is the default. No open folder is the default. */
   readSettings(): Promise<WorkspaceSettings>;
@@ -166,6 +180,10 @@ export type WorkspaceApi = {
   writeIntro(notebookId: string, body: BodyFile): Promise<NotebookSummary>;
   listTree(notebookId: string): Promise<WorkspaceListing>;
   readBody(notebookId: string, id: string): Promise<BodyFile>;
+  /** The data URL of one image stored with a page. A missing file rejects. */
+  readFigure(notebookId: string, pageId: string, src: string): Promise<string>;
+  /** The compiled script and style of a program stored with a page. A refused import rejects. */
+  readFigureProgram(notebookId: string, pageId: string, src: string): Promise<CompiledFigure>;
   writeBody(notebookId: string, id: string, body: BodyFile): Promise<NodeMeta>;
   readMeta(notebookId: string, id: string): Promise<NodeMeta>;
   updateMeta(notebookId: string, id: string, patch: MetaPatch): Promise<NodeMeta>;
@@ -177,8 +195,12 @@ export type WorkspaceApi = {
   openExternal(url: string): Promise<void>;
 };
 
+/** A program compiled for a sandboxed frame. The source is not included. */
+export type CompiledFigure = { script: string; css: string };
+
 export const workspaceChannels = {
-  openFolder: "workspace:open-folder",
+  readWorkspace: "workspace:read-workspace",
+  createWorkspace: "workspace:create-workspace",
   listNotebooks: "workspace:list-notebooks",
   readSettings: "workspace:read-settings",
   updateSettings: "workspace:update-settings",
@@ -188,6 +210,8 @@ export const workspaceChannels = {
   writeIntro: "workspace:write-intro",
   listTree: "workspace:list-tree",
   readBody: "workspace:read-body",
+  readFigure: "workspace:read-figure",
+  readFigureProgram: "workspace:read-figure-program",
   writeBody: "workspace:write-body",
   readMeta: "workspace:read-meta",
   updateMeta: "workspace:update-meta",
@@ -200,7 +224,7 @@ export const workspaceChannels = {
 
 /** Messages the shell sends to the window. They are not requests the window invokes. */
 export const workspaceEvents = {
-  openFolder: "workspace:open-folder-request",
+  newWorkspace: "workspace:new-workspace-request",
 } as const;
 
 declare global {

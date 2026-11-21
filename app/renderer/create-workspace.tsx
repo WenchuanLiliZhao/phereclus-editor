@@ -1,0 +1,91 @@
+/**
+ * The form that creates a workspace.
+ * The person names the workspace. The folder name follows from the title and is shown
+ * before the shell asks where to place it. The window never sees the path.
+ */
+
+import { useState, type FormEvent, type JSX } from "react";
+import { Button, Masthead, Sheet } from "phereclus";
+import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
+import styles from "./create-workspace.module.scss";
+
+const DEFAULT_TITLE = "My Workspace";
+
+export function CreateWorkspaceView(props: {
+  /** True when a workspace is already open, so the form may be left. */
+  canCancel: boolean;
+  /** Resolves to the sentence of a refusal, or to null when the workspace was created or the person cancelled. */
+  onCreate: (title: string) => Promise<string | null>;
+  onCancel: () => void;
+}): JSX.Element {
+  const [title, setTitle] = useState(DEFAULT_TITLE);
+  const [reason, setReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const blank = title.trim() === "";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (blank || busy) return;
+    setBusy(true);
+    setReason(null);
+    try {
+      setReason(await props.onCreate(title));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.folio}>
+      <div className={styles.page}>
+        <Sheet variant="documentation" className={styles.sheet}>
+          <Masthead title="New workspace" />
+          <form className={styles.form} onSubmit={(event) => void submit(event)}>
+            {props.canCancel ? null : <p className={styles.line}>No workspace is open. Name one to begin.</p>}
+            <label className={styles.field}>
+              <span className={styles.fieldName}>Title</span>
+              {/* Departs from the spec. The package exports no text field, so this control is a native input. A rule inside the spec would use a control the package exports. */}
+              <input
+                className={styles.text}
+                type="text"
+                aria-label="Workspace title"
+                placeholder={DEFAULT_TITLE}
+                value={title}
+                autoFocus
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setReason(null);
+                }}
+              />
+            </label>
+            <p className={styles.line}>
+              {blank ? (
+                "A workspace needs a title."
+              ) : (
+                <>
+                  The folder will be named <code className={styles.code}>{workspaceFolderName(title)}</code>. Create
+                  asks where to place it.
+                </>
+              )}
+            </p>
+            {reason === null ? null : (
+              <p className={styles.refusal} role="alert">
+                {reason}
+              </p>
+            )}
+            <div className={styles.actions}>
+              <Button type="submit" variant="contained" size="medium" disabled={blank || busy}>
+                Create…
+              </Button>
+              {props.canCancel ? (
+                <Button type="button" variant="ghost" size="medium" disabled={busy} onClick={props.onCancel}>
+                  Cancel
+                </Button>
+              ) : null}
+            </div>
+          </form>
+        </Sheet>
+      </div>
+    </div>
+  );
+}

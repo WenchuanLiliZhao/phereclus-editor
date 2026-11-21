@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240">
+  <polyline points="48,192 300,192 48,36" fill="none" stroke="#1c1c1c" stroke-width="1.25" stroke-linejoin="miter"/>
+  <path d="M48,168 H72 V192" fill="none" stroke="#1c1c1c" stroke-width="1.25"/>
+</svg>

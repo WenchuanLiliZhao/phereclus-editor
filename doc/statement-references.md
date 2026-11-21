@@ -44,7 +44,7 @@ These rules have no automated test, or only a partial one. The input method's En
 
 ## A manual script
 
-Run `npm run app` and open `test-workspace`.
+`npm run app` opens `test-workspace` by itself.
 
 1. Open Field notes, then Overview. The reference reads the same words as the head of the theorem on Axiom of Choice, a kind word and a spelled number.
 2. Select the reference with the arrow keys. Enter opens a menu of three forms, and the current form is marked. Choose the number. The reference shows the spelled number alone. One undo restores the full form.

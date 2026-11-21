@@ -42,6 +42,16 @@ function storedNode(node: JSONContent): JSONContent {
     if (attrs.font == null) delete attrs.font;
     if (attrs.resume !== true) delete attrs.resume;
   }
+  if (next.type === "figure") {
+    if (attrs.form === "builtin") delete attrs.form;
+    if (attrs.src === "") delete attrs.src;
+    if (attrs.caption === "") delete attrs.caption;
+    if (attrs.kind === "circle" || attrs.kind === "") delete attrs.kind;
+    const params = attrs.params;
+    if (typeof params !== "object" || params === null || Array.isArray(params) || Object.keys(params).length === 0) {
+      delete attrs.params;
+    }
+  }
   if (Object.keys(attrs).length === 0) delete next.attrs;
   else next.attrs = attrs;
   return next;

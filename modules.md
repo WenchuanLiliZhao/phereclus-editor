@@ -28,7 +28,7 @@ The document is three modules.
 
 ## Grammar
 
-`src/grammar/` holds the grammar of an id and of a mention, copied from the rule this repository does not import. The workspace and the shell may import it. It does not import them, and it does not draw.
+`src/grammar/` holds the grammar of an id and of a mention, copied from the rule this repository does not import, and the folder name of a new workspace. The workspace, the shell, and the window may import it. It does not import them, and it does not draw.
 
 ## Numbering
 
@@ -48,11 +48,11 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 `app/contract.ts` is the seam between the workspace, the shell, and the window. It names the files, the messages, and the types those messages carry. It uses `DocNode` from `src/document`, the numbering types from `src/numbering`, and the notation types from `src/notation`. It does not define those shapes. It does not read the disk, and it does not draw.
 
-`app/workspace/` reads and writes the opened folder. It does not draw, and it does not import a design component, the renderer, the engine, or the schema check. The structural check is the one in `src/document/node.ts`. `notebook-store.ts` and `notebook.ts` read and write notebooks. `node-store.ts` takes a notebook directory as its root.
+`app/workspace/` creates a workspace and reads and writes the open one. It does not draw, and it does not import a design component, the renderer, the engine, or the schema check. The structural check is the one in `src/document/node.ts`. `notebook-store.ts` and `notebook.ts` read and write notebooks. `node-store.ts` takes a notebook directory as its root.
 
-`app/electron/` is the shell. It opens the folder and answers the contract by calling the workspace. It does not draw, and it does not import a design component or the renderer.
+`app/electron/` is the shell. It opens the workspace and answers the contract by calling the workspace, and creating a workspace is one of those calls. It keeps the remembered workspace in `shell.json`, in Electron's `userData` directory. When `PHERECLUS_WORKSPACE` names an existing directory, that directory is opened at launch and is not remembered. When the variable names no existing directory, the remembered workspace is opened if the path is still a directory. It does not draw, and it does not import a design component or the renderer.
 
-`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, the notation, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, and `settings.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
+`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, the notation, the grammar, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, `settings.tsx`, and `create-workspace.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
 
 ## The harness
 
@@ -64,7 +64,7 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 A module imports from a module that does not know it.
 
-- The window imports a design component, the `phereclus` package, the document view, the numbering, and the notation. A design component may import that package. A design component does not import the window.
+- The window imports a design component, the `phereclus` package, the document view, the numbering, the notation, and the grammar. A design component may import that package. A design component does not import the window.
 - The numbering module imports nothing of this program. The contract, the workspace, the window, and the engine may import it.
 - The notation module may import the numbering. The contract, the workspace, the window, the engine, and a block may import it. It does not import them. A statement the workspace adds is stored there, with its counter. The labels of a list are stored there.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.

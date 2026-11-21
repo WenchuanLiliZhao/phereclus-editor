@@ -4,12 +4,14 @@
  * memory, and that mount keeps the document it opened with.
  */
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
 import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
+import sheet from "phereclus/style.css?raw";
+import type { FigureSources } from "../../src/engines/tiptap/figure.ts";
 import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
 import type { StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
@@ -28,6 +30,20 @@ function ancestorTitle(title: string): string {
   return title === "" ? "Untitled" : title;
 }
 
+function figureNames(doc: DocNode | null, form: "image" | "program"): string[] {
+  if (doc === null) return [];
+  const found: string[] = [];
+  const walk = (node: DocNode) => {
+    const src = node.attrs?.src;
+    if (node.type === "figure" && node.attrs?.form === form && typeof src === "string" && src !== "") {
+      found.push(src);
+    }
+    for (const child of node.content ?? []) walk(child);
+  };
+  walk(doc);
+  return found;
+}
+
 function readUpdated(updated: string): Date | null {
   if (updated.trim() === "") return null;
   const date = new Date(updated);
@@ -42,6 +58,7 @@ export function Page({
   statementNumbers,
   statementTargets,
   notation,
+  notebookId,
   pageId,
   onOpenStatement,
   reveal,
@@ -61,6 +78,7 @@ export function Page({
   statementNumbers: ReadonlyMap<string, string>;
   statementTargets: StatementTargets;
   notation: NotebookNotation;
+  notebookId: string;
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
   reveal: string | null;
@@ -77,6 +95,19 @@ export function Page({
   const [titleFocused, setTitleFocused] = useState(false);
   const [deckSession, setDeckSession] = useState<Draft | null>(null);
   const readingRef = useRef<HTMLDivElement>(null);
+  const imageKey = figureNames(doc ?? null, "image").join("\n");
+  const programKey = figureNames(doc ?? null, "program").join("\n");
+  const figureKey = `${notebookId}\n${pageId}\n${imageKey}\n${programKey}`;
+  const pending = imageKey !== "" || programKey !== "";
+  const [figureSession, setFigureSession] = useState<{ key: string; sources: FigureSources }>({
+    key: figureKey,
+    sources: { settled: !pending, urls: new Map(), programs: new Map(), sheet },
+  });
+  let figureSources = figureSession.sources;
+  if (figureSession.key !== figureKey) {
+    figureSources = { settled: !pending, urls: new Map(), programs: new Map(), sheet };
+    setFigureSession({ key: figureKey, sources: figureSources });
+  }
 
   let shown = snapshot;
   if (activeId === null || doc === undefined) {
@@ -96,6 +127,48 @@ export function Page({
     const root = readingRef.current?.querySelector(".ProseMirror");
     if (root instanceof HTMLElement) root.focus();
   }
+
+  useEffect(() => {
+    const images = imageKey === "" ? [] : imageKey.split("\n");
+    const programs = programKey === "" ? [] : programKey.split("\n");
+    const api = window.workspace;
+    if ((images.length === 0 && programs.length === 0) || !api || notebookId === "" || pageId === "") return;
+    let cancelled = false;
+    void Promise.all([
+      Promise.all(
+        images.map(async (src) => {
+          try {
+            return [src, await api.readFigure(notebookId, pageId, src)] as const;
+          } catch {
+            return null;
+          }
+        }),
+      ),
+      Promise.all(
+        programs.map(async (src) => {
+          try {
+            return [src, await api.readFigureProgram(notebookId, pageId, src)] as const;
+          } catch {
+            return null;
+          }
+        }),
+      ),
+    ]).then(([imageRows, programRows]) => {
+      if (cancelled) return;
+      const urls = new Map<string, string>();
+      for (const row of imageRows) {
+        if (row) urls.set(row[0], row[1]);
+      }
+      const compiled = new Map<string, { script: string; css: string }>();
+      for (const row of programRows) {
+        if (row) compiled.set(row[0], row[1]);
+      }
+      setFigureSession({ key: figureKey, sources: { settled: true, urls, programs: compiled, sheet } });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [notebookId, pageId, imageKey, programKey, figureKey]);
 
   const open = activeId !== null && shown !== null && shown.id === activeId ? shown : null;
   const openedDoc = open === null ? null : upgradeStatements(open.doc);
@@ -194,6 +267,7 @@ export function Page({
                 statementNumbers={statementNumbers}
                 statementTargets={statementTargets}
                 notation={notation}
+                figureSources={figureSources}
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
                 onOpenLink={(url) => {

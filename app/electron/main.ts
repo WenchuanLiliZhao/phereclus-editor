@@ -1,13 +1,23 @@
 /**
- * The main process of the editor. It keeps the opened folder and answers
- * the workspace channels. A reply carries ids, notebooks, and the listing,
- * and it does not carry a filesystem path.
+ * The main process of the editor. It keeps the open workspace and answers
+ * the workspace channels. A reply carries ids, notebooks, the listing, and
+ * the name of a new directory, and it does not carry a filesystem path.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  shell,
+  type MenuItemConstructorOptions,
+  type OpenDialogOptions,
+} from "electron";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { parseBookStyle, parseNumbering, parseStatementNumbering } from "../../src/numbering/index.ts";
 import { parseNotation } from "../../src/notation/notation.ts";
@@ -16,12 +26,17 @@ import {
   workspaceEvents,
   type BodyFile,
   type CreatedPage,
+  type CreateWorkspaceResult,
+  type WorkspaceInfo,
   type MetaPatch,
   type NotebookPatch,
   type PageMove,
   type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { readBodyValue } from "../workspace/body.ts";
+import { createWorkspace, readWorkspaceTitle } from "../workspace/create.ts";
+import { readFigureFile } from "../workspace/figure-file.ts";
+import { compileFigureProgram } from "../workspace/figure-program.ts";
 import { readIntro, writeIntro } from "../workspace/intro.ts";
 import {
   createNotebook,
@@ -42,16 +57,21 @@ import {
   updateMeta,
   writeBody,
 } from "../workspace/node-store.ts";
+import { readRememberedWorkspace, rememberWorkspace } from "./remembered.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 let openedFolder: string | null = null;
 
-function rememberEnvFolder(): void {
+// `PHERECLUS_WORKSPACE` names the workspace for a development run or a test, and it is not remembered.
+// Otherwise the shell opens the workspace it created last.
+async function restoreFolder(): Promise<void> {
   const candidate = process.env.PHERECLUS_WORKSPACE;
   if (typeof candidate === "string" && candidate.length > 0 && existsSync(candidate)) {
     openedFolder = candidate;
+    return;
   }
+  openedFolder = await readRememberedWorkspace(app.getPath("userData"));
 }
 
 function unknownPage(): never {
@@ -213,7 +233,7 @@ function readMove(value: unknown): PageMove {
 
 function requireFolder(): string {
   if (openedFolder === null) {
-    throw new Error("No folder is open.");
+    throw new Error("No workspace is open.");
   }
   return openedFolder;
 }
@@ -235,19 +255,40 @@ ipcMain.handle(workspaceChannels.openExternal, async (_event, value: unknown) =>
   await shell.openExternal(url);
 });
 
-ipcMain.handle(workspaceChannels.openFolder, async () => {
-  const chosen = await dialog.showOpenDialog({
-    properties: ["openDirectory"],
-  });
-  if (chosen.canceled) {
-    return null;
+ipcMain.handle(workspaceChannels.readWorkspace, async (): Promise<WorkspaceInfo | null> => {
+  if (openedFolder === null) return null;
+  return { title: await readWorkspaceTitle(openedFolder) };
+});
+
+// The parent is chosen here, so the window never receives a path.
+ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown): Promise<CreateWorkspaceResult> => {
+  if (typeof title !== "string" || title.trim() === "") {
+    return { status: "refused", reason: "A workspace needs a title." };
   }
-  const folder = chosen.filePaths[0];
-  if (folder === undefined || folder.length === 0) {
-    return null;
+  const folder = workspaceFolderName(title);
+  const options: OpenDialogOptions = {
+    title: `Choose where to create "${folder}"`,
+    buttonLabel: "Create Here",
+    properties: ["openDirectory", "createDirectory"],
+  };
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const chosen = owner === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(owner, options);
+  const parent = chosen.filePaths[0];
+  if (chosen.canceled || parent === undefined || parent.length === 0) return { status: "cancelled" };
+  const created = await createWorkspace(parent, title, now());
+  if (created.status === "refused") return created;
+  openedFolder = created.root;
+  try {
+    await rememberWorkspace(app.getPath("userData"), created.root);
+  } catch {
+    // The workspace is open. Only the next launch would not find it.
   }
-  openedFolder = folder;
-  return listNotebooks(folder);
+  return {
+    status: "created",
+    workspace: { title: created.title },
+    folder: created.folder,
+    notebooks: await listNotebooks(created.root),
+  };
 });
 
 ipcMain.handle(workspaceChannels.listNotebooks, async () => {
@@ -304,6 +345,16 @@ ipcMain.handle(workspaceChannels.listTree, async (_event, notebook: unknown) => 
 ipcMain.handle(workspaceChannels.readBody, async (_event, notebook: unknown, page: unknown) => {
   const id = notebookId(notebook);
   return readBody(await resolveNotebook(requireFolder(), id), pageId(page));
+});
+
+ipcMain.handle(workspaceChannels.readFigure, async (_event, notebook: unknown, page: unknown, src: unknown) => {
+  const id = notebookId(notebook);
+  return readFigureFile(await resolveNotebook(requireFolder(), id), pageId(page), pageId(src));
+});
+
+ipcMain.handle(workspaceChannels.readFigureProgram, async (_event, notebook: unknown, page: unknown, src: unknown) => {
+  const id = notebookId(notebook);
+  return compileFigureProgram(await resolveNotebook(requireFolder(), id), pageId(page), pageId(src));
 });
 
 ipcMain.handle(
@@ -364,11 +415,11 @@ function installMenu(): void {
     label: "File",
     submenu: [
       {
-        label: "Open Folder…",
-        accelerator: "CmdOrCtrl+O",
+        label: "New Workspace…",
+        accelerator: "CmdOrCtrl+Shift+N",
         click: () => {
           const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
-          target?.webContents.send(workspaceEvents.openFolder);
+          target?.webContents.send(workspaceEvents.newWorkspace);
         },
       },
       { type: "separator" },
@@ -414,8 +465,8 @@ app.on("window-all-closed", () => {
   app.quit();
 });
 
-void app.whenReady().then(() => {
-  rememberEnvFolder();
+void app.whenReady().then(async () => {
+  await restoreFolder();
   installMenu();
   createWindow();
 });

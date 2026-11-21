@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "A figure belongs to the page that holds it. An image is a file in that page, and the reading stores the name of the file."
+          }
+        ]
+      },
+      {
+        "type": "figure",
+        "attrs": {
+          "form": "image",
+          "src": "rightAngle000aaaaaaaa",
+          "caption": "A right angle in the plane."
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "The first figure of the study is a drawing on a canvas. The reading stores the kind, and the plate takes the twelve cells of the sheet."
+          }
+        ]
+      },
+      {
+        "type": "figure",
+        "attrs": {
+          "form": "program",
+          "src": "particlePath00bbbbbbb",
+          "caption": "The path of a charged particle in a uniform magnetic field, slowed by a drag, with its shadow on each wall. Drag to turn the view; hold the pointer over the path, or tap it, to read the time."
+        }
+      },
+      {
+        "type": "paragraph"
+      }
+    ]
+  }
+}

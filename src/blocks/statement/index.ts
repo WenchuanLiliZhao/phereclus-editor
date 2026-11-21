@@ -18,6 +18,7 @@ export { publishStatementNumbers } from "./numbers.ts";
 export const statementBody = [
   "paragraph",
   "blockMath",
+  "figure",
   "bulletList",
   "orderedList",
   "taskList",

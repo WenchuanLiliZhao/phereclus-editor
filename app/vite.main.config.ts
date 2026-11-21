@@ -7,7 +7,14 @@ const appDir = dirname(fileURLToPath(import.meta.url));
 const editorRoot = resolve(appDir, "..");
 
 function external(id: string): boolean {
-  return id === "electron" || id.startsWith("electron/") || isBuiltin(id);
+  return (
+    id === "electron" ||
+    id.startsWith("electron/") ||
+    id === "esbuild" ||
+    id === "sass" ||
+    id.startsWith("sass/") ||
+    isBuiltin(id)
+  );
 }
 
 export default defineConfig({

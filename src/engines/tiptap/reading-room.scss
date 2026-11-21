@@ -1,5 +1,21 @@
 /* Room under the reading, so the last line can sit above the foot of the page.
-   The number is the same as WRITING_ROOM. */
+   The number is the same as WRITING_ROOM.
+
+   The sheet keeps a child of the flow to the nine cells, and a nine-wide box would clip a figure marked to bleed.
+   This box takes the twelve cells of the flow. Each block of the reading keeps to the nine.
+   A figure marked to bleed takes the twelve, over the notes, and it narrows with the sheet. */
+
+[data-sheet] > [data-flow] > [data-live-reading] {
+  max-width: var(--sheet-twelve);
+}
+
+[data-sheet] [data-live-reading] .ProseMirror > * {
+  max-width: var(--sheet-nine);
+}
+
+[data-sheet] [data-live-reading] .ProseMirror > [data-span="bleed"] {
+  max-width: var(--sheet-twelve);
+}
 
 [data-live-reading] {
   padding-bottom: 370px;

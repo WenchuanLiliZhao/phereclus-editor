@@ -1,0 +1,72 @@
+/* Design config of the particle path.
+
+   The tokens of the figure that live in the style sheet: the ink of each mark, and the widest the figure
+   may stand. The tokens that are numbers the script uses, the view, the projection, the weights and the
+   marks of direction, are in design-config.ts. A value may be changed here by hand; a comment states what
+   the token governs and what a change does, and never the value.
+
+   The inks are written as custom properties on the holder of the figure, so each resolves in the region
+   the figure stands in, and a figure set inside a region in reverse takes that region's values. The script
+   reads each property through a hidden mark and lays it on the paper, so a transparent step is read as it
+   lies on the paper. Every property named here must also be named in the list of inks in design-config.ts,
+   since the script reads only the properties that list names. */
+
+/* The widest the canvas may stand, in body steps.
+
+   A box that may be turned to every view is taller than it is wide. Below this width the canvas takes the
+   width of its plate; above it the canvas stops and stands in the middle of the plate, which still takes
+   the hand. The measure is the widest at which the canvas is no taller than the height the skill allows a
+   figure, so that the figure with its caption does not fill the window. A larger number gives a larger and
+   taller drawing on a wide frame and leaves a narrow frame as it is. */
+
+$widest: 26;
+
+/* The inks.
+
+   The letters, and the ground laid under a letter, stand for the page itself: they are read as text is
+   read and do not change with the drawing, so they take names of the page. Every other mark belongs to the
+   drawing alone and takes a step of the scale. The palette is the one the guide gives its drawings: the
+   reference is gray, in the steps the data inks of the page hold, and the matter is the red of the accent,
+   the one hue of the figure, so it is the curve the eye finds first. Every mark derived from the path takes
+   a paler strength of that red. The reference and the marks of a reading are told apart by weight and by
+   form, never by a second hue. */
+
+@mixin inks {
+  /* The paper. It is the ground the figure is drawn on, the ground laid under the time beside the read
+     point and under each of its coordinates, and the ground every other ink is laid on when the script reads it. */
+  --particle-paper: var(--color-bg-primary);
+
+  /* The letters: the names of the axes, the time, and the coordinates of a reading. A letter is read as the reading is, so it takes the
+     ink of the reading; a subordinate letter would take the second voice. */
+  --particle-letter: var(--color-text-primary);
+
+  /* Departs from the spec. The inks of the drawing are steps of the scale and not names, although each step is the value a name of the page holds: the net, the edges and the axes take the steps of the fourth, third and second data inks, and the path takes the step of the accent. The spec takes every color from a name, and gives a step of the scale only where the user names it. Staying inside the spec would have drawn the path in the accent and the reference in the data inks by name, so the drawing would move when a name is given another office, and in a region in reverse the net would have taken the darker step the page Tone gives a faint name there, which a step of the scale does not take. */
+
+  /* The net ruled on the walls. The walls are not filled, so the net alone shows them as planes. It is the
+     lighter gray of the reference, below the edges, so the edges still close the box and no line of the
+     net is taken for a mark of the drawing. Since the net is open, it may stand darker than a dense net
+     could; a darker step closes the cells into a tone. */
+  --particle-grid: var(--gray-24);
+
+  /* The edges of the walls, which close each wall as a rim. It stands one step above the net. */
+  --particle-edge: var(--gray-40);
+
+  /* The axes, their heads, and nothing else. It stands darker than the edges, so the three axes read as the
+     frame of the coordinates and the edges as the box about them. */
+  --particle-axis: var(--gray-56);
+
+  /* The shadows of the path on the walls. It is a strength of the path's red, paler than the path, so a
+     shadow reads as the path seen again and not as a second quantity. */
+  --particle-shadow: var(--red-2);
+
+  /* The path and the heads that mark its direction. It is the matter of the figure and the one hue. */
+  --particle-path: var(--red);
+
+  /* The construction lines of a reading: the dashed perpendiculars and the dotted lines to the axes. It is a
+     middle gray, the step of the axes, so the lines are seen without competing with the path. */
+  --particle-guide: var(--gray-56);
+
+  /* The point that is read and its feet on the walls and the axes. It is the darkest mark, so the point is
+     found first. */
+  --particle-point: var(--gray-100);
+}

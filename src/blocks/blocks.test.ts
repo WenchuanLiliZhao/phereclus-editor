@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { blockSpecs } from "./registry.ts";
 
 describe("blocks", () => {
-  test("registers the statement kind", () => {
-    expect(blockSpecs().map((spec) => spec.name)).toEqual(["statement"]);
+  test("registers each block kind", () => {
+    expect(blockSpecs().map((spec) => spec.name)).toEqual(["environment", "statement", "figure", "qed"]);
   });
 });

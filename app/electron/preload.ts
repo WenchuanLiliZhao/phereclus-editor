@@ -6,12 +6,13 @@ import { contextBridge, ipcRenderer } from "electron";
 import { workspaceChannels, workspaceEvents, type WorkspaceApi } from "../contract.ts";
 
 const api: WorkspaceApi = {
-  openFolder: () => ipcRenderer.invoke(workspaceChannels.openFolder),
-  onOpenFolderRequest: (listener) => {
+  readWorkspace: () => ipcRenderer.invoke(workspaceChannels.readWorkspace),
+  createWorkspace: (title) => ipcRenderer.invoke(workspaceChannels.createWorkspace, title),
+  onNewWorkspaceRequest: (listener) => {
     const onRequest = () => listener();
-    ipcRenderer.on(workspaceEvents.openFolder, onRequest);
+    ipcRenderer.on(workspaceEvents.newWorkspace, onRequest);
     return () => {
-      ipcRenderer.removeListener(workspaceEvents.openFolder, onRequest);
+      ipcRenderer.removeListener(workspaceEvents.newWorkspace, onRequest);
     };
   },
   listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),
@@ -25,6 +26,10 @@ const api: WorkspaceApi = {
     ipcRenderer.invoke(workspaceChannels.writeIntro, notebookId, body),
   listTree: (notebookId) => ipcRenderer.invoke(workspaceChannels.listTree, notebookId),
   readBody: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.readBody, notebookId, id),
+  readFigure: (notebookId, pageId, src) =>
+    ipcRenderer.invoke(workspaceChannels.readFigure, notebookId, pageId, src),
+  readFigureProgram: (notebookId, pageId, src) =>
+    ipcRenderer.invoke(workspaceChannels.readFigureProgram, notebookId, pageId, src),
   writeBody: (notebookId, id, body) =>
     ipcRenderer.invoke(workspaceChannels.writeBody, notebookId, id, body),
   readMeta: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.readMeta, notebookId, id),

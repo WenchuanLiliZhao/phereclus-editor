@@ -1,0 +1,55 @@
+/* A figure in the reading.
+
+   The matter is a frame, and the caption stands under it.
+   The plate takes the width of the frame. An image keeps the ratio of its file.
+   A circle takes a height of the text.
+   A particle path brings the inset of its own holder, so the frame draws the edge and leaves the inset. */
+
+[data-figure] {
+  margin: var(--sp-5) 0;
+}
+
+[data-figure-matter] {
+  min-width: 0;
+  border: 1px solid var(--color-border-primary);
+  padding: var(--article-pad);
+}
+
+[data-figure-matter][data-inset="holder"] {
+  padding: 0;
+}
+
+[data-figure-frame] {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+[data-figure-image] {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+[data-figure-plate] {
+  display: block;
+  width: 100%;
+  height: 18em;
+  color: var(--color-text-primary);
+}
+
+[data-figure-missing] {
+  margin: 0;
+  color: var(--color-text-negative);
+}
+
+[data-figure-caption] {
+  max-width: var(--article-width);
+  margin: var(--sp-3) 0 0;
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-box-text);
+  font-style: italic;
+  line-height: var(--scale-box-text-line-height);
+  color: var(--color-text-secondary);
+}

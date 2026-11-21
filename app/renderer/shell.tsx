@@ -8,11 +8,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DirectoryItem } from "phereclus";
 import {
   BODY_VERSION,
+  type CreateWorkspaceResult,
   type DocNode,
   type MetaPatch,
   type NotebookPatch,
   type NotebookSummary,
   type PageNode,
+  type WorkspaceInfo,
   type WorkspaceListing,
   type WorkspaceSettings,
   type WorkspaceSettingsPatch,
@@ -57,6 +59,7 @@ import {
   notebookSettingsAddress,
   pageAddress,
 } from "./address.ts";
+import { CreateWorkspaceView } from "./create-workspace.tsx";
 import { DeletePageDialog } from "./delete-page.tsx";
 import { HomeView } from "./home.tsx";
 import { NotebookSettingsView } from "./notebook-settings.tsx";
@@ -298,6 +301,9 @@ function pageNumbers(tree: readonly PageNode[], numbering: NumberingSettings, st
 
 export function Shell() {
   const [notebooks, setNotebooks] = useState<readonly NotebookSummary[]>([]);
+  // Undefined until the shell answers. Null when no workspace is open.
+  const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
   const [library, setLibrary] = useState<WorkspaceSettings>(() => ({
     statements: defaultStatementNumbering(),
     notation: defaultNotation(),
@@ -327,8 +333,6 @@ export function Shell() {
   const notebookWrites = useRef(new Map<string, Promise<void>>());
   const openingEpoch = useRef(0);
   const flushRef = useRef<(keep?: boolean) => Promise<void>>(async () => undefined);
-  const openFolderRef = useRef<() => Promise<void>>(async () => undefined);
-
   const entry = currentEntry(session);
   const location = (entry === null ? null : locationOf(entry.id)) ?? { kind: "home" as const };
   const address = addressOf(location);
@@ -667,39 +671,43 @@ export function Shell() {
     show({ id: notebookSettingsAddress(notebookId), title: "Settings" }, "current");
   }
 
-  async function openFolder() {
+  // A refusal returns its sentence. A created workspace replaces the one this window held.
+  async function createWorkspace(title: string): Promise<string | null> {
     const api = window.workspace;
-    if (!api) return;
+    if (!api) return null;
     await flushRef.current();
+    let result: CreateWorkspaceResult;
     try {
-      const next = await api.openFolder();
-      if (next === null) return;
-      discardPending();
-      treeEpoch.current += 1;
-      folderEpoch.current += 1;
-      notebooksEpoch.current += 1;
-      openingEpoch.current += 1;
-      setNotebooks(next);
-      assignListing(null);
-      setSession(emptySession);
-      setBodies(new Map());
-      setIntros(new Map());
-      setOpening(null);
-      const folder = folderEpoch.current;
-      try {
-        const settings = await api.readSettings();
-        if (folderEpoch.current !== folder) return;
-        setLibrary(settings);
-      } catch {
-        if (folderEpoch.current !== folder) return;
+      result = await api.createWorkspace(title);
+    } catch {
+      return "The workspace could not be created.";
+    }
+    if (result.status === "cancelled") return null;
+    if (result.status === "refused") return result.reason;
+    discardPending();
+    treeEpoch.current += 1;
+    folderEpoch.current += 1;
+    notebooksEpoch.current += 1;
+    openingEpoch.current += 1;
+    setWorkspace(result.workspace);
+    setCreating(false);
+    setNotebooks(result.notebooks);
+    assignListing(null);
+    setSession(emptySession);
+    setBodies(new Map());
+    setIntros(new Map());
+    setOpening(null);
+    const folder = folderEpoch.current;
+    try {
+      const settings = await api.readSettings();
+      if (folderEpoch.current === folder) setLibrary(settings);
+    } catch {
+      if (folderEpoch.current === folder) {
         setLibrary({ statements: defaultStatementNumbering(), notation: defaultNotation() });
       }
-    } catch {
-      return;
     }
+    return null;
   }
-
-  openFolderRef.current = openFolder;
 
   async function createNotebook() {
     const api = window.workspace;
@@ -904,9 +912,23 @@ export function Shell() {
   useEffect(() => {
     const api = window.workspace;
     if (!api) return;
-    return api.onOpenFolderRequest(() => {
-      void openFolderRef.current();
+    return api.onNewWorkspaceRequest(() => {
+      setCreating(true);
     });
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    const folder = folderEpoch.current;
+    void api.readWorkspace().then(
+      (next) => {
+        if (folderEpoch.current === folder) setWorkspace(next);
+      },
+      () => {
+        if (folderEpoch.current === folder) setWorkspace(null);
+      },
+    );
   }, []);
 
   useEffect(() => {
@@ -1172,7 +1194,19 @@ export function Shell() {
   }
 
   let column: ReactNode;
-  if (location.kind === "home") {
+  if (workspace === undefined) {
+    column = null;
+  } else if (workspace === null || creating) {
+    column = (
+      <CreateWorkspaceView
+        canCancel={workspace !== null}
+        onCreate={createWorkspace}
+        onCancel={() => {
+          setCreating(false);
+        }}
+      />
+    );
+  } else if (location.kind === "home") {
     column = (
       <HomeView
         notebooks={notebooks}
@@ -1250,6 +1284,7 @@ export function Shell() {
         statementNumbers={statementNumbers}
         statementTargets={statementTargets}
         notation={notation}
+        notebookId={location.notebookId}
         pageId={location.pageId}
         onOpenStatement={openStatement}
         reveal={reveal}

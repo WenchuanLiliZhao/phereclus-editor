@@ -1,0 +1,37 @@
+/* Particle path.
+
+   The holder fills the plate inside the edge of its figure and draws the inset of the article, which the
+   figure leaves to it, so the hand takes a press anywhere inside that edge, and the edge the figure
+   already draws is the bound of the hand. The canvas takes the width of the holder up to the widest the
+   design config allows and stands at its middle. The height of the canvas is written by the script from
+   its width alone. The holder carries the inks of the design config, which the script reads. The hidden
+   mark carries the step of the letters, which the canvas cannot read as a name. */
+
+@use "./design-config" as config;
+
+.figure {
+  @include config.inks;
+
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--article-pad);
+  cursor: grab;
+  touch-action: none;
+}
+
+.figure[data-held] {
+  cursor: grabbing;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  max-width: calc(#{config.$widest} * var(--scale-body));
+  margin-inline: auto;
+}
+
+.letter {
+  font-family: var(--font-serif);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+}

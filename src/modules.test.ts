@@ -110,9 +110,18 @@ function forbidden(rel: string, target: string): string | null {
   }
   if (
     rel.startsWith("app/renderer/") &&
-    !under(target, ["app/contract", "app/renderer", "src/components", "src/document", "src/engines", "src/numbering", "src/notation"])
+    !under(target, [
+      "app/contract",
+      "app/renderer",
+      "src/components",
+      "src/document",
+      "src/engines",
+      "src/numbering",
+      "src/notation",
+      "src/grammar",
+    ])
   ) {
-    return "outside the window, the contract, the design components, the document, the engine, the numbering, and the notation";
+    return "outside the window, the contract, the design components, the document, the engine, the numbering, the notation, and the grammar";
   }
   if (
     rel.startsWith("app/workspace/") &&

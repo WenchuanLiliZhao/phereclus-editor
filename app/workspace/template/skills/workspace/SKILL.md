@@ -1,0 +1,50 @@
+---
+name: phereclus-workspace
+description: Describes the files at a Phereclus workspace root, how a notebook is recognized, and how an id is drawn. Use it before reading or changing the root, the settings, or a notebook directory.
+---
+
+# Workspace
+
+The workspace root holds `AGENTS.md`, `.phereclus/workspace.json`, `.agents/skills/`, `settings.json` when the settings are not the default, and the notebook directories.
+
+`AGENTS.md` registers the skills. Leave `.phereclus/workspace.json` unchanged. The editor owns it.
+
+```json
+{ "version": 1, "title": "Geometry", "created": "2026-11-21T12:00:00.000Z" }
+```
+
+`version` is `1`. `title` is a string. `created` is a UTC instant with millisecond precision, ending in `Z`. A record that cannot be read leaves the workspace titled by its directory name.
+
+The editor owns `.agents/skills/phereclus/` and may replace it. Leave that directory unchanged. A skill of the user is `.agents/skills/user/<name>/SKILL.md`, registered in the user table of `AGENTS.md`.
+
+## Settings
+
+`settings.json` applies to every notebook. A missing file, a file that is not JSON, and a file that is not settings are the default, and the default is not written back. The preset marks `qed` and `qedstep` are not keys of this file. The page skill states the `qed` node.
+
+```json
+{
+  "statements": {
+    "theorem": { "relation": "page" },
+    "definition": { "relation": "share", "with": "theorem" },
+    "lemma": { "relation": "share", "with": "theorem" },
+    "axiom": { "relation": "book" }
+  },
+  "notation": {
+    "words": { "theorem": "Theorem", "definition": "Definition", "lemma": "Lemma", "axiom": "Axiom" },
+    "environments": [],
+    "forms": [],
+    "macros": [],
+    "lists": { "enumerate": [{ "label": "1." }, { "label": "(a)" }, { "label": "i." }, { "label": "A." }] }
+  }
+}
+```
+
+A counter is `{ "relation": "book" }`, `{ "relation": "page" }`, `{ "relation": "sub" }`, or `{ "relation": "share", "with": "<kind>" }`. `notation.words` is the word of each preset statement. `notation.environments` lists statements the workspace adds, each `{ "id", "label", "description", "counter" }`, and `id` is the `kind` stored on the statement. `notation.forms` lists unnumbered environments added beside proof, each `{ "id", "label", "description" }`. `notation.macros` lists formula commands, each `{ "name", "arguments", "definition", "description" }`: `name` is letters with no backslash, and `arguments` is an integer from 0 to 9. `notation.lists.enumerate` is the label of each ordered-list depth, and `font` (`upright`, `bold`, or `italic`) is present only when one is set. A notebook file may carry `statements` and `notation`. The notebook skill states that those keys are not applied.
+
+## Notebooks and ids
+
+A notebook is a real directory at this root, not a symbolic link, whose name matches the id grammar and which holds a regular `notebook.json`. Read each such file's `title` to find a notebook. An empty title is shown as Untitled. The notebook skill states the rest of the directory.
+
+An id is 21 characters from `A-Za-z0-9_-`. Draw each character from that alphabet. Keep the draw only when it matches that grammar and no sibling directory already has that name. A notebook id is unique among the directories at this root. A page id is unique among the directories of its notebook.
+
+The editor does not watch the disk. A change made while the editor has the notebook open is not shown until that notebook is reopened, and an open page may overwrite a file changed on disk the next time the editor saves. Before changing a file the editor has open, ask the user to close the tabs that show that notebook. After the change, the user reopens the notebook to see it.

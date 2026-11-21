@@ -1219,7 +1219,7 @@ test("every page carries the notebook in its eyebrow, and the date is updated", 
   }
 });
 
-test("Open Folder is a menu item, and New page stands on the notebook page", async () => {
+test("New Workspace is a menu item, and New page stands on the notebook page", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
@@ -1235,7 +1235,7 @@ test("Open Folder is a menu item, and New page stands on the notebook page", asy
       const file = menu?.items.find((item) => item.label === "File");
       return file?.submenu?.items.map((item) => item.label) ?? [];
     });
-    expect(labels).toContain("Open Folder…");
+    expect(labels).toContain("New Workspace…");
   } finally {
     await app?.close();
   }
