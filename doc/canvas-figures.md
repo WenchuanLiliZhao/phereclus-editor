@@ -16,6 +16,6 @@ A relative import is allowed when, after `realpath`, the file is still inside th
 
 The window writes the compiled script, the compiled style, and the stylesheet of the `phereclus` package into the frame. The frame is `sandbox="allow-scripts"`. It does not receive the document, the folder, or `window.workspace`. It reports its height with `postMessage`. The editor accepts that height only when the message comes from the frame itself and the height is a finite positive number.
 
-The frame of this program takes the twelve cells of the sheet. Pointer events inside the frame belong to the figure. The bar beside the block moves the block. The figure is not a drag source.
+The frame of this program takes the twelve cells of the sheet when no width is stored. A stored width is a count of cells from six to twelve in steps of one, set by dragging the right edge of the frame. Pointer events inside the frame belong to the figure. The bar beside the block moves the block. The figure is not a drag source.
 
 A slash command that inserts a program, pasting a program directory onto another page, and a figure in an introduction are not built.

@@ -6,13 +6,72 @@
    A particle path brings the inset of its own holder, so the frame draws the edge and leaves the inset. */
 
 [data-figure] {
+  position: relative;
   margin: var(--sp-5) 0;
 }
 
 [data-figure-matter] {
+  position: relative;
   min-width: 0;
   border: 1px solid var(--color-border-primary);
   padding: var(--article-pad);
+}
+
+/* The right edge of the frame. The hit stays inside the border, and the mark appears when the pointer is over the frame. */
+
+[data-figure-resize] {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--sp-3);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+[data-figure-resize]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  background: transparent;
+}
+
+[data-figure-matter]:hover [data-figure-resize]::before,
+[data-figure][data-resizing] [data-figure-resize]::before {
+  background: var(--color-border-darken);
+}
+
+/* The stops of a resize. They stand only while the pointer is down.
+   Each stop is a dashed line. The stop under the edge takes the accent; the others take its pale strength. */
+
+[data-figure-guides] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+[data-figure-guide] {
+  position: absolute;
+  top: calc(-1 * var(--sp-2));
+  bottom: calc(-1 * var(--sp-2));
+  width: 0;
+  border-left: 1px dashed var(--color-accent-2);
+  transform: translateX(-1px);
+}
+
+[data-figure-guide][data-current] {
+  border-left-color: var(--color-accent);
+}
+
+html[data-figure-resizing] {
+  cursor: col-resize;
+  user-select: none;
 }
 
 [data-figure-matter][data-inset="holder"] {
@@ -45,7 +104,7 @@
 }
 
 [data-figure-caption] {
-  max-width: var(--article-width);
+  max-width: min(100%, var(--article-width));
   margin: var(--sp-3) 0 0;
   font-family: var(--font-serif-italic);
   font-size: var(--scale-box-text);

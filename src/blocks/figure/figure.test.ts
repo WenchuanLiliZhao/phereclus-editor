@@ -6,13 +6,26 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkDoc } from "../../document/check.ts";
 import type { DocNode } from "../../document/node.ts";
 import { tiptapExtensions } from "../../engines/tiptap/extensions.ts";
 import { storedJSON } from "../../engines/tiptap/stored.ts";
 import { circleTurns } from "./draw.ts";
 import { publishFigureSources } from "./sources.ts";
+import {
+  FIGURE_CELLS_MAX,
+  FIGURE_CELLS_MIN,
+  FIGURE_READING_CELLS,
+  FIGURE_SHEET_CELLS,
+  figureCellStops,
+  figureWidthCss,
+  figureWidthPx,
+  isFigureCellStop,
+  rawFigureCells,
+  snapFigureCells,
+  widthToStore,
+} from "./width.ts";
 
 const page = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -52,5 +65,135 @@ describe("figure", () => {
     expect(frame instanceof HTMLIFrameElement && (frame.getAttribute("srcdoc") ?? "")).not.toContain("allow-same-origin");
     editor.destroy();
     element.remove();
+  });
+});
+
+const COL = 50;
+const GAP = 10;
+
+function mount(attrs: Record<string, unknown>) {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const editor = new Editor({
+    element,
+    extensions: tiptapExtensions({ nodeViews: true }),
+    content: { type: "doc", content: [{ type: "figure", attrs }] },
+  });
+  const figure = editor.view.dom.querySelector("[data-figure]");
+  if (!(figure instanceof HTMLElement)) throw new Error("The figure was not drawn.");
+  return {
+    editor,
+    figure,
+    destroy() {
+      editor.destroy();
+      element.remove();
+    },
+  };
+}
+
+function gridBox(width: string): DOMRect | null {
+  if (width === "var(--article-col)") return new DOMRect(0, 0, COL, 0);
+  if (width === "var(--article-gap)") return new DOMRect(0, 0, GAP, 0);
+  if (width === "var(--sp-1)") return new DOMRect(0, 0, 4, 0);
+  return null;
+}
+
+function press(target: Element, type: string, clientX: number) {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX, pointerId: 1, button: 0 }));
+}
+
+describe("figure width", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.removeAttribute("data-figure-resizing");
+  });
+
+  test("a missing width leaves an image on the reading and a program on the sheet", () => {
+    const image = mount({ form: "image", src: "plate", caption: "A right angle." });
+    expect(image.figure.style.width).toBe("");
+    expect(image.figure.hasAttribute("data-span")).toBe(false);
+    expect(image.figure.querySelector("[data-figure-resize]")).toBeInstanceOf(HTMLElement);
+    expect(storedJSON(image.editor).content?.[0]).toEqual({
+      type: "figure",
+      attrs: { form: "image", src: "plate", caption: "A right angle." },
+    });
+    image.destroy();
+
+    const program = mount({ form: "program", src: "path", caption: "A path." });
+    expect(program.figure.style.width).toBe("");
+    expect(program.figure.getAttribute("data-span")).toBe("bleed");
+    expect(storedJSON(program.editor).content?.[0]?.attrs?.width).toBeUndefined();
+    program.destroy();
+  });
+
+  test("a stored stop is kept, and a count off the stops is dropped", () => {
+    const kept = mount({ form: "image", src: "plate", caption: "A right angle.", width: FIGURE_CELLS_MIN });
+    expect(kept.figure.style.width).toBe(figureWidthCss(FIGURE_CELLS_MIN));
+    expect(kept.figure.style.maxWidth).toBe(figureWidthCss(FIGURE_CELLS_MIN));
+    expect(kept.figure.hasAttribute("data-span")).toBe(false);
+    expect(storedJSON(kept.editor).content?.[0]?.attrs?.width).toBe(FIGURE_CELLS_MIN);
+    kept.destroy();
+
+    const sheet = mount({ form: "image", src: "plate", caption: "A right angle.", width: FIGURE_SHEET_CELLS });
+    expect(sheet.figure.getAttribute("data-span")).toBe("bleed");
+    expect(storedJSON(sheet.editor).content?.[0]?.attrs?.width).toBe(FIGURE_SHEET_CELLS);
+    sheet.destroy();
+
+    const dropped = mount({ form: "builtin", kind: "circle", width: FIGURE_CELLS_MAX + 1, params: { version: 1, turns: 0.125 } });
+    expect(dropped.figure.style.width).toBe("");
+    expect(storedJSON(dropped.editor).content?.[0]?.attrs?.width).toBeUndefined();
+    dropped.destroy();
+  });
+
+  test("dragging the right edge snaps to a stop, draws the guides, and writes one width", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return gridBox(this.style.width) ?? new DOMRect(0, 0, this.hasAttribute("data-figure") ? 800 : 0, this.hasAttribute("data-figure") ? 80 : 0);
+    });
+    const view = mount({ form: "builtin", kind: "circle", params: { version: 1, turns: 0.125 }, caption: "A point." });
+    const handle = view.figure.querySelector("[data-figure-resize]");
+    if (!(handle instanceof HTMLElement)) throw new Error("The figure has no resize edge.");
+    press(handle, "pointerdown", 0);
+    const guides = view.figure.querySelectorAll("[data-figure-guide]");
+    expect(guides).toHaveLength(figureCellStops().length);
+    const origin = FIGURE_READING_CELLS;
+    const current = view.figure.querySelector("[data-figure-guide][data-current]");
+    if (isFigureCellStop(origin)) expect(current?.getAttribute("data-cells")).toBe(String(origin));
+    else expect(current).toBeNull();
+    expect(document.documentElement.hasAttribute("data-figure-resizing")).toBe(true);
+    for (const stop of figureCellStops()) {
+      const line = view.figure.querySelector(`[data-figure-guide][data-cells="${stop}"]`);
+      expect(line instanceof HTMLElement && line.style.left).toBe(figureWidthCss(stop));
+    }
+    const delta = 80;
+    const next = snapFigureCells(rawFigureCells(figureWidthPx(origin, COL, GAP) + delta, COL, GAP), origin);
+    press(handle, "pointermove", delta);
+    const shown = next === origin ? "" : figureWidthCss(next);
+    expect(view.figure.style.width).toBe(shown);
+    expect(view.figure.querySelector("[data-figure-guide][data-current]")?.getAttribute("data-cells")).toBe(String(next));
+    press(handle, "pointerup", delta);
+    expect(view.figure.querySelector("[data-figure-guides]")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-figure-resizing")).toBe(false);
+    expect(storedJSON(view.editor).content?.[0]?.attrs?.width).toBe(widthToStore("builtin", next) ?? undefined);
+    view.destroy();
+  });
+
+  test("escape restores the width and a later release writes nothing", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return gridBox(this.style.width) ?? new DOMRect(0, 0, this.hasAttribute("data-figure") ? 800 : 0, this.hasAttribute("data-figure") ? 80 : 0);
+    });
+    const view = mount({ form: "program", src: "path", caption: "A path." });
+    const handle = view.figure.querySelector("[data-figure-resize]");
+    if (!(handle instanceof HTMLElement)) throw new Error("The figure has no resize edge.");
+    press(handle, "pointerdown", 400);
+    press(handle, "pointermove", 400 - 80);
+    const next = snapFigureCells(rawFigureCells(figureWidthPx(FIGURE_SHEET_CELLS, COL, GAP) - 80, COL, GAP), FIGURE_SHEET_CELLS);
+    expect(view.figure.style.width).toBe(next === FIGURE_SHEET_CELLS ? "" : figureWidthCss(next));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(view.figure.style.width).toBe("");
+    expect(view.figure.getAttribute("data-span")).toBe("bleed");
+    expect(view.figure.querySelector("[data-figure-guides]")).toBeNull();
+    press(handle, "pointerup", 400 - 80);
+    expect(storedJSON(view.editor).content?.[0]?.attrs?.width).toBeUndefined();
+    view.destroy();
   });
 });

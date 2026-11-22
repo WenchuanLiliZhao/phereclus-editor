@@ -8,6 +8,7 @@
  */
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import { figureForm, isFigureCellStop, widthToStore } from "../../blocks/figure/width.ts";
 import { aliasesOf } from "../../blocks/statement/targets.ts";
 
 function commentStrings(value: unknown): string[] {
@@ -43,6 +44,7 @@ function storedNode(node: JSONContent): JSONContent {
     if (attrs.resume !== true) delete attrs.resume;
   }
   if (next.type === "figure") {
+    const form = figureForm(attrs.form);
     if (attrs.form === "builtin") delete attrs.form;
     if (attrs.src === "") delete attrs.src;
     if (attrs.caption === "") delete attrs.caption;
@@ -51,6 +53,7 @@ function storedNode(node: JSONContent): JSONContent {
     if (typeof params !== "object" || params === null || Array.isArray(params) || Object.keys(params).length === 0) {
       delete attrs.params;
     }
+    if (!isFigureCellStop(attrs.width) || widthToStore(form, attrs.width) === null) delete attrs.width;
   }
   if (Object.keys(attrs).length === 0) delete next.attrs;
   else next.attrs = attrs;

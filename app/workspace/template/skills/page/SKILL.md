@@ -66,7 +66,7 @@ The node names and attributes the schema accepts:
 | `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof` or an added form. A direct child of `doc`. `comments`. |
 | `environmentHead` | `text` and `inlineMath`, and no marks. |
 | `qed` | Inline, no content. `kind` is `end` or `step`. |
-| `figure` | No content. The figures skill states `form`, `src`, `caption`, `kind`, and `params`. `comments`. |
+| `figure` | No content. The figures skill states `form`, `src`, `caption`, `kind`, `params`, and `width`. `comments`. |
 | `table` | One or more `tableRow`. `comments`. |
 | `tableRow` | `tableCell` or `tableHeader`. |
 | `tableCell`, `tableHeader` | Blocks. `colspan` and `rowspan` default to `1`. `colwidth` is an array of pixel widths or null. `align` is `left`, `center`, `right`, or null. |
