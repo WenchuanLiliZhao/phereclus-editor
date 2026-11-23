@@ -1,0 +1,222 @@
+/**
+ * The files Phereclus owns in a workspace, and the revision of those files.
+ * `.phereclus/presets.json` records the revision that last prepared the folder.
+ * The history is the SHA-256 of each owned file at each revision. A file that
+ * still matches an older revision can be replaced. A file that matches none
+ * was changed by the person.
+ */
+
+import { createHash, randomBytes } from "node:crypto";
+import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import type { PresetReport, PresetState } from "../contract.ts";
+import agentsText from "./template/AGENTS.md?raw";
+import figuresSkill from "./template/skills/figures/SKILL.md?raw";
+import notebookSkill from "./template/skills/notebook/SKILL.md?raw";
+import pageSkill from "./template/skills/page/SKILL.md?raw";
+import workspaceSkill from "./template/skills/workspace/SKILL.md?raw";
+import userAgentsText from "./template/user-AGENTS.md?raw";
+
+/** The revision of the files this editor writes. */
+export const PRESETS_REV = 2;
+
+/** The directory of the workspace record, the same directory `create.ts` names. */
+const RECORD_DIR = ".phereclus";
+
+/** The name of the revision file, inside the workspace record directory. */
+export const PRESETS_FILE = "presets.json";
+
+/** The revision file, from the workspace root. */
+export const PRESETS_PATH = `${RECORD_DIR}/${PRESETS_FILE}`;
+
+/** The person's skill registry. It is written when missing and never replaced. */
+export const USER_AGENTS_PATH = ".agents/skills/user/AGENTS.md";
+
+const OWNED: readonly (readonly [string, string])[] = [
+  ["AGENTS.md", agentsText],
+  [".agents/skills/phereclus/workspace/SKILL.md", workspaceSkill],
+  [".agents/skills/phereclus/notebook/SKILL.md", notebookSkill],
+  [".agents/skills/phereclus/page/SKILL.md", pageSkill],
+  [".agents/skills/phereclus/figures/SKILL.md", figuresSkill],
+];
+
+/** The files Phereclus owns, by path from the workspace root. */
+export function ownedPresets(): ReadonlyMap<string, string> {
+  return new Map(OWNED);
+}
+
+/** The text of the person's registry when it is first written. */
+export function userAgentsTemplate(): string {
+  return userAgentsText;
+}
+
+/** The text of the revision file. */
+export function presetsRecordText(rev: number): string {
+  return `${JSON.stringify({ rev }, null, 2)}\n`;
+}
+
+/**
+ * SHA-256 of each owned file at each revision, in hex.
+ * Revision 1 is the templates before the person's registry moved out of `AGENTS.md`.
+ * The entry for `PRESETS_REV` is the templates this editor writes.
+ */
+export const PRESET_HISTORY: readonly { rev: number; sha256: Readonly<Record<string, string>> }[] = [
+  {
+    rev: 1,
+    sha256: {
+      "AGENTS.md": "ba74808e35a93700e5b0fcb4fccfcd28fb3493c22ba37976146670a713ab1704",
+      ".agents/skills/phereclus/workspace/SKILL.md": "a721b1a7ce86dd08718fa00673a10512b41fb6bf4de3076ee89f12f5b77945d6",
+      ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
+      ".agents/skills/phereclus/page/SKILL.md": "9ae12ce8cbebb0f8722ec811c6a20c274a50bf614fa43e3247d8644f9e6a060a",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+    },
+  },
+  {
+    rev: 2,
+    sha256: {
+      "AGENTS.md": "ddf61b17e5dd02e0760ded752193dbdad858dc59e85caf427351ab6c365e75d4",
+      ".agents/skills/phereclus/workspace/SKILL.md": "34350298ca0f9f1af02b7c0facdb9eacc47c466a1154916b2f4b798dad872b3f",
+      ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
+      ".agents/skills/phereclus/page/SKILL.md": "9ae12ce8cbebb0f8722ec811c6a20c274a50bf614fa43e3247d8644f9e6a060a",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+    },
+  },
+];
+
+/** Moves one file aside. The window passes the system trash. */
+export type TrashFile = (path: string) => Promise<void>;
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function isEnoent(error: unknown): boolean {
+  return error instanceof Error && (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+async function readRegular(path: string): Promise<string | null> {
+  try {
+    const info = await lstat(path);
+    if (!info.isFile()) return null;
+  } catch (error) {
+    if (isEnoent(error)) return null;
+    throw error;
+  }
+  return readFile(path, "utf8");
+}
+
+function currentHash(name: string): string | null {
+  const text = ownedPresets().get(name);
+  if (text === undefined) return null;
+  return sha256(text);
+}
+
+function knownHash(name: string, hash: string): boolean {
+  return PRESET_HISTORY.some((entry) => entry.sha256[name] === hash);
+}
+
+function stateOf(name: string, text: string | null): PresetState {
+  if (text === null) return "missing";
+  const hash = sha256(text);
+  if (hash === currentHash(name)) return "current";
+  if (knownHash(name, hash)) return "outdated";
+  return "modified";
+}
+
+function recordedRev(text: string | null): number | null {
+  if (text === null) return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    const rev = (parsed as { rev?: unknown }).rev;
+    if (typeof rev === "number" && Number.isInteger(rev) && rev >= 1) return rev;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** The state of each file Phereclus owns. `newer` means a later editor prepared the folder. */
+export async function inspectPresets(root: string): Promise<PresetReport> {
+  const rev = recordedRev(await readRegular(join(root, PRESETS_PATH)));
+  const files = [];
+  for (const [name] of OWNED) {
+    files.push({ name, state: stateOf(name, await readRegular(join(root, name))) });
+  }
+  return { newer: rev !== null && rev > PRESETS_REV, files };
+}
+
+const USER_SKILLS = "## User skills";
+
+/**
+ * The data rows of the User skills table in an older `AGENTS.md`.
+ * The header and the rule are not rows. A file without that section has none.
+ */
+export function userSkillRows(agents: string): readonly string[] {
+  const at = agents.indexOf(USER_SKILLS);
+  if (at < 0) return [];
+  const rows: string[] = [];
+  let inTable = false;
+  let pastRule = false;
+  for (const line of agents.slice(at).split("\n")) {
+    if (!inTable) {
+      if (line.startsWith("| Skill |")) inTable = true;
+      continue;
+    }
+    if (!pastRule) {
+      if (/^\|\s*-+/.test(line)) pastRule = true;
+      continue;
+    }
+    if (!line.startsWith("|")) break;
+    const trimmed = line.trim();
+    if (trimmed.length > 0) rows.push(trimmed);
+  }
+  return rows;
+}
+
+async function writeAtomic(path: string, text: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
+  await writeFile(temporary, text, "utf8");
+  await rename(temporary, path);
+}
+
+async function mergeUserRows(root: string, rows: readonly string[]): Promise<void> {
+  const file = join(root, USER_AGENTS_PATH);
+  const existing = await readRegular(file);
+  const present = new Set((existing ?? "").split("\n").map((line) => line.trim()));
+  const extra = rows.filter((row) => !present.has(row));
+  if (existing !== null && extra.length === 0) return;
+  const base = existing ?? userAgentsText;
+  const body = base.endsWith("\n") ? base : `${base}\n`;
+  const text = extra.length === 0 ? body : `${body}${extra.join("\n")}\n`;
+  await writeAtomic(file, text);
+}
+
+/**
+ * Bring the owned files up to this revision.
+ * A missing file is added. An out-of-date file is replaced.
+ * A changed file is given to `trash` and then replaced. Without `trash`, a changed file is left in place.
+ * Rows the person added under User skills are copied into the person's registry first.
+ * A folder prepared by a later revision is left untouched.
+ */
+export async function refreshPresets(root: string, trash?: TrashFile): Promise<PresetReport> {
+  const before = await inspectPresets(root);
+  if (before.newer) return before;
+  const agents = await readRegular(join(root, "AGENTS.md"));
+  await mergeUserRows(root, agents === null ? [] : userSkillRows(agents));
+  const presets = ownedPresets();
+  for (const file of before.files) {
+    if (file.state === "current") continue;
+    const text = presets.get(file.name);
+    if (text === undefined) continue;
+    const path = join(root, file.name);
+    if (file.state === "modified") {
+      if (trash === undefined) continue;
+      await trash(path);
+    }
+    await writeAtomic(path, text);
+  }
+  await writeAtomic(join(root, PRESETS_PATH), presetsRecordText(PRESETS_REV));
+  return inspectPresets(root);
+}

@@ -1238,6 +1238,30 @@ test("New Workspace is a menu item, and New page stands on the notebook page", a
       return file?.submenu?.items.map((item) => item.label) ?? [];
     });
     expect(labels).toContain("New Workspace…");
+    expect(labels).toContain("Open Workspace…");
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a missing skill warns, and Update restores it", async () => {
+  const folder = requireWorkspace();
+  const skill = join(folder, ".agents/skills/phereclus/figures/SKILL.md");
+  await rm(skill);
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    await expect(window.getByText(".agents/skills/phereclus/figures/SKILL.md is missing.")).toBeVisible();
+    const labels = await app.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu();
+      const file = menu?.items.find((item) => item.label === "File");
+      return file?.submenu?.items.map((item) => item.label) ?? [];
+    });
+    expect(labels).toContain("Open Workspace…");
+    await window.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(window.getByRole("button", { name: "Update", exact: true })).toHaveCount(0);
+    expect((await readFile(skill, "utf8")).startsWith("---\n")).toBe(true);
   } finally {
     await app?.close();
   }

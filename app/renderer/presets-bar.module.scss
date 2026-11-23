@@ -1,0 +1,17 @@
+/* The warning sits at the top of the lectern, above the open page. */
+
+.bar {
+  flex: none;
+}
+
+.bar > :first-child {
+  margin-top: 0;
+}
+
+.path {
+  font-family: var(--font-mono);
+}
+
+.action {
+  margin-top: var(--sp-3);
+}

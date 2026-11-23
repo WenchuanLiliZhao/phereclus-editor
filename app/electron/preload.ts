@@ -8,6 +8,7 @@ import { workspaceChannels, workspaceEvents, type WorkspaceApi } from "../contra
 const api: WorkspaceApi = {
   readWorkspace: () => ipcRenderer.invoke(workspaceChannels.readWorkspace),
   createWorkspace: (title) => ipcRenderer.invoke(workspaceChannels.createWorkspace, title),
+  openWorkspace: () => ipcRenderer.invoke(workspaceChannels.openWorkspace),
   onNewWorkspaceRequest: (listener) => {
     const onRequest = () => listener();
     ipcRenderer.on(workspaceEvents.newWorkspace, onRequest);
@@ -15,6 +16,15 @@ const api: WorkspaceApi = {
       ipcRenderer.removeListener(workspaceEvents.newWorkspace, onRequest);
     };
   },
+  onOpenWorkspaceRequest: (listener) => {
+    const onRequest = () => listener();
+    ipcRenderer.on(workspaceEvents.openWorkspace, onRequest);
+    return () => {
+      ipcRenderer.removeListener(workspaceEvents.openWorkspace, onRequest);
+    };
+  },
+  readPresets: () => ipcRenderer.invoke(workspaceChannels.readPresets),
+  refreshPresets: () => ipcRenderer.invoke(workspaceChannels.refreshPresets),
   listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),
   readSettings: () => ipcRenderer.invoke(workspaceChannels.readSettings),
   updateSettings: (patch) => ipcRenderer.invoke(workspaceChannels.updateSettings, patch),

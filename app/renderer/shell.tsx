@@ -9,6 +9,8 @@ import type { DirectoryItem } from "phereclus";
 import {
   BODY_VERSION,
   type CreateWorkspaceResult,
+  type OpenWorkspaceResult,
+  type PresetReport,
   type DeckValue,
   type DocNode,
   type MetaPatch,
@@ -58,7 +60,9 @@ import {
   notebookSettingsAddress,
   pageAddress,
 } from "./address.ts";
+import { Callout } from "../../src/components/callout/index.tsx";
 import { CreateWorkspaceView } from "./create-workspace.tsx";
+import { PresetsBar } from "./presets-bar.tsx";
 import { DeletePageDialog } from "./delete-page.tsx";
 import { HomeView } from "./home.tsx";
 import { NotebookSettingsView } from "./notebook-settings.tsx";
@@ -303,6 +307,9 @@ export function Shell() {
   // Undefined until the shell answers. Null when no workspace is open.
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [presets, setPresets] = useState<PresetReport | null>(null);
+  const [updatingPresets, setUpdatingPresets] = useState(false);
+  const [folderNotice, setFolderNotice] = useState<string | null>(null);
   const [library, setLibrary] = useState<WorkspaceSettings>(() => ({
     statements: defaultStatementNumbering(),
     notation: defaultNotation(),
@@ -332,6 +339,7 @@ export function Shell() {
   const notebookWrites = useRef(new Map<string, Promise<void>>());
   const openingEpoch = useRef(0);
   const flushRef = useRef<(keep?: boolean) => Promise<void>>(async () => undefined);
+  const openWorkspaceRef = useRef<() => Promise<string | null>>(async () => null);
   const entry = currentEntry(session);
   const location = (entry === null ? null : locationOf(entry.id)) ?? { kind: "home" as const };
   const address = addressOf(location);
@@ -670,6 +678,45 @@ export function Shell() {
     show({ id: notebookSettingsAddress(notebookId), title: "Settings" }, "current");
   }
 
+  // A new workspace replaces the one this window held, and the files Phereclus owns are read again.
+  function adoptWorkspace(next: WorkspaceInfo, nextNotebooks: readonly NotebookSummary[]) {
+    discardPending();
+    treeEpoch.current += 1;
+    folderEpoch.current += 1;
+    notebooksEpoch.current += 1;
+    openingEpoch.current += 1;
+    setWorkspace(next);
+    setCreating(false);
+    setFolderNotice(null);
+    setNotebooks(nextNotebooks);
+    assignListing(null);
+    setSession(emptySession);
+    setBodies(new Map());
+    setIntros(new Map());
+    setOpening(null);
+    const folder = folderEpoch.current;
+    const api = window.workspace;
+    if (!api) return;
+    void api.readSettings().then(
+      (settings) => {
+        if (folderEpoch.current === folder) setLibrary(settings);
+      },
+      () => {
+        if (folderEpoch.current === folder) {
+          setLibrary({ statements: defaultStatementNumbering(), notation: defaultNotation() });
+        }
+      },
+    );
+    void api.readPresets().then(
+      (report) => {
+        if (folderEpoch.current === folder) setPresets(report);
+      },
+      () => {
+        if (folderEpoch.current === folder) setPresets(null);
+      },
+    );
+  }
+
   // A refusal returns its sentence. A created workspace replaces the one this window held.
   async function createWorkspace(title: string): Promise<string | null> {
     const api = window.workspace;
@@ -683,29 +730,46 @@ export function Shell() {
     }
     if (result.status === "cancelled") return null;
     if (result.status === "refused") return result.reason;
-    discardPending();
-    treeEpoch.current += 1;
-    folderEpoch.current += 1;
-    notebooksEpoch.current += 1;
-    openingEpoch.current += 1;
-    setWorkspace(result.workspace);
-    setCreating(false);
-    setNotebooks(result.notebooks);
-    assignListing(null);
-    setSession(emptySession);
-    setBodies(new Map());
-    setIntros(new Map());
-    setOpening(null);
-    const folder = folderEpoch.current;
-    try {
-      const settings = await api.readSettings();
-      if (folderEpoch.current === folder) setLibrary(settings);
-    } catch {
-      if (folderEpoch.current === folder) {
-        setLibrary({ statements: defaultStatementNumbering(), notation: defaultNotation() });
-      }
-    }
+    adoptWorkspace(result.workspace, result.notebooks);
     return null;
+  }
+
+  // A refusal returns its sentence. An opened folder replaces the one this window held.
+  async function openWorkspace(): Promise<string | null> {
+    const api = window.workspace;
+    if (!api) return null;
+    await flushRef.current();
+    let result: OpenWorkspaceResult;
+    try {
+      result = await api.openWorkspace();
+    } catch {
+      return "The folder could not be opened.";
+    }
+    if (result.status === "cancelled") return null;
+    if (result.status === "refused") {
+      setFolderNotice(result.reason);
+      return result.reason;
+    }
+    adoptWorkspace(result.workspace, result.notebooks);
+    return null;
+  }
+
+  openWorkspaceRef.current = openWorkspace;
+
+  async function updatePresets() {
+    const api = window.workspace;
+    if (!api || updatingPresets) return;
+    const folder = folderEpoch.current;
+    setUpdatingPresets(true);
+    try {
+      const result = await api.refreshPresets();
+      if (folderEpoch.current !== folder || result.status === "cancelled") return;
+      setPresets(result.report);
+    } catch {
+      return;
+    } finally {
+      setUpdatingPresets(false);
+    }
   }
 
   async function createNotebook() {
@@ -914,6 +978,35 @@ export function Shell() {
     return api.onNewWorkspaceRequest(() => {
       setCreating(true);
     });
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    return api.onOpenWorkspaceRequest(() => {
+      void openWorkspaceRef.current();
+    });
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    const load = () => {
+      const folder = folderEpoch.current;
+      void api.readPresets().then(
+        (report) => {
+          if (folderEpoch.current === folder) setPresets(report);
+        },
+        () => {
+          if (folderEpoch.current === folder) setPresets(null);
+        },
+      );
+    };
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      window.removeEventListener("focus", load);
+    };
   }, []);
 
   useEffect(() => {
@@ -1200,6 +1293,8 @@ export function Shell() {
       <CreateWorkspaceView
         canCancel={workspace !== null}
         onCreate={createWorkspace}
+        onOpen={openWorkspace}
+        notice={folderNotice}
         onCancel={() => {
           setCreating(false);
         }}
@@ -1333,6 +1428,20 @@ export function Shell() {
         onItemsChange={onItemsChange}
       />
       <div className={styles.lectern}>
+        {workspace !== null && workspace !== undefined && !creating && folderNotice !== null ? (
+          <Callout kind="error">
+            <p>{folderNotice}</p>
+          </Callout>
+        ) : null}
+        {workspace !== null && workspace !== undefined && !creating && presets !== null ? (
+          <PresetsBar
+            report={presets}
+            busy={updatingPresets}
+            onUpdate={() => {
+              void updatePresets();
+            }}
+          />
+        ) : null}
         <main className={styles.main}>
           <div className={styles.row}>
             <BackForward

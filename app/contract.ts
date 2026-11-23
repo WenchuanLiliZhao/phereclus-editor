@@ -152,6 +152,33 @@ export type CreatedNotebook = {
 /** The workspace the shell holds. Its path stays in the main process. */
 export type WorkspaceInfo = { title: string };
 
+/** How one file Phereclus owns compares with the file this editor writes. */
+export type PresetState = "missing" | "current" | "outdated" | "modified";
+
+/**
+ * The files Phereclus owns.
+ * `name` is a path from the workspace root. `newer` means a later editor prepared the folder.
+ */
+export type PresetReport = {
+  newer: boolean;
+  files: readonly { name: string; state: PresetState }[];
+};
+
+/**
+ * The outcome of opening a folder. A refusal carries the sentence the window shows.
+ * The path stays in the main process.
+ */
+export type OpenWorkspaceResult =
+  | { status: "opened"; workspace: WorkspaceInfo; notebooks: readonly NotebookSummary[] }
+  | { status: "cancelled" }
+  | { status: "refused"; reason: string };
+
+/** The outcome of bringing the files Phereclus owns up to this editor. */
+export type RefreshPresetsResult =
+  | { status: "updated"; report: PresetReport }
+  | { status: "cancelled"; report: PresetReport }
+  | { status: "newer"; report: PresetReport };
+
 /**
  * The outcome of creating a workspace. `folder` is the name of the new directory, not its path.
  * A refusal carries the sentence the window shows.
@@ -167,15 +194,23 @@ export type CreateWorkspaceResult =
  * A page is named by the id of its notebook and its own id, in that order.
  * `readWorkspace` yields null when no workspace is open.
  * `createWorkspace` asks the person where to place the new directory, then opens it.
+ * `openWorkspace` asks the person for an existing folder, adds the files it lacks after confirmation, and opens it.
  * The application menu asks the window to show the form; `onNewWorkspaceRequest` reports that ask,
  * and the function it returns removes the listener.
+ * `onOpenWorkspaceRequest` reports the menu ask to open a folder, and the function it returns removes the listener.
+ * `readPresets` yields null when no workspace is open.
+ * `refreshPresets` replaces a missing or out-of-date file, and asks before moving a changed file to the Trash.
  * `listNotebooks` yields an empty list when no workspace is open.
  * `readIntro` yields an empty document when the notebook has no introduction file.
  */
 export type WorkspaceApi = {
   readWorkspace(): Promise<WorkspaceInfo | null>;
   createWorkspace(title: string): Promise<CreateWorkspaceResult>;
+  openWorkspace(): Promise<OpenWorkspaceResult>;
   onNewWorkspaceRequest(listener: () => void): () => void;
+  onOpenWorkspaceRequest(listener: () => void): () => void;
+  readPresets(): Promise<PresetReport | null>;
+  refreshPresets(): Promise<RefreshPresetsResult>;
   listNotebooks(): Promise<readonly NotebookSummary[]>;
   /** The folder settings. A missing file is the default. No open folder is the default. */
   readSettings(): Promise<WorkspaceSettings>;
@@ -207,6 +242,9 @@ export type CompiledFigure = { script: string; css: string };
 export const workspaceChannels = {
   readWorkspace: "workspace:read-workspace",
   createWorkspace: "workspace:create-workspace",
+  openWorkspace: "workspace:open-workspace",
+  readPresets: "workspace:read-presets",
+  refreshPresets: "workspace:refresh-presets",
   listNotebooks: "workspace:list-notebooks",
   readSettings: "workspace:read-settings",
   updateSettings: "workspace:update-settings",
@@ -231,6 +269,7 @@ export const workspaceChannels = {
 /** Messages the shell sends to the window. They are not requests the window invokes. */
 export const workspaceEvents = {
   newWorkspace: "workspace:new-workspace-request",
+  openWorkspace: "workspace:open-workspace-request",
 } as const;
 
 declare global {

@@ -40,8 +40,8 @@ describe("createWorkspace", () => {
       expect(skill.startsWith("---\n")).toBe(true);
       expect(skill).toContain(`name: phereclus-${name}`);
     }
-    expect(agents).toContain(".agents/skills/user/");
-    expect(await readdir(join(root, ".agents/skills/user"))).toEqual([".gitkeep"]);
+    expect(agents).toContain(".agents/skills/user/AGENTS.md");
+    expect(await readdir(join(root, ".agents/skills/user"))).toEqual(["AGENTS.md"]);
     expect(await listNotebooks(root)).toEqual([]);
     expect(await readWorkspaceTitle(root)).toBe("Field Notes");
   });
@@ -80,7 +80,7 @@ describe("createWorkspace", () => {
     const record: unknown = JSON.parse(await readFile(join(fixture, ".phereclus/workspace.json"), "utf8"));
     expect(record).toMatchObject({ version: 1, title: "Test workspace" });
     for (const [path, text] of workspaceFiles({ version: 1, title: "", created: "" })) {
-      if (path.startsWith(".phereclus/")) continue;
+      if (path.endsWith("/workspace.json")) continue;
       expect(await readFile(join(fixture, path), "utf8"), path).toBe(text);
     }
   });

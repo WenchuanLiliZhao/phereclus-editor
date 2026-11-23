@@ -11,10 +11,13 @@ import {
   ipcMain,
   Menu,
   shell,
+  type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
+  type MessageBoxOptions,
   type OpenDialogOptions,
 } from "electron";
 import { existsSync } from "node:fs";
+import { lstat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
@@ -28,6 +31,8 @@ import {
   type CreatedPage,
   type CreateWorkspaceResult,
   type WorkspaceInfo,
+  type OpenWorkspaceResult,
+  type RefreshPresetsResult,
   type MetaPatch,
   type NotebookPatch,
   type PageMove,
@@ -36,6 +41,8 @@ import {
 import { readBodyValue } from "../workspace/body.ts";
 import { isDeckValue } from "../workspace/meta.ts";
 import { createWorkspace, readWorkspaceTitle } from "../workspace/create.ts";
+import { inspectFolder, normalizeWorkspace, NOTEBOOK_FOLDER } from "../workspace/open.ts";
+import { inspectPresets, refreshPresets } from "../workspace/presets.ts";
 import { readFigureFile } from "../workspace/figure-file.ts";
 import { compileFigureProgram } from "../workspace/figure-program.ts";
 import { readIntro, writeIntro } from "../workspace/intro.ts";
@@ -292,6 +299,83 @@ ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown):
   };
 });
 
+async function confirm(event: IpcMainInvokeEvent, options: MessageBoxOptions): Promise<boolean> {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const answer = owner === null ? await dialog.showMessageBox(options) : await dialog.showMessageBox(owner, options);
+  return answer.response === 0;
+}
+
+// The folder is chosen here, so the window never receives a path.
+ipcMain.handle(workspaceChannels.openWorkspace, async (event): Promise<OpenWorkspaceResult> => {
+  const options: OpenDialogOptions = {
+    title: "Open a folder as a workspace",
+    buttonLabel: "Open",
+    properties: ["openDirectory"],
+  };
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const chosen = owner === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(owner, options);
+  const root = chosen.filePaths[0];
+  if (chosen.canceled || root === undefined || root.length === 0) return { status: "cancelled" };
+  let info;
+  try {
+    info = await lstat(root);
+  } catch {
+    return { status: "refused", reason: "The chosen place is not a folder." };
+  }
+  if (!info.isDirectory()) return { status: "refused", reason: "The chosen place is not a folder." };
+  const report = await inspectFolder(root);
+  if (report.notebook) return { status: "refused", reason: NOTEBOOK_FOLDER };
+  if (report.missing.length > 0) {
+    const accepted = await confirm(event, {
+      type: "question",
+      title: "Prepare this folder",
+      message: "This folder is missing files a Phereclus workspace keeps. They can be added. Nothing already there is changed.",
+      detail: report.missing.join("\n"),
+      buttons: ["Add the files", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (!accepted) return { status: "cancelled" };
+    await normalizeWorkspace(root, now());
+  }
+  openedFolder = root;
+  try {
+    await rememberWorkspace(app.getPath("userData"), root);
+  } catch {
+    // The workspace is open. Only the next launch would not find it.
+  }
+  return {
+    status: "opened",
+    workspace: { title: await readWorkspaceTitle(root) },
+    notebooks: await listNotebooks(root),
+  };
+});
+
+ipcMain.handle(workspaceChannels.readPresets, async () => {
+  if (openedFolder === null) return null;
+  return inspectPresets(openedFolder);
+});
+
+ipcMain.handle(workspaceChannels.refreshPresets, async (event): Promise<RefreshPresetsResult> => {
+  const root = requireFolder();
+  const report = await inspectPresets(root);
+  if (report.newer) return { status: "newer", report };
+  const modified = report.files.filter((file) => file.state === "modified");
+  if (modified.length > 0) {
+    const accepted = await confirm(event, {
+      type: "question",
+      title: "Update the Phereclus files",
+      message: "These files differ from the ones Phereclus wrote. They will be moved to the Trash, and the current files will take their place.",
+      detail: modified.map((file) => file.name).join("\n"),
+      buttons: ["Update", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (!accepted) return { status: "cancelled", report };
+  }
+  return { status: "updated", report: await refreshPresets(root, (path) => shell.trashItem(path)) };
+});
+
 ipcMain.handle(workspaceChannels.listNotebooks, async () => {
   if (openedFolder === null) {
     return [];
@@ -421,6 +505,14 @@ function installMenu(): void {
         click: () => {
           const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
           target?.webContents.send(workspaceEvents.newWorkspace);
+        },
+      },
+      {
+        label: "Open Workspace…",
+        accelerator: "CmdOrCtrl+O",
+        click: () => {
+          const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+          target?.webContents.send(workspaceEvents.openWorkspace);
         },
       },
       { type: "separator" },

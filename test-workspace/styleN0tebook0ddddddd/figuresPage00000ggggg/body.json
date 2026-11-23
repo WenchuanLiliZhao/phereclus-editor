@@ -16,7 +16,8 @@
         "type": "figure",
         "attrs": {
           "form": "image",
-          "src": "rightAngle000aaaaaaaa"
+          "src": "rightAngle000aaaaaaaa",
+          "width": 6
         },
         "content": [
           {

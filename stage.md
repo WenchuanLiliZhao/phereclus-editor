@@ -2,7 +2,7 @@
 
 The aim of this stage is to add the elements of the document. The first element is mathematics: an inline formula and a block formula. The heading of the reading, and the elements beside it, are in the window. The slash menu still holds mathematics and statements. A line that begins with a hash and a space becomes the one heading the reading allows.
 
-The product creates a workspace and reopens the last one. Opening an existing folder is not offered in this stage. This file does not restate the product. The lab and the product share the TipTap view, so an element added here is in both. `npm run dev` starts the Vite lab. `npm run app` starts the Electron product. `npm test` runs Vitest.
+The product creates a workspace, opens an existing folder, and reopens the last one. This file does not restate the product. The lab and the product share the TipTap view, so an element added here is in both. `npm run dev` starts the Vite lab. `npm run app` starts the Electron product. `npm test` runs Vitest.
 
 ## Mathematics
 
@@ -122,4 +122,4 @@ A figure is the block `figure`. An image stores `form` as `image` and `src` as t
 
 ## What this stage does not build
 
-A slash command that inserts a program, pasting a program directory onto another page, a figure in an introduction, and the temperature field set aside in `doc/canvas-figures.md`. Also the table commands recorded in `doc/tables.md`, and the way a notebook would replace the folder's statements, environments, marks, and macros. Opening an existing folder is not offered. Refreshing `.agents/skills/phereclus/` in an existing workspace when the editor changes is left for later.
+A slash command that inserts a program, pasting a program directory onto another page, a figure in an introduction, and the temperature field set aside in `doc/canvas-figures.md`. Also the table commands recorded in `doc/tables.md`, and the way a notebook would replace the folder's statements, environments, marks, and macros.

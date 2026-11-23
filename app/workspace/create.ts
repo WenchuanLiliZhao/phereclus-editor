@@ -2,18 +2,23 @@
  * A new workspace.
  * The directory takes the folder name of the title, under the parent the person chose.
  * The workspace record stands in `.phereclus/`. The skills Phereclus owns stand in
- * `.agents/skills/phereclus/`, the skills of the person in `.agents/skills/user/`,
- * and `AGENTS.md` at the root registers them. No notebook is written.
+ * `.agents/skills/phereclus/`, and `AGENTS.md` at the root registers them.
+ * The person's own registry is `.agents/skills/user/AGENTS.md`.
+ * `.phereclus/presets.json` records the revision of the files Phereclus owns.
+ * No notebook is written.
  */
 
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
-import agentsText from "./template/AGENTS.md?raw";
-import figuresSkill from "./template/skills/figures/SKILL.md?raw";
-import notebookSkill from "./template/skills/notebook/SKILL.md?raw";
-import pageSkill from "./template/skills/page/SKILL.md?raw";
-import workspaceSkill from "./template/skills/workspace/SKILL.md?raw";
+import {
+  PRESETS_PATH,
+  PRESETS_REV,
+  USER_AGENTS_PATH,
+  ownedPresets,
+  presetsRecordText,
+  userAgentsTemplate,
+} from "./presets.ts";
 
 export const WORKSPACE_DIR = ".phereclus";
 export const WORKSPACE_FILE = "workspace.json";
@@ -24,15 +29,11 @@ export type WorkspaceRecord = { version: number; title: string; created: string 
 
 /** The files a new workspace receives, by path from its root. */
 export function workspaceFiles(record: WorkspaceRecord): ReadonlyMap<string, string> {
-  return new Map([
-    [`${WORKSPACE_DIR}/${WORKSPACE_FILE}`, `${JSON.stringify(record, null, 2)}\n`],
-    ["AGENTS.md", agentsText],
-    [".agents/skills/phereclus/workspace/SKILL.md", workspaceSkill],
-    [".agents/skills/phereclus/notebook/SKILL.md", notebookSkill],
-    [".agents/skills/phereclus/page/SKILL.md", pageSkill],
-    [".agents/skills/phereclus/figures/SKILL.md", figuresSkill],
-    [".agents/skills/user/.gitkeep", ""],
-  ]);
+  const files = new Map<string, string>(ownedPresets());
+  files.set(`${WORKSPACE_DIR}/${WORKSPACE_FILE}`, `${JSON.stringify(record, null, 2)}\n`);
+  files.set(USER_AGENTS_PATH, userAgentsTemplate());
+  files.set(PRESETS_PATH, presetsRecordText(PRESETS_REV));
+  return files;
 }
 
 export type CreatedWorkspace =

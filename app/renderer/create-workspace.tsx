@@ -16,6 +16,10 @@ export function CreateWorkspaceView(props: {
   canCancel: boolean;
   /** Resolves to the sentence of a refusal, or to null when the workspace was created or the person cancelled. */
   onCreate: (title: string) => Promise<string | null>;
+  /** Resolves to the sentence of a refusal, or to null when a folder was opened or the person cancelled. */
+  onOpen: () => Promise<string | null>;
+  /** A refusal from the menu, which does not pass through this form. */
+  notice: string | null;
   onCancel: () => void;
 }): JSX.Element {
   const [title, setTitle] = useState(DEFAULT_TITLE);
@@ -41,7 +45,7 @@ export function CreateWorkspaceView(props: {
         <Sheet variant="documentation" className={styles.sheet}>
           <Masthead title="New workspace" />
           <form className={styles.form} onSubmit={(event) => void submit(event)}>
-            {props.canCancel ? null : <p className={styles.line}>No workspace is open. Name one to begin.</p>}
+            {props.canCancel ? null : <p className={styles.line}>No workspace is open. Name one to begin, or open a folder.</p>}
             <label className={styles.field}>
               <span className={styles.fieldName}>Title</span>
               {/* Departs from the spec. The package exports no text field, so this control is a native input. A rule inside the spec would use a control the package exports. */}
@@ -68,14 +72,37 @@ export function CreateWorkspaceView(props: {
                 </>
               )}
             </p>
-            {reason === null ? null : (
+            {reason === null && props.notice === null ? null : (
               <p className={styles.refusal} role="alert">
-                {reason}
+                {reason ?? props.notice}
               </p>
             )}
             <div className={styles.actions}>
               <Button type="submit" variant="contained" size="medium" disabled={blank || busy}>
                 Create…
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="medium"
+                disabled={busy}
+                onClick={() => {
+                  if (busy) return;
+                  setBusy(true);
+                  setReason(null);
+                  void props.onOpen().then(
+                    (next) => {
+                      setReason(next);
+                      setBusy(false);
+                    },
+                    () => {
+                      setReason("The folder could not be opened.");
+                      setBusy(false);
+                    },
+                  );
+                }}
+              >
+                Open Folder…
               </Button>
               {props.canCancel ? (
                 <Button type="button" variant="ghost" size="medium" disabled={busy} onClick={props.onCancel}>
