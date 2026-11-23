@@ -5,8 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "./node.ts";
-import { tiptapExtensions } from "../engines/tiptap/extensions.ts";
-import { storedJSON } from "../engines/tiptap/stored.ts";
+import { storedJSON, tiptapExtensions } from "../engines/tiptap/schema/index.ts";
 import { checkDoc, editorSchema } from "./check.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/docs");

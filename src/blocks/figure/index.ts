@@ -3,11 +3,13 @@
  * An image stores the name of a directory beside the page. A circle stores its
  * parameters, and the editor draws it. A program stores the name of a directory
  * beside the page; the shell compiles it, and a frame runs it.
- * The bar beside the block moves it. The figure is not a drag source, so a
- * gesture on the plate stays with the drawing.
+ * The caption is the child figcaption. It is edited as a paragraph is, and it
+ * holds only inline content. The bar beside the block moves the figure. The
+ * figure is not a drag source, so a gesture on the plate stays with the drawing.
  */
 
 import { mergeAttributes, Node } from "@tiptap/core";
+import { Figcaption } from "./caption.ts";
 import { figureSourcesPlugin } from "./sources.ts";
 import { figureNodeView } from "./view.ts";
 import { isFigureCellStop } from "./width.ts";
@@ -47,9 +49,14 @@ function paramsFrom(raw: string | null): Record<string, unknown> {
 const Figure = Node.create({
   name: "figure",
   group: "block",
-  atom: true,
+  content: "figcaption",
+  isolating: true,
   selectable: true,
   draggable: false,
+
+  addExtensions() {
+    return [Figcaption];
+  },
 
   addAttributes() {
     return {
@@ -62,12 +69,6 @@ const Figure = Node.create({
         default: "",
         parseHTML: (element) => text(element.getAttribute("data-src")),
         renderHTML: (attributes) => (text(attributes.src) === "" ? {} : { "data-src": text(attributes.src) }),
-      },
-      caption: {
-        default: "",
-        parseHTML: (element) => text(element.getAttribute("data-caption")),
-        renderHTML: (attributes) =>
-          text(attributes.caption) === "" ? {} : { "data-caption": text(attributes.caption) },
       },
       kind: {
         default: "circle",
@@ -97,7 +98,7 @@ const Figure = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["figure", mergeAttributes(HTMLAttributes, { "data-figure": "" })];
+    return ["figure", mergeAttributes(HTMLAttributes, { "data-figure": "" }), 0];
   },
 
   addProseMirrorPlugins() {

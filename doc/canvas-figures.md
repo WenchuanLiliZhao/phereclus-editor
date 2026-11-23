@@ -4,7 +4,7 @@ The path of a particle is a program. Its files stand in the page directory, and 
 
 ## The node
 
-A figure is an atom named `figure`. It carries `form`, `src`, and `caption`. An image uses `form` `image`. A program uses `form` `program`. A circle omits `form` when the page is stored, and it carries `params`. The document does not hold the program. The directory `<page>/figures/<src>/` holds it, and `src` is only the name.
+A figure is a block named `figure`. It carries `form` and `src`, and its one child is the `figcaption`. That caption is edited as a paragraph is edited, and it holds only inline content. An image uses `form` `image`. A program uses `form` `program`. A circle omits `form` when the page is stored, and it carries `params`. The document does not hold the program. The directory `<page>/figures/<src>/` holds it, and `src` is only the name.
 
 ## What the shell allows
 

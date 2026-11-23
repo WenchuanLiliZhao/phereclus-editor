@@ -20,7 +20,7 @@ A page is the directory `<notebook-id>/<page-id>/`. The notebook skill states ho
 }
 ```
 
-`title` and `aliases` are required. `aliases` is an array of strings. A missing `brief` or `deck` is empty. `created` and `updated` are UTC instants with millisecond digits, ending in `Z`. An empty `title` is shown as Untitled. When the body changes, set `updated` to the current instant in that form.
+`title` and `aliases` are required. `aliases` is an array of strings. A missing `brief` or `deck` is empty. A deck is plain text, or one paragraph of inline content when it holds a mark or an inline node. An empty deck is `""`. `created` and `updated` are UTC instants with millisecond digits, ending in `Z`. An empty `title` is shown as Untitled. When the body changes, set `updated` to the current instant in that form.
 
 ## body.json
 

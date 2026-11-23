@@ -10,8 +10,7 @@ import { FilePlus } from "lucide-react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
-import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
-import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
+import { TiptapEditor, upgradeStatements } from "../../src/engines/tiptap/index.ts";
 import type { StatementTargets } from "./targets.ts";
 import styles from "./notebook.module.scss";
 

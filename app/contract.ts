@@ -41,12 +41,18 @@ export const UNTITLED_TITLE = "Untitled";
 /** An ISO 8601 instant in UTC, as `Date.prototype.toISOString` writes it. */
 export type IsoInstant = string;
 
+/**
+ * A deck is plain text, or one paragraph when it holds a mark or an inline node.
+ * An empty deck is `""`.
+ */
+export type DeckValue = string | DocNode;
+
 /** The metadata every node in a notebook carries. */
 export type NodeMeta = {
   title: string;
   aliases: readonly string[];
   brief: string;
-  deck: string;
+  deck: DeckValue;
   created: IsoInstant;
   updated: IsoInstant;
 };

@@ -16,9 +16,19 @@
         "type": "figure",
         "attrs": {
           "form": "image",
-          "src": "rightAngle000aaaaaaaa",
-          "caption": "A right angle in the plane."
-        }
+          "src": "rightAngle000aaaaaaaa"
+        },
+        "content": [
+          {
+            "type": "figcaption",
+            "content": [
+              {
+                "type": "text",
+                "text": "A right angle in the plane."
+              }
+            ]
+          }
+        ]
       },
       {
         "type": "paragraph",
@@ -33,9 +43,19 @@
         "type": "figure",
         "attrs": {
           "form": "program",
-          "src": "particlePath00bbbbbbb",
-          "caption": "The path of a charged particle in a uniform magnetic field, slowed by a drag, with its shadow on each wall. Drag to turn the view; hold the pointer over the path, or tap it, to read the time."
-        }
+          "src": "particlePath00bbbbbbb"
+        },
+        "content": [
+          {
+            "type": "figcaption",
+            "content": [
+              {
+                "type": "text",
+                "text": "The path of a charged particle in a uniform magnetic field, slowed by a drag, with its shadow on each wall. Drag to turn the view; hold the pointer over the path, or tap it, to read the time."
+              }
+            ]
+          }
+        ]
       },
       {
         "type": "paragraph"

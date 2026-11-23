@@ -83,25 +83,7 @@ export function figureNodeView({
   let shown = node;
   let observer: ResizeObserver | null = null;
   let drag: Drag | null = null;
-
-  const captionOf = (current: ProseNode): string => text(current.attrs.caption);
-
-  const setCaption = (current: ProseNode) => {
-    const caption = captionOf(current);
-    const found = root.querySelector("[data-figure-caption]");
-    if (caption === "") {
-      found?.remove();
-      return;
-    }
-    const element = found instanceof HTMLElement ? found : document.createElement("figcaption");
-    if (found instanceof HTMLElement) {
-      element.textContent = caption;
-      return;
-    }
-    element.dataset.figureCaption = "";
-    element.textContent = caption;
-    root.append(element);
-  };
+  let caption: HTMLElement | null = null;
 
   const showMissing = (matter: HTMLElement, missing: boolean) => {
     const found = matter.querySelector("[data-figure-missing]");
@@ -150,14 +132,12 @@ export function figureNodeView({
 
   const paintBox = (nextForm: FigureForm, cells: number) => {
     const implicit = cells === implicitFigureCells(nextForm);
+    root.style.width = "";
     if (implicit) {
-      root.style.width = "";
       root.style.maxWidth = "";
     } else {
-      const css = figureWidthCss(cells);
-      /* Departs from the spec. The sheet allows the nine cells or the twelve, and there is no third width. This sets the figure to the cell count the drag stopped on. A rule inside the spec would keep the nine cells, or mark the figure to bleed and take the twelve. */
-      root.style.width = css;
-      root.style.maxWidth = css;
+      /* Departs from the spec. The sheet allows the nine cells or the twelve, and there is no third width. This caps the figure at the cell count the drag stopped on. The width stays that of the column, so a narrower sheet still narrows the figure. A rule inside the spec would keep the nine cells, or mark the figure to bleed and take the twelve. */
+      root.style.maxWidth = figureWidthCss(cells);
     }
     if (implicit ? nextForm === "program" : cells === FIGURE_SHEET_CELLS) root.dataset.span = "bleed";
     else delete root.dataset.span;
@@ -368,8 +348,12 @@ export function figureNodeView({
     const handle = document.createElement("div");
     handle.dataset.figureResize = "";
     matter.append(handle);
-    root.append(matter);
-    setCaption(current);
+    matter.contentEditable = "false";
+    const written = document.createElement("figcaption");
+    written.dataset.figureCaption = "";
+    written.contentEditable = "true";
+    caption = written;
+    root.append(matter, written);
     paintBox(form, shownCells(current));
   };
 
@@ -383,7 +367,6 @@ export function figureNodeView({
       build(current);
       return;
     }
-    setCaption(current);
     if (!drag) paintBox(nextForm, shownCells(current));
     if (nextForm === "builtin") {
       const canvas = root.querySelector("[data-figure-plate]");
@@ -399,25 +382,34 @@ export function figureNodeView({
   root.addEventListener("pointerdown", onPointerDown);
 
   apply(node);
+  if (!caption) throw new Error("The figure has no caption.");
+  const contentDOM = caption;
 
   return {
     dom: root,
+    contentDOM,
     update(current: ProseNode) {
       if (current.type.name !== "figure") return false;
+      const nextForm = figureForm(current.attrs.form);
+      const nextSrc = text(current.attrs.src);
+      const nextKind = kindOf(current);
+      if (nextForm !== form || nextSrc !== src || nextKind !== kind) return false;
       apply(current);
       return true;
     },
-    ignoreMutation() {
-      return true;
+    ignoreMutation(mutation: { target: Node }) {
+      const target = mutation.target;
+      if (!(target instanceof Node)) return true;
+      const host: Node = contentDOM;
+      if (target === host) return false;
+      return !host.contains(target);
     },
-    /* A gesture on the plate stays with the drawing. The bar beside the block is outside this node, and that bar is what moves the block. The right edge sets the width. */
+    /* A gesture on the plate stays with the drawing. The bar beside the block is outside this node, and that bar is what moves the block. The right edge sets the width. The caption is the text of the figure, and its events stay with the editor. */
     stopEvent(event: Event) {
       const target = event.target;
       if (!(target instanceof Node)) return false;
-      const handle = root.querySelector("[data-figure-resize]");
-      if (handle instanceof HTMLElement && (target === handle || handle.contains(target))) return true;
-      const frame = root.querySelector("[data-figure-frame]");
-      return frame instanceof HTMLElement && (target === frame || frame.contains(target));
+      const matter = root.querySelector("[data-figure-matter]");
+      return matter instanceof HTMLElement && matter.contains(target);
     },
     destroy() {
       endDrag(false);

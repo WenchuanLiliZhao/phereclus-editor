@@ -6,9 +6,9 @@ A reference points at a statement by its id. The number, the kind, and the name 
 
 The rules are the aliases paragraph, the head-panel paragraph, and the id paragraph at the end of `## Statements` in `stage.md`, the Reference row in `## The slash menu`, and the whole of `## References`.
 
-A statement stores `aliases`, a list of strings. An empty list is omitted by `storedJSON` in `src/engines/tiptap/stored.ts` and by the HTML of the node in `src/blocks/statement/index.ts`. `upgradeStatements` in `src/engines/tiptap/statements.ts` keeps a list that is not empty.
+A statement stores `aliases`, a list of strings. An empty list is omitted by `storedJSON` in `src/engines/tiptap/schema/stored.ts` and by the HTML of the node in `src/blocks/statement/index.ts`. `upgradeStatements` in `src/engines/tiptap/statement/index.ts` keeps a list that is not empty.
 
-The head panel is `src/engines/tiptap/statement-panel.tsx`. A click on the head, and Enter on a selected statement, open it. The click does not move the caret into the name. The aliases are the `Tags` field from the `phereclus` package. A comma commits the word being typed, and pressing a committed word removes it. Leaving the field commits a word that has not yet been committed, trims each alias, drops an empty one, and keeps the first of a repeated one. That write is one undo step, and an unchanged field writes nothing. Enter while an input method is composing does not leave the field, and a comma while it is composing does not commit. Copy reference places a `statementRef` in the full form on the clipboard, as HTML and as the text of that form.
+The head panel is `src/engines/tiptap/statement/panel.tsx`. A click on the head, and Enter on a selected statement, open it. The click does not move the caret into the name. The aliases are the `Tags` field from the `phereclus` package. A comma commits the word being typed, and pressing a committed word removes it. Leaving the field commits a word that has not yet been committed, trims each alias, drops an empty one, and keeps the first of a repeated one. That write is one undo step, and an unchanged field writes nothing. Enter while an input method is composing does not leave the field, and a comma while it is composing does not commit. Copy reference places a `statementRef` in the full form on the clipboard, as HTML and as the text of that form.
 
 A move keeps the id. A paste whose id is still held by the open document, or by the published index, draws a new id. The rule is `transformPasted` in `src/blocks/statement/guard.ts`. A drag that sets `view.dragging.move` keeps every id.
 
@@ -18,7 +18,7 @@ A click calls `onOpenStatement`. Command-click passes `new-tab`. The window's de
 
 Enter on a selected reference opens a menu of the three forms. Choosing a form closes the history group first, so the change is its own undo step. Backspace on that selection deletes the reference.
 
-An `@` at the end of a text block, at the start of the block or after a space, opens the reference menu. It does not open in code, or in a statement name, or after an inline atom. The mark is the last character of the text node before the caret, in `atRange` in `src/engines/tiptap/math.ts`. The slash row Reference deletes the slash and opens the same menu. Escape leaves the `@` in the text, and leaves nothing where the slash was. The rows are filtered in `src/engines/tiptap/reference-menu.ts`. The open page comes first, the menu shows at most thirty rows, and a search that leaves nothing to choose shows one disabled row, No statements. The lab's mentions are a Mentions group of that menu. The product passes none.
+An `@` at the end of a text block, at the start of the block or after a space, opens the reference menu. It does not open in code, or in a statement name, or after an inline atom. The mark is the last character of the text node before the caret, in `atRange` in `src/engines/tiptap/insert/triggers.ts`. The slash row Reference deletes the slash and opens the same menu. Escape leaves the `@` in the text, and leaves nothing where the slash was. The rows are filtered in `src/engines/tiptap/reference/menu.ts`. The open page comes first, the menu shows at most thirty rows, and a search that leaves nothing to choose shows one disabled row, No statements. The lab's mentions are a Mentions group of that menu. The product passes none.
 
 ## Automated tests
 
@@ -28,11 +28,11 @@ An `@` at the end of a text block, at the start of the block or after a space, o
 
 | File | What it covers |
 | --- | --- |
-| `src/engines/tiptap/statements.test.ts` | Occurrences, aliases, the paste id rule |
-| `src/engines/tiptap/reference.test.ts` | The three forms, `??`, the form menu and its undo, click, reveal |
-| `src/engines/tiptap/reference-menu.test.ts` | The search words, the order, the cap of thirty |
-| `src/engines/tiptap/math.test.ts` | `atRange` and `slashRange`, including a formula before the mark |
-| `src/engines/tiptap/statement-panel.test.ts` | The alias field and the clipboard HTML |
+| `src/engines/tiptap/statement/index.test.ts` | Occurrences, aliases, the paste id rule |
+| `src/engines/tiptap/reference/host.test.ts` | The three forms, `??`, the form menu and its undo, click, reveal |
+| `src/engines/tiptap/reference/menu.test.ts` | The search words, the order, the cap of thirty |
+| `src/engines/tiptap/insert/triggers.test.ts` | `atRange` and `slashRange`, including a formula before the mark |
+| `src/engines/tiptap/statement/panel.test.ts` | The alias field and the clipboard HTML |
 | `app/renderer/targets.test.ts` | Book order of the index |
 | `app/renderer/open-statement.test.ts` | Same page, another page, and a new tab |
 
@@ -62,7 +62,7 @@ While any page of the sidebar has not yet been read, `app/renderer/shell.tsx` pu
 
 `npm test` fails two fixture tests that read Field notes as it was first committed. `app/workspace/node-store.test.ts` expects Overview, Draft, and Notes. `app/workspace/notebook-store.test.ts` expects numbering to be off and the notebook's `updated` instant to be the committed one. On disk, Morse-Kelly Set Theory has replaced Notes, numbering is on, and `updated` has moved. The sidebar was not rewritten to satisfy those tests. `openFieldNotes` in `e2e/app-shell.spec.ts` still expects the labels `Overview`, `Draft`, and `Notes`, so those Electron tests fail for the same reason. The reference test does not use that helper.
 
-`handleEditorKey` in `src/engines/tiptap/keys.ts` can still insert the first mention on Enter. The editor passes `mention: false`, so the branch does not run.
+`handleEditorKey` in `src/engines/tiptap/block/keys.ts` can still insert the first mention on Enter. The editor passes `mention: false`, so the branch does not run.
 
 ## Left for later
 

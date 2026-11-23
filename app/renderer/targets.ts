@@ -13,7 +13,7 @@ import {
   upgradeStatements,
   type StatementTarget,
   type StatementTargets,
-} from "../../src/engines/tiptap/statements.ts";
+} from "../../src/engines/tiptap/index.ts";
 
 export type { StatementTarget, StatementTargets };
 

@@ -9,6 +9,7 @@ import type { DirectoryItem } from "phereclus";
 import {
   BODY_VERSION,
   type CreateWorkspaceResult,
+  type DeckValue,
   type DocNode,
   type MetaPatch,
   type NotebookPatch,
@@ -20,8 +21,7 @@ import {
   type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { emptyDocument } from "../../src/document/node.ts";
-import { commitPendingEdit, abandonPendingEdit } from "../../src/engines/tiptap/pending.ts";
-import { statementOccurrences, upgradeStatements } from "../../src/engines/tiptap/statements.ts";
+import { abandonPendingEdit, commitPendingEdit, setFormulaMacros, statementOccurrences, upgradeStatements } from "../../src/engines/tiptap/index.ts";
 import {
   defaultNumbering,
   defaultStatementNumbering,
@@ -45,7 +45,6 @@ import {
   statementKindSet,
   type NotebookNotation,
 } from "../../src/notation/notation.ts";
-import { setFormulaMacros } from "../../src/engines/tiptap/math-face.ts";
 import { movedPage } from "./tree.ts";
 import { BackForward } from "../../src/components/back-forward/index.tsx";
 import { TabRow } from "../../src/components/tab-row/index.tsx";
@@ -312,7 +311,7 @@ export function Shell() {
   const [session, setSession] = useState<Session>(() => readWindowSession(window.sessionStorage));
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
   const [intros, setIntros] = useState<Map<string, DocNode>>(() => new Map());
-  const [opening, setOpening] = useState<{ id: string; brief: string; deck: string; updated: string } | null>(null);
+  const [opening, setOpening] = useState<{ id: string; brief: string; deck: DeckValue; updated: string } | null>(null);
   const [revealTarget, setRevealTarget] = useState<{ id: string; address: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ address: string; title: string } | null>(null);
 
@@ -880,7 +879,7 @@ export function Shell() {
     scheduleNotebookTitle(notebookId, title);
   }
 
-  function onDeck(id: string, deck: string) {
+  function onDeck(id: string, deck: DeckValue) {
     openingEpoch.current += 1;
     setOpening((current) => ({
       id,

@@ -29,7 +29,7 @@ The guide under `design-system/site` is the design guidance. This editor depends
 | --- | --- |
 | `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
 | `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
-| `src/engines/tiptap/` | The TipTap adapter. Mentions are an argument the caller passes. |
+| `src/engines/tiptap/` | The TipTap adapter. The window and the lab import `index.ts`. Mentions are an argument the caller passes. |
 | `src/blocks/` | A block of the document. The statement kind is registered. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
 | `src/grammar/` | The grammar of an id, of a mention, and of the folder name of a new workspace. |
 | `src/numbering/` | The numbers of a notebook's pages. The core structures a number and does not spell it. A style spells it and offers presets. Mathematics is the only style. |

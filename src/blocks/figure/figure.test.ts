@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkDoc } from "../../document/check.ts";
 import type { DocNode } from "../../document/node.ts";
-import { tiptapExtensions } from "../../engines/tiptap/extensions.ts";
-import { storedJSON } from "../../engines/tiptap/stored.ts";
+import { upgradeFigures } from "../../engines/tiptap/index.ts";
+import { storedJSON, tiptapExtensions } from "../../engines/tiptap/schema/index.ts";
 import { circleTurns } from "./draw.ts";
 import { publishFigureSources } from "./sources.ts";
 import {
@@ -66,10 +66,67 @@ describe("figure", () => {
     editor.destroy();
     element.remove();
   });
+
+  test("the caption is a paragraph of inline content, and Enter leaves it", () => {
+    const view = mount({ form: "image", src: "plate", caption: "Angle" });
+    const written = view.figure.querySelector("[data-figure-caption]");
+    expect(written?.textContent).toBe("Angle");
+    expect(() => view.editor.schema.node("figcaption", null, [view.editor.schema.node("paragraph")])).toThrow();
+    const formula = view.editor.schema.node("figcaption", null, [view.editor.schema.node("inlineMath", { latex: "t" })]);
+    expect(formula.type.name).toBe("figcaption");
+    let at = 0;
+    view.editor.state.doc.descendants((node, pos) => {
+      if (node.type.name === "figcaption") {
+        at = pos + 1;
+        return false;
+      }
+    });
+    view.editor.commands.insertContentAt(at, "X");
+    expect(storedJSON(view.editor).content?.[0]?.content?.[0]).toEqual({
+      type: "figcaption",
+      content: [{ type: "text", text: "XAngle" }],
+    });
+    view.editor.commands.setTextSelection(at + 1);
+    const entered = view.editor.view.someProp("handleKeyDown", (handle) =>
+      handle(view.editor.view, new KeyboardEvent("keydown", { key: "Enter" })),
+    );
+    expect(entered).toBe(true);
+    expect(view.editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    view.destroy();
+  });
+
+  test("a stored caption string becomes the figcaption", () => {
+    const upgraded = upgradeFigures({
+      type: "doc",
+      content: [
+        {
+          type: "figure",
+          attrs: { form: "image", src: "plate", caption: "Angle" },
+        },
+      ],
+    });
+    expect(upgraded.content?.[0]).toEqual({
+      type: "figure",
+      attrs: { form: "image", src: "plate" },
+      content: [{ type: "figcaption", content: [{ type: "text", text: "Angle" }] }],
+    });
+    expect(upgradeFigures(upgraded)).toEqual(upgraded);
+  });
 });
 
 const COL = 50;
 const GAP = 10;
+
+function figureContent(attrs: Record<string, unknown>): JSONContent {
+  const caption = typeof attrs.caption === "string" ? attrs.caption : "";
+  const rest = { ...attrs };
+  delete rest.caption;
+  const figcaption: JSONContent =
+    caption === "" ? { type: "figcaption" } : { type: "figcaption", content: [{ type: "text", text: caption }] };
+  const node: JSONContent = { type: "figure", content: [figcaption] };
+  if (Object.keys(rest).length > 0) node.attrs = rest;
+  return node;
+}
 
 function mount(attrs: Record<string, unknown>) {
   const element = document.createElement("div");
@@ -77,7 +134,7 @@ function mount(attrs: Record<string, unknown>) {
   const editor = new Editor({
     element,
     extensions: tiptapExtensions({ nodeViews: true }),
-    content: { type: "doc", content: [{ type: "figure", attrs }] },
+    content: { type: "doc", content: [figureContent(attrs)] },
   });
   const figure = editor.view.dom.querySelector("[data-figure]");
   if (!(figure instanceof HTMLElement)) throw new Error("The figure was not drawn.");
@@ -115,7 +172,8 @@ describe("figure width", () => {
     expect(image.figure.querySelector("[data-figure-resize]")).toBeInstanceOf(HTMLElement);
     expect(storedJSON(image.editor).content?.[0]).toEqual({
       type: "figure",
-      attrs: { form: "image", src: "plate", caption: "A right angle." },
+      attrs: { form: "image", src: "plate" },
+      content: [{ type: "figcaption", content: [{ type: "text", text: "A right angle." }] }],
     });
     image.destroy();
 
@@ -128,13 +186,15 @@ describe("figure width", () => {
 
   test("a stored stop is kept, and a count off the stops is dropped", () => {
     const kept = mount({ form: "image", src: "plate", caption: "A right angle.", width: FIGURE_CELLS_MIN });
-    expect(kept.figure.style.width).toBe(figureWidthCss(FIGURE_CELLS_MIN));
+    expect(kept.figure.style.width).toBe("");
     expect(kept.figure.style.maxWidth).toBe(figureWidthCss(FIGURE_CELLS_MIN));
     expect(kept.figure.hasAttribute("data-span")).toBe(false);
     expect(storedJSON(kept.editor).content?.[0]?.attrs?.width).toBe(FIGURE_CELLS_MIN);
     kept.destroy();
 
     const sheet = mount({ form: "image", src: "plate", caption: "A right angle.", width: FIGURE_SHEET_CELLS });
+    expect(sheet.figure.style.width).toBe("");
+    expect(sheet.figure.style.maxWidth).toBe(figureWidthCss(FIGURE_SHEET_CELLS));
     expect(sheet.figure.getAttribute("data-span")).toBe("bleed");
     expect(storedJSON(sheet.editor).content?.[0]?.attrs?.width).toBe(FIGURE_SHEET_CELLS);
     sheet.destroy();
@@ -168,7 +228,8 @@ describe("figure width", () => {
     const next = snapFigureCells(rawFigureCells(figureWidthPx(origin, COL, GAP) + delta, COL, GAP), origin);
     press(handle, "pointermove", delta);
     const shown = next === origin ? "" : figureWidthCss(next);
-    expect(view.figure.style.width).toBe(shown);
+    expect(view.figure.style.width).toBe("");
+    expect(view.figure.style.maxWidth).toBe(shown);
     expect(view.figure.querySelector("[data-figure-guide][data-current]")?.getAttribute("data-cells")).toBe(String(next));
     press(handle, "pointerup", delta);
     expect(view.figure.querySelector("[data-figure-guides]")).toBeNull();
@@ -187,7 +248,8 @@ describe("figure width", () => {
     press(handle, "pointerdown", 400);
     press(handle, "pointermove", 400 - 80);
     const next = snapFigureCells(rawFigureCells(figureWidthPx(FIGURE_SHEET_CELLS, COL, GAP) - 80, COL, GAP), FIGURE_SHEET_CELLS);
-    expect(view.figure.style.width).toBe(next === FIGURE_SHEET_CELLS ? "" : figureWidthCss(next));
+    expect(view.figure.style.width).toBe("");
+    expect(view.figure.style.maxWidth).toBe(next === FIGURE_SHEET_CELLS ? "" : figureWidthCss(next));
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(view.figure.style.width).toBe("");
     expect(view.figure.getAttribute("data-span")).toBe("bleed");

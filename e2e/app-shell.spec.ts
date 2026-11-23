@@ -1201,9 +1201,11 @@ test("every page carries the notebook in its eyebrow, and the date is updated", 
 
     await title.click();
     await expect(window.getByRole("button", { name: "Brief", exact: true })).toHaveCount(0);
+    await expect(window.getByRole("button", { name: "Deck", exact: true })).toHaveCount(0);
     await expect(header.getByText("Field notes", { exact: true })).toBeVisible();
-    await window.getByRole("button", { name: "Deck", exact: true }).click();
     const deck = window.getByRole("textbox", { name: "Deck" });
+    await expect(deck).toBeVisible();
+    await deck.click();
     await deck.fill("What the page holds");
     await deck.press("Enter");
     await expect(header.getByText("What the page holds", { exact: true })).toBeVisible();

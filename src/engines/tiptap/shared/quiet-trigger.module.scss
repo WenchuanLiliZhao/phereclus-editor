@@ -1,0 +1,20 @@
+.trigger {
+  position: fixed;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+
+/* The slash menu is placed at a point, and this trigger is only a button for it.
+   The menu draws an inline anchor around the button. An inline box opens a line
+   in the reading, so the paragraph grows when the menu opens. The host keeps
+   that anchor off the line. */
+
+.host {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

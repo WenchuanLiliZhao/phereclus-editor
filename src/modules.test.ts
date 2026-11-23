@@ -209,7 +209,74 @@ describe("modules", () => {
     }
     expect(violations).toEqual([]);
   });
+
+  test("keeps the tiptap directories one way", () => {
+    const dir = join(root, "src/engines/tiptap");
+    const files = readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
+    expect(files).toEqual(["index.ts"]);
+
+    const outside: string[] = [];
+    const shared: string[] = [];
+    const edges = new Map<string, Set<string>>();
+    for (const file of sourceFiles()) {
+      const rel = posix(relative(root, file));
+      // testing.ts is the harness the formula tests share, so it counts with the tests.
+      const testFile = rel.endsWith(".test.ts") || rel.endsWith(".test.tsx") || rel.endsWith("/testing.ts");
+      for (const spec of specifiers(file)) {
+        const target = targetOf(file, spec);
+        if (!starts(target, "src/engines/tiptap")) continue;
+        if (!rel.startsWith("src/engines/tiptap/")) {
+          if (target !== "src/engines/tiptap/index" && target !== "src/engines/tiptap/schema/index") {
+            outside.push(`${rel} imports ${target}`);
+          }
+          continue;
+        }
+        if (testFile) continue;
+        const from = tiptapDir(rel);
+        const to = tiptapDir(target);
+        if (from === "shared" && to !== null && to !== "shared") shared.push(`${rel} imports ${target}`);
+        if (from && to && from !== to) {
+          const next = edges.get(from) ?? new Set<string>();
+          next.add(to);
+          edges.set(from, next);
+        }
+      }
+    }
+    expect(outside).toEqual([]);
+    expect(shared).toEqual([]);
+    expect(cyclesOf(edges)).toEqual([]);
+  });
 });
+
+function tiptapDir(target: string): string | null {
+  const prefix = "src/engines/tiptap/";
+  if (!target.startsWith(prefix)) return null;
+  const rest = target.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  return slash < 0 ? null : rest.slice(0, slash);
+}
+
+function cyclesOf(edges: ReadonlyMap<string, ReadonlySet<string>>): string[] {
+  const found: string[] = [];
+  const state = new Map<string, "open" | "done">();
+  const walk = (name: string, stack: string[]) => {
+    state.set(name, "open");
+    for (const next of edges.get(name) ?? []) {
+      const mark = state.get(next);
+      if (mark === "open") {
+        const at = stack.indexOf(next);
+        found.push([...stack.slice(at), next].join(" -> "));
+        continue;
+      }
+      if (mark !== "done") walk(next, [...stack, next]);
+    }
+    state.set(name, "done");
+  };
+  for (const name of edges.keys()) {
+    if (!state.has(name)) walk(name, [name]);
+  }
+  return found;
+}
 
 function fixtureGlob(path: string): boolean {
   const text = code(readFileSync(path, "utf8"));

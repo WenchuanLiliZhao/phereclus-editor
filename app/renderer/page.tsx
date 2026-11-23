@@ -5,25 +5,17 @@
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import type { DocNode } from "../contract.ts";
+import type { DeckValue, DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
-import { TiptapEditor } from "../../src/engines/tiptap/editor.tsx";
+import { DeckEditor, TiptapEditor, deckHasText, upgradeFigures, upgradeStatements, type FigureSources } from "../../src/engines/tiptap/index.ts";
 import sheet from "phereclus/style.css?raw";
-import type { FigureSources } from "../../src/engines/tiptap/figure.ts";
-import { upgradeStatements } from "../../src/engines/tiptap/statements.ts";
 import type { StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
 
-type Draft = { id: string; value: string };
-
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
-}
-
-function hasText(value: string): boolean {
-  return value.trim() !== "";
 }
 
 function ancestorTitle(title: string): string {
@@ -83,17 +75,18 @@ export function Page({
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
   reveal: string | null;
   onRevealed: () => void;
-  deck: string;
+  deck: DeckValue;
   updated: string;
   notebookTitle: string;
   parents: readonly string[];
   onDoc: (id: string, doc: DocNode) => void;
   onTitle: (id: string, title: string) => void;
-  onDeck: (id: string, deck: string) => void;
+  onDeck: (id: string, deck: DeckValue) => void;
 }) {
   const [snapshot, setSnapshot] = useState<{ id: string; doc: DocNode } | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
-  const [deckSession, setDeckSession] = useState<Draft | null>(null);
+  const [deckHold, setDeckHold] = useState<string | null>(null);
+  const deckHoldRef = useRef<string | null>(null);
   const readingRef = useRef<HTMLDivElement>(null);
   const imageKey = figureNames(doc ?? null, "image").join("\n");
   const programKey = figureNames(doc ?? null, "program").join("\n");
@@ -117,11 +110,8 @@ export function Page({
   }
   if (shown !== snapshot) setSnapshot(shown);
 
-  let deckEdit = deckSession;
-  if (deckEdit !== null && deckEdit.id !== activeId) {
-    deckEdit = null;
-    setDeckSession(null);
-  }
+  if (deckHoldRef.current !== null && deckHoldRef.current !== activeId) deckHoldRef.current = null;
+  if (deckHold !== null && deckHold !== activeId) setDeckHold(null);
 
   function focusReading() {
     const root = readingRef.current?.querySelector(".ProseMirror");
@@ -171,7 +161,7 @@ export function Page({
   }, [notebookId, pageId, imageKey, programKey, figureKey]);
 
   const open = activeId !== null && shown !== null && shown.id === activeId ? shown : null;
-  const openedDoc = open === null ? null : upgradeStatements(open.doc);
+  const openedDoc = open === null ? null : upgradeFigures(upgradeStatements(open.doc));
   const problem = openedDoc === null ? null : checkDoc(openedDoc);
   const updatedAt = readUpdated(updated);
 
@@ -180,42 +170,28 @@ export function Page({
       ? undefined
       : [notebookTitle, ...parents].map(ancestorTitle).join(" \u00b7 ");
 
-  let deckNode: ReactNode | undefined;
-  if (open !== null && activeId !== null && deckEdit !== null) {
-    const editing = deckEdit;
-    deckNode = (
-      <textarea
-        className={`${styles.deck} ${styles.deckField}`}
-        aria-label="Deck"
-        autoFocus
-        rows={1}
-        value={editing.value}
-        onChange={(event) => setDeckSession({ id: editing.id, value: event.target.value })}
-        onBlur={(event) => {
-          onDeck(editing.id, event.currentTarget.value.trim());
-          setDeckSession(null);
+  const holding = activeId !== null && (deckHold === activeId || deckHoldRef.current === activeId);
+  const showDeck = open !== null && activeId !== null && (deckHasText(deck) || titleFocused || holding);
+  const deckNode: ReactNode | undefined =
+    showDeck && activeId !== null ? (
+      <DeckEditor
+        key={activeId}
+        value={deck}
+        onChange={(next) => onDeck(activeId, next)}
+        onLeave={focusReading}
+        onFocus={() => {
+          deckHoldRef.current = activeId;
+          setDeckHold(activeId);
         }}
-        onKeyDown={(event) => {
-          if (composing(event) || event.key !== "Enter") return;
-          event.preventDefault();
-          focusReading();
+        onBlur={() => {
+          if (deckHoldRef.current === activeId) deckHoldRef.current = null;
+          setDeckHold((current) => (current === activeId ? null : current));
         }}
+        statementTargets={statementTargets}
+        pageId={pageId}
+        notation={notation}
       />
-    );
-  } else if (open !== null && hasText(deck)) {
-    deckNode = deck;
-  } else if (open !== null && activeId !== null && titleFocused) {
-    deckNode = (
-      <button
-        type="button"
-        className={styles.deck}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => setDeckSession({ id: activeId, value: deck })}
-      >
-        Deck
-      </button>
-    );
-  }
+    ) : undefined;
 
   const titleInput =
     open === null || activeId === null ? null : (

@@ -110,5 +110,7 @@ html[data-figure-resizing] {
   font-size: var(--scale-box-text);
   font-style: italic;
   line-height: var(--scale-box-text-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
   color: var(--color-text-secondary);
 }

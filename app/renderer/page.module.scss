@@ -34,8 +34,7 @@
   min-height: 100%;
 }
 
-.title,
-.deck {
+.title {
   margin: 0;
   padding: 0;
   background: transparent;
@@ -98,21 +97,3 @@
   width: auto;
 }
 
-.deck {
-  color: var(--color-text-secondary);
-  font-family: var(--scale-family-italic);
-  font-size: var(--scale-body);
-  font-style: italic;
-  font-weight: inherit;
-  line-height: var(--scale-body-line-height);
-}
-
-.deckField {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: calc(var(--scale-body) * var(--scale-body-line-height));
-  resize: none;
-  overflow: hidden;
-  field-sizing: content;
-}

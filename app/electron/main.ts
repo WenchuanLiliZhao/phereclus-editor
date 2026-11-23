@@ -34,6 +34,7 @@ import {
   type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { readBodyValue } from "../workspace/body.ts";
+import { isDeckValue } from "../workspace/meta.ts";
 import { createWorkspace, readWorkspaceTitle } from "../workspace/create.ts";
 import { readFigureFile } from "../workspace/figure-file.ts";
 import { compileFigureProgram } from "../workspace/figure-program.ts";
@@ -141,7 +142,7 @@ function readMetaPatch(value: unknown): MetaPatch {
       continue;
     }
     if (key === "deck") {
-      if (typeof value.deck !== "string") unknownPage();
+      if (!isDeckValue(value.deck)) unknownPage();
       patch.deck = value.deck;
       continue;
     }

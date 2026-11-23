@@ -6,7 +6,7 @@
 import { getSchema } from "@tiptap/core";
 import { Node } from "@tiptap/pm/model";
 import type { DocNode } from "./node.ts";
-import { tiptapExtensions } from "../engines/tiptap/extensions.ts";
+import { tiptapExtensions } from "../engines/tiptap/schema/index.ts";
 
 export function editorSchema() {
   return getSchema(tiptapExtensions());

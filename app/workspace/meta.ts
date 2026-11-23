@@ -3,7 +3,8 @@
  * A date is a UTC instant written by `Date.prototype.toISOString`.
  */
 
-import type { IsoInstant, MetaPatch, NodeMeta } from "../contract.ts";
+import type { DeckValue, IsoInstant, MetaPatch, NodeMeta } from "../contract.ts";
+import { isDocNode } from "../../src/document/node.ts";
 
 function invalid(): never {
   throw new Error("Invalid metadata.");
@@ -38,7 +39,8 @@ function trimmedAliases(aliases: readonly string[]): string[] {
 
 /**
  * Apply a patch and set `updated` to `now`.
- * A title, a brief, and a deck are trimmed. Aliases are trimmed, emptied, and made unique, in the
+ * A title, a brief, and a plain deck are trimmed. A deck that is a paragraph is kept,
+ * and a paragraph of one unmarked text node is stored as that text. Aliases are trimmed, emptied, and made unique, in the
  * order they were given. A field the patch does not name is left as it is.
  */
 export function applyPatch(meta: NodeMeta, patch: MetaPatch, now: Date): NodeMeta {
@@ -46,7 +48,7 @@ export function applyPatch(meta: NodeMeta, patch: MetaPatch, now: Date): NodeMet
     title: patch.title === undefined ? meta.title : patch.title.trim(),
     aliases: patch.aliases === undefined ? [...meta.aliases] : trimmedAliases(patch.aliases),
     brief: patch.brief === undefined ? meta.brief : patch.brief.trim(),
-    deck: patch.deck === undefined ? meta.deck : patch.deck.trim(),
+    deck: patch.deck === undefined ? meta.deck : storedDeck(patch.deck),
     created: meta.created,
     updated: instant(now),
   };
@@ -60,6 +62,29 @@ function isInstant(value: unknown): value is IsoInstant {
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+/** A missing deck is empty. A string or a paragraph is kept. Anything else is not metadata. */
+function deckOrEmpty(value: unknown): DeckValue {
+  if (value === undefined) return "";
+  if (!isDeckValue(value)) invalid();
+  return value;
+}
+
+/** A string is plain text. A paragraph node is a deck that is not plain text. */
+export function isDeckValue(value: unknown): value is DeckValue {
+  if (typeof value === "string") return true;
+  return isDocNode(value) && value.type === "paragraph";
+}
+
+/** A plain paragraph is stored as its text. Any other paragraph is stored as the node. */
+function storedDeck(value: DeckValue): DeckValue {
+  if (typeof value === "string") return value.trim();
+  const content = value.content ?? [];
+  if (content.length === 0) return "";
+  const only = content.length === 1 ? content[0] : undefined;
+  if (only?.type === "text" && (only.marks === undefined || only.marks.length === 0)) return (only.text ?? "").trim();
+  return { type: "paragraph", content: content.map((child) => ({ ...child })) };
 }
 
 /** A missing text field is empty. Any other non-string is not metadata. */
@@ -92,7 +117,7 @@ export function parseMeta(text: string): NodeMeta {
     title: record.title,
     aliases: [...record.aliases],
     brief: textOrEmpty(record.brief),
-    deck: textOrEmpty(record.deck),
+    deck: deckOrEmpty(record.deck),
     created: record.created,
     updated: record.updated,
   };

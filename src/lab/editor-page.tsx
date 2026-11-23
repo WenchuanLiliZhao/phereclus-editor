@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "phereclus";
 import type { DocNode } from "../document/node.ts";
-import { statementOccurrences, upgradeStatements, type StatementTarget } from "../engines/tiptap/statements.ts";
+import { TiptapEditor, statementOccurrences, upgradeStatements, type StatementTarget } from "../engines/tiptap/index.ts";
 import basic from "../../fixtures/docs/basic.json";
 import "./demo.ts";
-import { TiptapEditor } from "../engines/tiptap/editor.tsx";
 import { defaultStatementNumbering, numberStatements, styleOf } from "../numbering/index.ts";
 import { labMentions } from "./fake-pm.ts";
 

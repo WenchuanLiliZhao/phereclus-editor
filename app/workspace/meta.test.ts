@@ -88,6 +88,30 @@ describe("metadata", () => {
     });
   });
 
+  test("stores a marked deck as a paragraph and a plain paragraph as text", () => {
+    const marked = {
+      type: "paragraph",
+      content: [{ type: "text", text: "A line", marks: [{ type: "bold" }] }],
+    };
+    const next = applyPatch(newMeta(earlier), { deck: marked }, later);
+    expect(next.deck).toEqual(marked);
+    expect(parseMeta(formatMeta(next)).deck).toEqual(marked);
+    const plain = applyPatch(
+      next,
+      { deck: { type: "paragraph", content: [{ type: "text", text: "  Plain  " }] } },
+      later,
+    );
+    expect(plain.deck).toBe("Plain");
+    const base = {
+      title: "Home",
+      aliases: ["a"],
+      created: earlier.toISOString(),
+      updated: earlier.toISOString(),
+    };
+    expect(() => parseMeta(JSON.stringify({ ...base, deck: { type: "doc" } }))).toThrow("Invalid metadata.");
+    expect(() => parseMeta(JSON.stringify({ ...base, deck: null }))).toThrow("Invalid metadata.");
+  });
+
   test("rejects metadata that is not the record", () => {
     expect(() => parseMeta("{")).toThrow("Invalid metadata.");
     expect(() => parseMeta("[]")).toThrow("Invalid metadata.");
