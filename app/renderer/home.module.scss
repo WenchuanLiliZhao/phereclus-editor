@@ -24,3 +24,27 @@
   width: 100%;
   min-height: 100%;
 }
+
+/* The asset directories, under the notebooks.
+   The room parts them from the shelf, and the label from the list. */
+
+.assets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-top: var(--sp-7);
+}
+
+/* The name, and the button group that opens the directory. */
+
+.line {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--sp-3);
+}
+
+.line > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}

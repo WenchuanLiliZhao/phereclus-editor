@@ -6,6 +6,7 @@
 
 import { useState, type FormEvent, type JSX } from "react";
 import { Button, Masthead, Sheet } from "phereclus";
+import type { RecentWorkspace } from "../contract.ts";
 import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
 import styles from "./create-workspace.module.scss";
 
@@ -18,6 +19,10 @@ export function CreateWorkspaceView(props: {
   onCreate: (title: string) => Promise<string | null>;
   /** Resolves to the sentence of a refusal, or to null when a folder was opened or the person cancelled. */
   onOpen: () => Promise<string | null>;
+  /** Folders opened before, newest first. The list carries no path. */
+  recent: readonly RecentWorkspace[];
+  /** Resolves to the sentence of a refusal, or to null when that recent folder was opened or the person cancelled. */
+  onOpenRecent: (index: number) => Promise<string | null>;
   /** A refusal from the menu, which does not pass through this form. */
   notice: string | null;
   onCancel: () => void;
@@ -110,6 +115,40 @@ export function CreateWorkspaceView(props: {
                 </Button>
               ) : null}
             </div>
+            {props.recent.length === 0 ? null : (
+              <div className={styles.recent}>
+                <p className={styles.fieldName}>Recent</p>
+                {props.recent.map((item, index) => {
+                  const label = item.folder === item.title ? item.title : `${item.title} (${item.folder})`;
+                  return (
+                    <Button
+                      key={`${item.title}\u0000${item.folder}\u0000${index}`}
+                      type="button"
+                      variant="ghost"
+                      size="medium"
+                      disabled={busy}
+                      onClick={() => {
+                        if (busy) return;
+                        setBusy(true);
+                        setReason(null);
+                        void props.onOpenRecent(index).then(
+                          (next) => {
+                            setReason(next);
+                            setBusy(false);
+                          },
+                          () => {
+                            setReason("The folder could not be opened.");
+                            setBusy(false);
+                          },
+                        );
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
           </form>
         </Sheet>
       </div>

@@ -85,3 +85,10 @@
   display: flex;
   gap: var(--sp-3);
 }
+
+.recent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}

@@ -12,9 +12,24 @@
   margin-bottom: 0;
 }
 
-/* Library is a word in the foot. It takes the inset of a line, so its word begins where a line's word box begins. */
+/* The workspace name, and the group that opens the workspace directory.
+   The name takes the inset of a line, so its word begins where a line's word box begins. */
+
+.foot {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.foot > :last-child {
+  flex: none;
+}
 
 .libraryName {
+  flex: 1 1 auto;
   min-width: 0;
   padding: 0 var(--control-inset-medium);
   overflow: hidden;

@@ -6,9 +6,10 @@
 
 import { BookOpen, House, Settings } from "lucide-react";
 import { Directory, ListRow, Pane, PaneGroup, type DirectoryItem } from "phereclus";
-import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
+import { UNTITLED_TITLE, type OpenAppMenu, type PageNode } from "../contract.ts";
 import { pageAddress } from "./address.ts";
 import { copyText } from "./clipboard.ts";
+import { OpenIn } from "./open-in.tsx";
 import { openWhere, type OpenWhere } from "./session.ts";
 import styles from "./sidebar.module.scss";
 import warning from "./warning.module.scss";
@@ -100,6 +101,10 @@ export function Sidebar({
   onDelete,
   onToggleNumbered,
   onItemsChange,
+  workspaceTitle,
+  apps,
+  onOpenWorkspace,
+  onCopyWorkspace,
 }: {
   notebookId: string | null;
   title: string;
@@ -116,6 +121,10 @@ export function Sidebar({
   onDelete: (id: string, title: string) => void;
   onToggleNumbered: (pageId: string) => void;
   onItemsChange: (items: readonly DirectoryItem[]) => void;
+  workspaceTitle: string;
+  apps: OpenAppMenu | null;
+  onOpenWorkspace: (appId: string) => void;
+  onCopyWorkspace: () => void;
 }) {
   return (
     <Pane
@@ -123,7 +132,12 @@ export function Sidebar({
       label="Sidebar"
       ruleLabel="Sidebar width"
       storageKey="phereclus.editor.sidebar-width"
-      foot={<span className={styles.libraryName}>Library</span>}
+      foot={
+        <div className={styles.foot}>
+          <span className={styles.libraryName}>{workspaceTitle.length === 0 ? "Workspace" : workspaceTitle}</span>
+          <OpenIn apps={apps} onOpen={onOpenWorkspace} onCopy={onCopyWorkspace} />
+        </div>
+      }
     >
       <PaneGroup>
         <div className={styles.lines}>

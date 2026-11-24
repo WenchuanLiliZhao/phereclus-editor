@@ -1,0 +1,17 @@
+/* The current application, on the button that opens the directory. */
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--control-icon-gap-small);
+}
+
+/* The system icon of one application, at the icon size of a menu row.
+   A row without a picture keeps the same box, so the words still begin together. */
+
+.mark {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: none;
+  object-fit: contain;
+}

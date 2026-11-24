@@ -29,6 +29,9 @@ export const SIDEBAR_FILE = "sidebar.json";
 /** The settings of the opened folder, beside the notebook directories. */
 export const SETTINGS_FILE = "settings.json";
 
+/** The directory of assets, beside the notebook directories. */
+export const ASSETS_DIR = "assets";
+
 /** The document file version this editor writes. */
 export const BODY_VERSION = 1;
 
@@ -143,6 +146,30 @@ export type WorkspaceSettingsPatch = Partial<WorkspaceSettings>;
  */
 export type NotebookSummary = NotebookMeta & { id: string };
 
+/** One directory under `assets`, named by that directory. */
+export type AssetSummary = { id: string };
+
+/**
+ * One application that can open an asset directory.
+ * `icon` is a data URL of the picture the system draws for that application, or null when it has none.
+ * It is not a path.
+ */
+export type OpenAppChoice = { id: string; label: string; icon: string | null };
+
+/**
+ * The applications installed on this computer, in menu order.
+ * `asset` is the choice an asset row marks. `workspace` is the choice the sidebar foot marks.
+ * Each is the file manager when no choice has been stored for it, and when its stored choice is not among `apps`.
+ * The two choices do not stand in for each other.
+ */
+export type OpenApps = { apps: readonly OpenAppChoice[]; asset: string; workspace: string };
+
+/**
+ * One open-in control.
+ * `current` is the choice that control marks.
+ */
+export type OpenAppMenu = { apps: readonly OpenAppChoice[]; current: string };
+
 /** A notebook just created, together with the notebooks after the write. */
 export type CreatedNotebook = {
   id: string;
@@ -151,6 +178,12 @@ export type CreatedNotebook = {
 
 /** The workspace the shell holds. Its path stays in the main process. */
 export type WorkspaceInfo = { title: string };
+
+/**
+ * One folder the shell has opened.
+ * `folder` is the name of the directory, not its path. The path stays in the main process.
+ */
+export type RecentWorkspace = { title: string; folder: string };
 
 /** How one file Phereclus owns compares with the file this editor writes. */
 export type PresetState = "missing" | "current" | "outdated" | "modified";
@@ -195,23 +228,41 @@ export type CreateWorkspaceResult =
  * `readWorkspace` yields null when no workspace is open.
  * `createWorkspace` asks the person where to place the new directory, then opens it.
  * `openWorkspace` asks the person for an existing folder, adds the files it lacks after confirmation, and opens it.
+ * `listRecent` names folders opened before, newest first. It carries no path.
+ * `openRecent` opens the folder at that place in the list `listRecent` last returned.
  * The application menu asks the window to show the form; `onNewWorkspaceRequest` reports that ask,
  * and the function it returns removes the listener.
  * `onOpenWorkspaceRequest` reports the menu ask to open a folder, and the function it returns removes the listener.
+ * `onOpenRecentRequest` reports a choice from Open Recent. The number is the place in `listRecent`. The function it returns removes the listener.
  * `readPresets` yields null when no workspace is open.
  * `refreshPresets` replaces a missing or out-of-date file, and asks before moving a changed file to the Trash.
  * `listNotebooks` yields an empty list when no workspace is open.
+ * `listAssets` yields an empty list when no workspace is open, and when `assets` is not a directory.
+ * `listOpenApps` names the applications this computer can open a directory with, each with the system icon as a data URL. It carries no path. It names the asset choice and the workspace choice apart.
+ * `openAsset` opens that directory in the named application and stores the choice for asset rows.
+ * `copyAssetPath` puts the absolute path on the clipboard. The window does not receive it.
+ * `openWorkspaceIn` opens the workspace directory in the named application and stores the choice for the sidebar foot.
+ * `copyWorkspacePath` puts the absolute path of the workspace directory on the clipboard. The window does not receive it.
  * `readIntro` yields an empty document when the notebook has no introduction file.
  */
 export type WorkspaceApi = {
   readWorkspace(): Promise<WorkspaceInfo | null>;
   createWorkspace(title: string): Promise<CreateWorkspaceResult>;
   openWorkspace(): Promise<OpenWorkspaceResult>;
+  listRecent(): Promise<readonly RecentWorkspace[]>;
+  openRecent(index: number): Promise<OpenWorkspaceResult>;
   onNewWorkspaceRequest(listener: () => void): () => void;
   onOpenWorkspaceRequest(listener: () => void): () => void;
+  onOpenRecentRequest(listener: (index: number) => void): () => void;
   readPresets(): Promise<PresetReport | null>;
   refreshPresets(): Promise<RefreshPresetsResult>;
   listNotebooks(): Promise<readonly NotebookSummary[]>;
+  listAssets(): Promise<readonly AssetSummary[]>;
+  listOpenApps(): Promise<OpenApps>;
+  openAsset(id: string, appId: string): Promise<void>;
+  copyAssetPath(id: string): Promise<void>;
+  openWorkspaceIn(appId: string): Promise<void>;
+  copyWorkspacePath(): Promise<void>;
   /** The folder settings. A missing file is the default. No open folder is the default. */
   readSettings(): Promise<WorkspaceSettings>;
   updateSettings(patch: WorkspaceSettingsPatch): Promise<WorkspaceSettings>;
@@ -243,9 +294,17 @@ export const workspaceChannels = {
   readWorkspace: "workspace:read-workspace",
   createWorkspace: "workspace:create-workspace",
   openWorkspace: "workspace:open-workspace",
+  listRecent: "workspace:list-recent",
+  openRecent: "workspace:open-recent",
   readPresets: "workspace:read-presets",
   refreshPresets: "workspace:refresh-presets",
   listNotebooks: "workspace:list-notebooks",
+  listAssets: "workspace:list-assets",
+  listOpenApps: "workspace:list-open-apps",
+  openAsset: "workspace:open-asset",
+  copyAssetPath: "workspace:copy-asset-path",
+  openWorkspaceIn: "workspace:open-workspace-in",
+  copyWorkspacePath: "workspace:copy-workspace-path",
   readSettings: "workspace:read-settings",
   updateSettings: "workspace:update-settings",
   createNotebook: "workspace:create-notebook",
@@ -270,6 +329,7 @@ export const workspaceChannels = {
 export const workspaceEvents = {
   newWorkspace: "workspace:new-workspace-request",
   openWorkspace: "workspace:open-workspace-request",
+  openRecent: "workspace:open-recent-request",
 } as const;
 
 declare global {

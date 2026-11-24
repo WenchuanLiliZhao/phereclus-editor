@@ -9,6 +9,8 @@ const api: WorkspaceApi = {
   readWorkspace: () => ipcRenderer.invoke(workspaceChannels.readWorkspace),
   createWorkspace: (title) => ipcRenderer.invoke(workspaceChannels.createWorkspace, title),
   openWorkspace: () => ipcRenderer.invoke(workspaceChannels.openWorkspace),
+  listRecent: () => ipcRenderer.invoke(workspaceChannels.listRecent),
+  openRecent: (index) => ipcRenderer.invoke(workspaceChannels.openRecent, index),
   onNewWorkspaceRequest: (listener) => {
     const onRequest = () => listener();
     ipcRenderer.on(workspaceEvents.newWorkspace, onRequest);
@@ -23,9 +25,24 @@ const api: WorkspaceApi = {
       ipcRenderer.removeListener(workspaceEvents.openWorkspace, onRequest);
     };
   },
+  onOpenRecentRequest: (listener) => {
+    const onRequest = (_event: unknown, index: unknown) => {
+      if (typeof index === "number" && Number.isInteger(index) && index >= 0) listener(index);
+    };
+    ipcRenderer.on(workspaceEvents.openRecent, onRequest);
+    return () => {
+      ipcRenderer.removeListener(workspaceEvents.openRecent, onRequest);
+    };
+  },
   readPresets: () => ipcRenderer.invoke(workspaceChannels.readPresets),
   refreshPresets: () => ipcRenderer.invoke(workspaceChannels.refreshPresets),
   listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),
+  listAssets: () => ipcRenderer.invoke(workspaceChannels.listAssets),
+  listOpenApps: () => ipcRenderer.invoke(workspaceChannels.listOpenApps),
+  openAsset: (id, appId) => ipcRenderer.invoke(workspaceChannels.openAsset, id, appId),
+  copyAssetPath: (id) => ipcRenderer.invoke(workspaceChannels.copyAssetPath, id),
+  openWorkspaceIn: (appId) => ipcRenderer.invoke(workspaceChannels.openWorkspaceIn, appId),
+  copyWorkspacePath: () => ipcRenderer.invoke(workspaceChannels.copyWorkspacePath),
   readSettings: () => ipcRenderer.invoke(workspaceChannels.readSettings),
   updateSettings: (patch) => ipcRenderer.invoke(workspaceChannels.updateSettings, patch),
   createNotebook: (title) => ipcRenderer.invoke(workspaceChannels.createNotebook, title),

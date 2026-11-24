@@ -11,11 +11,14 @@ import {
   type CreateWorkspaceResult,
   type OpenWorkspaceResult,
   type PresetReport,
+  type RecentWorkspace,
   type DeckValue,
   type DocNode,
   type MetaPatch,
   type NotebookPatch,
+  type AssetSummary,
   type NotebookSummary,
+  type OpenApps,
   type PageNode,
   type WorkspaceInfo,
   type WorkspaceListing,
@@ -65,6 +68,7 @@ import { CreateWorkspaceView } from "./create-workspace.tsx";
 import { PresetsBar } from "./presets-bar.tsx";
 import { DeletePageDialog } from "./delete-page.tsx";
 import { HomeView } from "./home.tsx";
+import { openMenu } from "./open-in.tsx";
 import { NotebookSettingsView } from "./notebook-settings.tsx";
 import { NotebookView } from "./notebook.tsx";
 import { Page } from "./page.tsx";
@@ -304,12 +308,15 @@ function pageNumbers(tree: readonly PageNode[], numbering: NumberingSettings, st
 
 export function Shell() {
   const [notebooks, setNotebooks] = useState<readonly NotebookSummary[]>([]);
+  const [assets, setAssets] = useState<readonly AssetSummary[]>([]);
+  const [openApps, setOpenApps] = useState<OpenApps | null>(null);
   // Undefined until the shell answers. Null when no workspace is open.
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [presets, setPresets] = useState<PresetReport | null>(null);
   const [updatingPresets, setUpdatingPresets] = useState(false);
   const [folderNotice, setFolderNotice] = useState<string | null>(null);
+  const [recent, setRecent] = useState<readonly RecentWorkspace[]>([]);
   const [library, setLibrary] = useState<WorkspaceSettings>(() => ({
     statements: defaultStatementNumbering(),
     notation: defaultNotation(),
@@ -340,6 +347,7 @@ export function Shell() {
   const openingEpoch = useRef(0);
   const flushRef = useRef<(keep?: boolean) => Promise<void>>(async () => undefined);
   const openWorkspaceRef = useRef<() => Promise<string | null>>(async () => null);
+  const openRecentRef = useRef<(index: number) => Promise<string | null>>(async () => null);
   const entry = currentEntry(session);
   const location = (entry === null ? null : locationOf(entry.id)) ?? { kind: "home" as const };
   const address = addressOf(location);
@@ -647,6 +655,21 @@ export function Shell() {
     };
   }
 
+  function openInChosenApp(target: "asset" | "workspace", appId: string, open: () => Promise<void>) {
+    const api = window.workspace;
+    if (!api) return;
+    setOpenApps((current) => (current === null ? current : { ...current, [target]: appId }));
+    void open().then(
+      () => undefined,
+      () => {
+        void api.listOpenApps().then(
+          (menu) => setOpenApps(menu),
+          () => undefined,
+        );
+      },
+    );
+  }
+
   function applyLibrary(patch: WorkspaceSettingsPatch) {
     setLibrary((current) => ({
       statements: patch.statements ?? current.statements,
@@ -689,6 +712,8 @@ export function Shell() {
     setCreating(false);
     setFolderNotice(null);
     setNotebooks(nextNotebooks);
+    setAssets([]);
+    setOpenApps(null);
     assignListing(null);
     setSession(emptySession);
     setBodies(new Map());
@@ -697,6 +722,18 @@ export function Shell() {
     const folder = folderEpoch.current;
     const api = window.workspace;
     if (!api) return;
+    void api.listAssets().then(
+      (next) => {
+        if (folderEpoch.current === folder) setAssets(next);
+      },
+      () => undefined,
+    );
+    void api.listOpenApps().then(
+      (menu) => {
+        if (folderEpoch.current === folder) setOpenApps(menu);
+      },
+      () => undefined,
+    );
     void api.readSettings().then(
       (settings) => {
         if (folderEpoch.current === folder) setLibrary(settings);
@@ -734,17 +771,7 @@ export function Shell() {
     return null;
   }
 
-  // A refusal returns its sentence. An opened folder replaces the one this window held.
-  async function openWorkspace(): Promise<string | null> {
-    const api = window.workspace;
-    if (!api) return null;
-    await flushRef.current();
-    let result: OpenWorkspaceResult;
-    try {
-      result = await api.openWorkspace();
-    } catch {
-      return "The folder could not be opened.";
-    }
+  function opened(result: OpenWorkspaceResult): string | null {
     if (result.status === "cancelled") return null;
     if (result.status === "refused") {
       setFolderNotice(result.reason);
@@ -754,7 +781,31 @@ export function Shell() {
     return null;
   }
 
+  // A refusal returns its sentence. An opened folder replaces the one this window held.
+  async function openWorkspace(): Promise<string | null> {
+    const api = window.workspace;
+    if (!api) return null;
+    await flushRef.current();
+    try {
+      return opened(await api.openWorkspace());
+    } catch {
+      return "The folder could not be opened.";
+    }
+  }
+
+  async function openRecent(index: number): Promise<string | null> {
+    const api = window.workspace;
+    if (!api) return null;
+    await flushRef.current();
+    try {
+      return opened(await api.openRecent(index));
+    } catch {
+      return "The folder could not be opened.";
+    }
+  }
+
   openWorkspaceRef.current = openWorkspace;
+  openRecentRef.current = openRecent;
 
   async function updatePresets() {
     const api = window.workspace;
@@ -991,6 +1042,32 @@ export function Shell() {
   useEffect(() => {
     const api = window.workspace;
     if (!api) return;
+    return api.onOpenRecentRequest((index) => {
+      void openRecentRef.current(index);
+    });
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    if (workspace === undefined || (workspace !== null && !creating)) return;
+    let cancelled = false;
+    void api.listRecent().then(
+      (next) => {
+        if (!cancelled) setRecent(next);
+      },
+      () => {
+        if (!cancelled) setRecent([]);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace, creating]);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
     const load = () => {
       const folder = folderEpoch.current;
       void api.readPresets().then(
@@ -1047,6 +1124,29 @@ export function Shell() {
         if (cancelled || folderEpoch.current !== folder || notebooksEpoch.current !== epoch) return;
         setNotebooks(next);
         setSession((current) => forgetMissingNotebooks(current, new Set(next.map((notebook) => notebook.id))));
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    const folder = folderEpoch.current;
+    let cancelled = false;
+    void api.listAssets().then(
+      (next) => {
+        if (cancelled || folderEpoch.current !== folder) return;
+        setAssets(next);
+      },
+      () => undefined,
+    );
+    void api.listOpenApps().then(
+      (menu) => {
+        if (!cancelled && folderEpoch.current === folder) setOpenApps(menu);
       },
       () => undefined,
     );
@@ -1294,6 +1394,8 @@ export function Shell() {
         canCancel={workspace !== null}
         onCreate={createWorkspace}
         onOpen={openWorkspace}
+        recent={recent}
+        onOpenRecent={openRecent}
         notice={folderNotice}
         onCancel={() => {
           setCreating(false);
@@ -1304,8 +1406,18 @@ export function Shell() {
     column = (
       <HomeView
         notebooks={notebooks}
+        assets={assets}
+        apps={openMenu(openApps, "asset")}
         onOpen={(id, where) => {
           openNotebook(id, where);
+        }}
+        onOpenAsset={(assetId, appId) => {
+          const api = window.workspace;
+          if (!api) return;
+          openInChosenApp("asset", appId, () => api.openAsset(assetId, appId));
+        }}
+        onCopyAsset={(assetId) => {
+          void window.workspace?.copyAssetPath(assetId);
         }}
         onCreate={() => {
           void createNotebook();
@@ -1426,6 +1538,16 @@ export function Shell() {
         }}
         onToggleNumbered={toggleNumbered}
         onItemsChange={onItemsChange}
+        workspaceTitle={workspace?.title ?? ""}
+        apps={workspace !== null && workspace !== undefined && !creating ? openMenu(openApps, "workspace") : null}
+        onOpenWorkspace={(appId) => {
+          const api = window.workspace;
+          if (!api) return;
+          openInChosenApp("workspace", appId, () => api.openWorkspaceIn(appId));
+        }}
+        onCopyWorkspace={() => {
+          void window.workspace?.copyWorkspacePath();
+        }}
       />
       <div className={styles.lectern}>
         {workspace !== null && workspace !== undefined && !creating && folderNotice !== null ? (

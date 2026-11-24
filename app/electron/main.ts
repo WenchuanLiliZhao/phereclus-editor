@@ -7,6 +7,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -16,10 +17,13 @@ import {
   type MessageBoxOptions,
   type OpenDialogOptions,
 } from "electron";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { lstat } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { lstat, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { parseBookStyle, parseNumbering, parseStatementNumbering } from "../../src/numbering/index.ts";
@@ -32,6 +36,7 @@ import {
   type CreateWorkspaceResult,
   type WorkspaceInfo,
   type OpenWorkspaceResult,
+  type RecentWorkspace,
   type RefreshPresetsResult,
   type MetaPatch,
   type NotebookPatch,
@@ -65,7 +70,9 @@ import {
   updateMeta,
   writeBody,
 } from "../workspace/node-store.ts";
-import { readRememberedWorkspace, rememberWorkspace } from "./remembered.ts";
+import { detectOpenApps, knownOpenApp, openInApp, openPlatform, currentOpenApp } from "./open-apps.ts";
+import { readOpenApp, readRecentWorkspaces, readRememberedWorkspace, rememberOpenApp, rememberWorkspace } from "./remembered.ts";
+import { listAssets, resolveAsset } from "../workspace/assets.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -286,11 +293,7 @@ ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown):
   const created = await createWorkspace(parent, title, now());
   if (created.status === "refused") return created;
   openedFolder = created.root;
-  try {
-    await rememberWorkspace(app.getPath("userData"), created.root);
-  } catch {
-    // The workspace is open. Only the next launch would not find it.
-  }
+  await rememberOpened(created.root);
   return {
     status: "created",
     workspace: { title: created.title },
@@ -316,6 +319,29 @@ ipcMain.handle(workspaceChannels.openWorkspace, async (event): Promise<OpenWorks
   const chosen = owner === null ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(owner, options);
   const root = chosen.filePaths[0];
   if (chosen.canceled || root === undefined || root.length === 0) return { status: "cancelled" };
+  return openKnownFolder(event, root);
+});
+
+ipcMain.handle(workspaceChannels.listRecent, async (): Promise<readonly RecentWorkspace[]> => {
+  const paths = await readRecentWorkspaces(app.getPath("userData"));
+  const listed: RecentWorkspace[] = [];
+  for (const path of paths) {
+    listed.push({ title: await readWorkspaceTitle(path), folder: basename(path) });
+  }
+  return listed;
+});
+
+ipcMain.handle(workspaceChannels.openRecent, async (event, index: unknown): Promise<OpenWorkspaceResult> => {
+  if (typeof index !== "number" || !Number.isInteger(index) || index < 0) {
+    return { status: "refused", reason: "That workspace is no longer in the recent list." };
+  }
+  const paths = await readRecentWorkspaces(app.getPath("userData"));
+  const root = paths[index];
+  if (root === undefined) return { status: "refused", reason: "That workspace is no longer in the recent list." };
+  return openKnownFolder(event, root);
+});
+
+async function openKnownFolder(event: IpcMainInvokeEvent, root: string): Promise<OpenWorkspaceResult> {
   let info;
   try {
     info = await lstat(root);
@@ -339,17 +365,22 @@ ipcMain.handle(workspaceChannels.openWorkspace, async (event): Promise<OpenWorks
     await normalizeWorkspace(root, now());
   }
   openedFolder = root;
-  try {
-    await rememberWorkspace(app.getPath("userData"), root);
-  } catch {
-    // The workspace is open. Only the next launch would not find it.
-  }
+  await rememberOpened(root);
   return {
     status: "opened",
     workspace: { title: await readWorkspaceTitle(root) },
     notebooks: await listNotebooks(root),
   };
-});
+}
+
+async function rememberOpened(root: string): Promise<void> {
+  try {
+    await rememberWorkspace(app.getPath("userData"), root);
+  } catch {
+    // The workspace is open. Only the next launch would not find it.
+  }
+  await installMenu();
+}
 
 ipcMain.handle(workspaceChannels.readPresets, async () => {
   if (openedFolder === null) return null;
@@ -381,6 +412,132 @@ ipcMain.handle(workspaceChannels.listNotebooks, async () => {
     return [];
   }
   return listNotebooks(openedFolder);
+});
+
+ipcMain.handle(workspaceChannels.listAssets, async () => {
+  if (openedFolder === null) return [];
+  return listAssets(openedFolder);
+});
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * The icon file named by a bundle, with the `.icns` suffix the resources directory uses.
+ * A name that leaves that directory is refused.
+ */
+function icnsFile(name: string): string | null {
+  const file = name.endsWith(".icns") ? name : `${name}.icns`;
+  if (file.startsWith(".") || file.includes("/") || file.includes("\\") || file.includes("\0")) return null;
+  return file;
+}
+
+/** The icon name in a bundle's property list, or none when both keys are absent. */
+async function bundleIconName(plist: string): Promise<string | null> {
+  for (const key of ["CFBundleIconFile", "CFBundleIconName"]) {
+    try {
+      const { stdout } = await execFileAsync("plutil", ["-extract", key, "raw", "-o", "-", plist]);
+      const name = stdout.trim();
+      if (name.length > 0) return name;
+    } catch {
+      // This key is not in the list.
+    }
+  }
+  return null;
+}
+
+/**
+ * A PNG of the picture a macOS bundle draws for itself.
+ * `app.getFileIcon` on a bundle returns one blank picture for every application,
+ * so the picture is the `.icns` named in the bundle's property list.
+ */
+async function bundleIcon(appPath: string): Promise<Buffer | null> {
+  const name = await bundleIconName(join(appPath, "Contents", "Info.plist"));
+  const file = name === null ? null : icnsFile(name);
+  if (file === null) return null;
+  const icns = join(appPath, "Contents", "Resources", file);
+  try {
+    await lstat(icns);
+  } catch {
+    return null;
+  }
+  const dir = await mkdtemp(join(tmpdir(), "phereclus-icon-"));
+  const png = join(dir, "icon.png");
+  try {
+    await execFileAsync("sips", ["-s", "format", "png", "-z", "64", "64", icns, "--out", png]);
+    return await readFile(png);
+  } catch {
+    return null;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function systemIcon(path: string | null): Promise<string | null> {
+  if (path === null) return null;
+  try {
+    if (path.endsWith(".app")) {
+      const png = await bundleIcon(path);
+      return png === null ? null : `data:image/png;base64,${png.toString("base64")}`;
+    }
+    const image = await app.getFileIcon(path, { size: "normal" });
+    if (image.isEmpty()) return null;
+    return image.toDataURL();
+  } catch {
+    return null;
+  }
+}
+
+function markedApp(apps: readonly { id: string }[], stored: string | null): string {
+  return currentOpenApp(apps, stored !== null && knownOpenApp(stored) ? stored : null);
+}
+
+async function openChosenDirectory(directory: string, appId: string, choice: "asset" | "workspace"): Promise<void> {
+  if (!knownOpenApp(appId)) throw new Error("Unknown application.");
+  const platform = openPlatform(process.platform);
+  try {
+    await rememberOpenApp(app.getPath("userData"), choice, appId);
+  } catch {
+    // The directory still opens. Only the next menu would not mark this choice.
+  }
+  await openInApp(platform, appId, directory, async (target) => {
+    const error = await shell.openPath(target);
+    if (error.length > 0) throw new Error(error);
+  });
+}
+
+ipcMain.handle(workspaceChannels.listOpenApps, async () => {
+  const platform = openPlatform(process.platform);
+  const apps = await detectOpenApps(platform);
+  const data = app.getPath("userData");
+  const asset = await readOpenApp(data, "asset");
+  const workspace = await readOpenApp(data, "workspace");
+  return {
+    apps: await Promise.all(
+      apps.map(async (item) => ({ id: item.id, label: item.label, icon: await systemIcon(item.iconPath) })),
+    ),
+    asset: markedApp(apps, asset),
+    workspace: markedApp(apps, workspace),
+  };
+});
+
+ipcMain.handle(workspaceChannels.openAsset, async (_event, id: unknown, appId: unknown) => {
+  if (typeof id !== "string") throw new Error("Unknown asset.");
+  if (typeof appId !== "string") throw new Error("Unknown application.");
+  await openChosenDirectory(await resolveAsset(requireFolder(), id), appId, "asset");
+});
+
+ipcMain.handle(workspaceChannels.copyAssetPath, async (_event, id: unknown) => {
+  if (typeof id !== "string") throw new Error("Unknown asset.");
+  clipboard.writeText(await resolveAsset(requireFolder(), id));
+});
+
+ipcMain.handle(workspaceChannels.openWorkspaceIn, async (_event, appId: unknown) => {
+  if (typeof appId !== "string") throw new Error("Unknown application.");
+  await openChosenDirectory(requireFolder(), appId, "workspace");
+});
+
+ipcMain.handle(workspaceChannels.copyWorkspacePath, async () => {
+  clipboard.writeText(await realpath(requireFolder()));
 });
 
 ipcMain.handle(workspaceChannels.readSettings, async () => {
@@ -495,7 +652,29 @@ ipcMain.handle(workspaceChannels.deleteNotebook, async (_event, notebook: unknow
   return listNotebooks(folder);
 });
 
-function installMenu(): void {
+function menuLabel(title: string, folder: string, titles: readonly string[]): string {
+  const repeated = titles.filter((item) => item === title).length > 1;
+  const label = repeated && folder !== title ? `${title} (${folder})` : title;
+  return label.replace(/[\r\n]/g, " ");
+}
+
+async function installMenu(): Promise<void> {
+  const paths = await readRecentWorkspaces(app.getPath("userData"));
+  const entries: { title: string; folder: string }[] = [];
+  for (const path of paths) {
+    entries.push({ title: await readWorkspaceTitle(path), folder: basename(path) });
+  }
+  const titles = entries.map((entry) => entry.title);
+  const recent: MenuItemConstructorOptions[] =
+    entries.length === 0
+      ? [{ label: "None", enabled: false }]
+      : entries.map((entry, index) => ({
+          label: menuLabel(entry.title, entry.folder, titles),
+          click: () => {
+            const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+            target?.webContents.send(workspaceEvents.openRecent, index);
+          },
+        }));
   const file: MenuItemConstructorOptions = {
     label: "File",
     submenu: [
@@ -515,6 +694,7 @@ function installMenu(): void {
           target?.webContents.send(workspaceEvents.openWorkspace);
         },
       },
+      { label: "Open Recent", submenu: recent },
       { type: "separator" },
       process.platform === "darwin" ? { role: "close" } : { role: "quit" },
     ],
@@ -560,6 +740,6 @@ app.on("window-all-closed", () => {
 
 void app.whenReady().then(async () => {
   await restoreFolder();
-  installMenu();
+  await installMenu();
   createWindow();
 });

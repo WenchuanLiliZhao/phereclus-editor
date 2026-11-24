@@ -1,10 +1,11 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { detectOpenApps, openPlatform } from "../app/electron/open-apps.ts";
 
 const require = createRequire(import.meta.url);
 const electronPath: string = require("electron");
@@ -684,9 +685,10 @@ test("a statement's block bar stands one column further left", async () => {
     const place = await window.evaluate(() => {
       const ink1 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='1'] [data-ink]");
       const ink2 = document.querySelector<HTMLElement>("[data-testid='block-bar'][data-bar-depth='2'] [data-ink]");
-      const block = [...document.querySelectorAll<HTMLElement>("[data-statement] > p")].find((paragraph) =>
-        paragraph.textContent?.includes("Second"),
-      );
+      const block =
+        [...document.querySelectorAll<HTMLElement>("[data-statement] > p")].find((paragraph) =>
+          paragraph.textContent?.includes("Second"),
+        ) ?? null;
       const sheet = document.querySelector<HTMLElement>("[data-sheet]");
       if (ink1 === null || ink2 === null || block === null || sheet === null) return null;
       const box1 = ink1.getBoundingClientRect();
@@ -988,7 +990,7 @@ test("the sidebar's icons and words stand in columns", async () => {
       const homeLine = lineRows.find((node) => byText("button", "Home", node)) ?? null;
       const homeLineWord = homeLine ? byText("button", "Home", homeLine) : null;
       const label = byText("p", "Table of contents");
-      const library = byText("span", "Library");
+      const library = byText("span", "Test workspace");
       const overview = aside.querySelector(`[data-row="${ids.overview}"]`);
       const notes = aside.querySelector(`[data-row="${ids.notes}"]`);
       const draft = aside.querySelector(`[data-row="${ids.draft}"]`);
@@ -1259,6 +1261,7 @@ test("a missing skill warns, and Update restores it", async () => {
       return file?.submenu?.items.map((item) => item.label) ?? [];
     });
     expect(labels).toContain("Open Workspace…");
+    expect(labels).toContain("Open Recent");
     await window.getByRole("button", { name: "Update", exact: true }).click();
     await expect(window.getByRole("button", { name: "Update", exact: true })).toHaveCount(0);
     expect((await readFile(skill, "utf8")).startsWith("---\n")).toBe(true);
@@ -1775,6 +1778,81 @@ test("a reference follows its statement through a move, a click, a paste, and a 
     await openPages(window).getByRole("tab", { name: "Overview" }).click();
     await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Overview");
     await expect.poll(() => nodeText(ref())).toBe("??");
+  } finally {
+    await app?.close();
+  }
+});
+
+test("an asset row opens from the applications that are installed", async () => {
+  const folder = requireWorkspace();
+  await mkdir(join(folder, "assets", "plates"), { recursive: true });
+  const installed = await detectOpenApps(openPlatform(process.platform));
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await app.firstWindow();
+    const assets = window.getByRole("list", { name: "Assets" });
+    const plates = assets.getByRole("listitem").filter({ hasText: "plates" });
+    await expect(plates.getByRole("button", { name: "plates", exact: true })).toBeVisible();
+    await expect(window.getByRole("heading", { name: "Plates", exact: true })).toHaveCount(0);
+    const current = installed[0];
+    if (current !== undefined) {
+      await expect(plates.getByRole("button", { name: `Open in ${current.label}`, exact: true })).toBeVisible();
+    }
+    await plates.getByRole("button", { name: "Open in", exact: true }).click();
+    const pictures: string[] = [];
+    for (const item of installed) {
+      const row = window.getByRole("menuitemradio", { name: item.label, exact: true });
+      await expect(row).toBeVisible();
+      if (item.iconPath?.endsWith(".app")) {
+        const src = await row.locator("img").getAttribute("src");
+        expect(src).toMatch(/^data:image\/png/);
+        if (src !== null) pictures.push(src);
+      } else if (item.iconPath !== null) {
+        await expect(row.locator("img")).toHaveAttribute("src", /^data:image\/png/);
+      }
+      if (item.id === installed[0]?.id) await expect(row).toHaveAttribute("aria-checked", "true");
+    }
+    expect(new Set(pictures).size).toBe(pictures.length);
+    await expect(window.getByRole("menuitemradio", { name: "Copy path", exact: true })).toBeVisible();
+    const absent = ["VS Code", "Terminal", "iTerm2", "Zed", "Xcode"].filter(
+      (label) => !installed.some((item) => item.label === label),
+    );
+    for (const label of absent) {
+      await expect(window.getByRole("menuitemradio", { name: label, exact: true })).toHaveCount(0);
+    }
+
+    await window.getByRole("menuitemradio", { name: "Copy path", exact: true }).click();
+    const path = join(await realpath(folder), "assets", "plates");
+    await expect.poll(() => app?.evaluate(({ clipboard }) => clipboard.readText())).toBe(path);
+
+    const foot = sidebar(window);
+    await expect(foot.getByText("Test workspace", { exact: true })).toBeVisible();
+    if (current !== undefined) {
+      await expect(foot.getByRole("button", { name: `Open in ${current.label}`, exact: true })).toBeVisible();
+    }
+    await foot.getByRole("button", { name: "Open in", exact: true }).click();
+    if (current !== undefined) {
+      await expect(window.getByRole("menuitemradio", { name: current.label, exact: true })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+    }
+    await window.getByRole("menuitemradio", { name: "Copy path", exact: true }).click();
+    await expect.poll(() => app?.evaluate(({ clipboard }) => clipboard.readText())).toBe(await realpath(folder));
+
+    const assetChoice = installed[1];
+    const workspaceChoice = installed[0];
+    if (assetChoice !== undefined && workspaceChoice !== undefined && assetChoice.id !== workspaceChoice.id) {
+      const dataDir = await app.evaluate(({ app }) => app.getPath("userData"));
+      await writeFile(
+        join(dataDir, "shell.json"),
+        `${JSON.stringify({ openApp: assetChoice.id, openWorkspace: workspaceChoice.id }, null, 2)}\n`,
+      );
+      await window.reload();
+      await expect(plates.getByRole("button", { name: `Open in ${assetChoice.label}`, exact: true })).toBeVisible();
+      await expect(foot.getByRole("button", { name: `Open in ${workspaceChoice.label}`, exact: true })).toBeVisible();
+    }
   } finally {
     await app?.close();
   }
