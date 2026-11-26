@@ -22,15 +22,40 @@ body {
 
 /* The quotation.
 
-   The reading stands past the scope of the sheet, so the inset is written again here.
-   A quotation inside a quotation keeps the inset and drops the outer gap. */
+   A quotation is still the reading, in the roman of that reading, set in by the indent of a paragraph.
+   A quotation inside a quotation is set in once more. Paragraphs inside one follow the paragraph of the reading.
+   The sheet writes these measures on the editor's root. They are written again here, and the side margin the
+   browser gives a quotation is cleared. */
 
-[data-live-reading] blockquote {
-  display: block;
+[data-live-reading] .ProseMirror blockquote {
   margin-block: var(--article-group-gap);
+  margin-inline: 0;
   padding-inline-start: var(--article-indent);
+  font-style: normal;
 }
 
-[data-live-reading] blockquote blockquote {
-  margin-block: 0;
+[data-live-reading] .ProseMirror blockquote p + p {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+/* The inset frame.
+
+   On macOS the title bar is hidden, and the row of tabs takes its place.
+   Elsewhere these rules do not apply. */
+
+/* Departs from the spec. The spec has no drag region. This row drags the window because the system title bar is hidden on macOS. Inside the spec the row would not drag. */
+html[data-inset] [data-chrome] {
+  -webkit-app-region: drag;
+}
+
+/* Departs from the spec. The spec has no drag region. The buttons and the tabs are left out of the drag, so a press reaches the control. Inside the spec the row would not drag. */
+html[data-inset] [data-chrome] button,
+html[data-inset] [data-chrome] [role="tab"] {
+  -webkit-app-region: no-drag;
+}
+
+/* Departs from the spec. The extra pad clears the system lights. Inside the spec the pane would keep only its own padding. */
+html[data-inset] #sidebar-pages > :first-child {
+  padding-top: calc(var(--control-height-medium) + 2 * var(--sp-2) + 1px);
 }

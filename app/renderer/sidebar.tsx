@@ -1,11 +1,12 @@
 /**
  * The column beside the open page.
  * Home and settings stand at the top. The table of contents opens with the
- * notebook the window is in, then the pages of that notebook.
+ * title of the notebook the window is in, then the pages of that notebook.
+ * A new page at the root of the notebook is made from that title.
  */
 
-import { BookOpen, House, Settings } from "lucide-react";
-import { Directory, ListRow, Pane, PaneGroup, type DirectoryItem } from "phereclus";
+import { Ellipsis, House, Plus, Settings2 } from "lucide-react";
+import { Button, Directory, Dropdown, ListRow, Pane, PaneGroup, type ButtonProps, type DirectoryItem } from "phereclus";
 import { UNTITLED_TITLE, type OpenAppMenu, type PageNode } from "../contract.ts";
 import { pageAddress } from "./address.ts";
 import { copyText } from "./clipboard.ts";
@@ -142,26 +143,49 @@ export function Sidebar({
       <PaneGroup>
         <div className={styles.lines}>
           <ListRow line icon={House} label="Home" onPress={(event) => onOpenHome(event)} />
-          <ListRow line icon={Settings} label="Settings" onPress={(event) => onOpenSettings(event)} />
+          <ListRow line icon={Settings2} label="Settings" onPress={(event) => onOpenSettings(event)} />
         </div>
       </PaneGroup>
       {notebookId === null ? null : (
-        <PaneGroup label="Table of contents">
+        <PaneGroup
+          heading={{ text: shownTitle(title), onPress: (event) => onOpenNotebook(event) }}
+          tools={
+            <>
+              <span className={styles.reveal} data-reveal="">
+                <Dropdown
+                  align="end"
+                  items={[
+                    {
+                      key: "settings",
+                      label: "Notebook settings",
+                      onSelect: onOpenNotebookSettings,
+                    },
+                  ]}
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="small"
+                      aria-label="Notebook actions"
+                      startIcon={Ellipsis as NonNullable<ButtonProps["startIcon"]>}
+                    />
+                  }
+                />
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="small"
+                aria-label="New page"
+                startIcon={Plus as NonNullable<ButtonProps["startIcon"]>}
+                onClick={() => {
+                  void onCreatePage(null);
+                }}
+              />
+            </>
+          }
+        >
           <div className={styles.lines}>
-            <ListRow
-              line
-              icon={BookOpen}
-              label={shownTitle(title)}
-              onPress={(event) => onOpenNotebook(event)}
-              actionsLabel="Notebook actions"
-              actions={[
-                {
-                  key: "settings",
-                  label: "Notebook settings",
-                  onSelect: onOpenNotebookSettings,
-                },
-              ]}
-            />
             <Directory
               label="Table of contents"
               items={pageItems(

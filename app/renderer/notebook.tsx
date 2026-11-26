@@ -2,11 +2,10 @@
  * The notebook the window is showing.
  * The opening is a sheet, and the title is a field in that opening.
  * The introduction is edited in that sheet, and the notebook's settings open from it.
- * A new page of the notebook is made from here.
+ * A new page at the root of the notebook is made from the sidebar.
  */
 
 import { useRef, type JSX, type KeyboardEvent } from "react";
-import { FilePlus } from "lucide-react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
@@ -39,7 +38,6 @@ export function NotebookView({
   onTitle,
   onIntro,
   onOpenSettings,
-  onCreatePage,
 }: {
   notebookId: string;
   title: string;
@@ -55,7 +53,6 @@ export function NotebookView({
   onTitle: (notebookId: string, title: string) => void;
   onIntro: (notebookId: string, doc: DocNode) => void;
   onOpenSettings: (notebookId: string) => void;
-  onCreatePage: (notebookId: string) => void;
 }): JSX.Element {
   const updatedAt = readUpdated(updated);
   const readingRef = useRef<HTMLDivElement>(null);
@@ -112,17 +109,6 @@ export function NotebookView({
               />
             </div>
           )}
-          <div className={styles.command}>
-            <Button
-              type="button"
-              variant="outlined"
-              size="medium"
-              startIcon={FilePlus}
-              onClick={() => onCreatePage(notebookId)}
-            >
-              New page
-            </Button>
-          </div>
         </Sheet>
       </div>
     </div>

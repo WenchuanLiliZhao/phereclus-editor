@@ -1,0 +1,1567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phereclus Editor</title>
+<!--
+  window-study.html
+
+  A study of the window of Phereclus Editor, kept in reserve for version 0.1.1 of the plan for the
+  interface. It was drawn first as the hello world and was then set aside, because the hello world is a
+  cover, hello-world.html. Not everything here is needed; the study is to be taken apart at a later stage,
+  and each part that is kept is then moved into the sketch that needs it. Until then it is left as it is.
+  It holds the manner of the frame, the motion, and the two themes in working form. It is not a page of the
+  editor and imports nothing from it. It links the stylesheet of the phereclus package, so that every
+  color, step, face, and corner named here is the package's own, and it adds only what the package does
+  not yet hold. Open it through a server at the root of the editor, so that the package and the faces of
+  MathJax are found under node_modules.
+
+  THE CHARTER
+
+  The three principles below are the intent of the sketch. Every section of the style and of the script
+  opens by naming the principle it serves. A value may be tuned; a principle is changed only here, and
+  only on purpose.
+
+  1. Immersion. The editor is a room for writing mathematics and physics at length.
+     - The reading is the only matter at the full strength of the window. The frame, which is the
+       sidebar and the row of tabs, is set in the face of the controls and in the quieter inks, and it
+       stands at the edges of the window. Nothing of the frame stands inside the measure of the reading.
+     - The reading is set in the reading face and the frame in the face of the controls, and the two
+       faces do not meet in one line.
+     - While the writer types, the frame withdraws. It withdraws slowly, so that the writer does not see
+       it go, and it returns quickly when the pointer travels, because that travel is a sign that the
+       writer reaches for it. A timer alone never brings it back.
+     - The matter of the page, its notes included, does not withdraw. A note stands in the margin
+       beside the line it belongs to, and folds under that line when the view is too narrow for a margin.
+     - A formula is a part of the reading. It is set in the face of the reading, at the em of its text.
+       Its source is one gesture away and opens in place, beneath the formula, and never in a dialog.
+     - The block under the caret is marked by a quiet rule in the margin, so that the writer keeps the
+       place without a ground that would cover the text.
+     - The measure is the measure of the article, the measure of a paper, because the page is written
+       to be read at length.
+
+  2. Motion. Every change of state is continuous, and the motion says where a thing came from and where
+     it goes.
+     - There are three durations, chosen by the distance a change covers. The ink step is for a change of
+       ink or ground in place. The move step is for a thing that moves within its place: a menu, a
+       disclosure, the ground of a tab, a page that replaces another. The travel step is for a change
+       that crosses the window: the sidebar and the theme. The withdrawal of the frame is slower than all
+       three, for the reason given under Immersion.
+     - An entrance decelerates and an exit accelerates. An exit is shorter than its entrance, so that a
+       thing dismissed does not hold the eye.
+     - A thing grows from its origin: a menu from its trigger, a source from its formula, a new theme
+       from its switch, a tab from the place it is opened at.
+     - Nothing overshoots and nothing bounces. Motion carries a relation between two states, and it is
+       not decoration.
+     - Motion animates opacity, transform, and grounds. The text of the reading never moves under an
+       animation while the writer types.
+     - When the reader asks the system for reduced motion, every duration is zero and every state still
+       changes.
+
+  3. Two themes. The window may be light or dark, and one switch exchanges them.
+     - The dark window is the dark names of the package and nothing else. No color is invented for it,
+       and the three pigments keep their offices: paper, ink, and accent.
+     - The class is set on the frame of the window. Each region sets its color and its ground again from
+       the names, because an element inherits the color its parent computed and not the name.
+     - The exchange is one transition of the whole window, grown from the switch, and not a fade of every
+       element apart.
+     - This departs from the spec of the package, which holds one light theme. The departure is marked
+       where the switch is drawn and where it acts.
+     - Open. The dark names were judged for a bounded region on a light page. Whether a long reading on
+       black takes the same reading ink is left to a later sketch.
+
+  HOW THIS FILE IS KEPT
+
+  These rules hold for whoever tunes the sketch, a person or a model.
+  - The values a person tunes stand in the block "The tuning" at the head of the style, and nowhere else.
+    Tune them there. A value written in a later section, where a token of the tuning would serve, is a
+    defect, because the next reader looks for it at the head.
+  - The charter and the opening comment of each section state the intent. A tuning changes values and
+    leaves those comments as they are. A comment is rewritten only when a principle changes, and then
+    the charter changes first.
+  - A tuning that leaves a principle is still made. It is marked by a comment on the declaration that
+    leaves it, which names the principle, states what was done instead, and states what the principle
+    would have given. The tuning is then entered in the record below with the word "departs".
+  - A color is a name of the package. A length is a step of the package: the body step and the grid
+    derived from it, a step of space, or a size of the controls. No literal color is written, no length
+    is written in rem, and no room is written in a unit of the window.
+  - The sections are not merged, reordered, or removed by a tuning, so that each keeps saying what it
+    is for.
+
+  RECORD OF TUNINGS
+
+  Each tuning adds one line, newest last: the date, the tokens or the sections it changed, the principle
+  they serve, and the word "departs" when it leaves one.
+  2026-11-24  The sketch is drawn.
+  2026-11-24  The sketch is renamed window-study.html and kept in reserve; the cover takes the name hello-world.html.
+-->
+<link rel="stylesheet" href="../../node_modules/phereclus/dist/style.css">
+<style>
+/* The tuning.
+
+   Every value of the sketch that a person may tune, named by its office. The later sections take these
+   names and write no value of their own. */
+
+:root {
+  /* Motion. The durations, chosen by the distance a change covers. */
+  --motion-ink: 140ms;
+  --motion-move: 260ms;
+  --motion-travel: 440ms;
+
+  /* Motion. The share of its entrance that an exit takes, so that an exit is the shorter. */
+  --motion-exit-share: 0.6;
+
+  /* Motion. The curves. An entrance decelerates, an exit accelerates, and a change that begins and ends
+     in place eases at both ends. None of them overshoots. */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Motion. The distance a menu travels from its trigger, and a page from below its place. */
+  --motion-lift: var(--sp-1);
+  --motion-rise: var(--sp-2);
+
+  /* Motion. The size a menu grows from. */
+  --motion-grow-from: 0.98;
+
+  /* Immersion. How long the writer types before the frame withdraws, how slowly it withdraws, how
+     strongly it is still drawn while withdrawn, and how far the pointer travels to bring it back. */
+  --yield-after: 900ms;
+  --motion-yield: 900ms;
+  --yield-ink: 0.22;
+  --yield-wake: var(--sp-5);
+
+  /* Immersion. The width of the sidebar, a number of body steps. */
+  --sidebar-width: calc(16 * var(--scale-body));
+
+  /* Immersion. The width of a menu, a number of body steps. */
+  --menu-width: calc(13 * var(--scale-body));
+
+  /* Immersion. The rule that marks the block under the caret: its weight and its distance from the
+     reading. */
+  --caret-rule: 2px;
+  --caret-rule-room: var(--sp-4);
+}
+
+/* Motion. Reduced motion.
+
+   Every duration is zero, and every state still changes. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-ink: 0ms;
+    --motion-move: 0ms;
+    --motion-travel: 0ms;
+    --motion-yield: 0ms;
+  }
+}
+
+/* The document.
+
+   The window fills the document, and the document does not scroll; the page scrolls inside the window. */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Two themes. The window.
+
+   The frame of the window is the region that carries the class of the theme. It sets its color and its
+   ground again from the names, so that the class alone decides them. The sidebar and the lectern stand
+   in two columns, and the column of the sidebar closes by travel. */
+
+.window {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  height: 100%;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  font-family: var(--control-family);
+  transition: grid-template-columns var(--motion-travel) var(--ease-move);
+}
+
+.window[data-sidebar="closed"] {
+  grid-template-columns: 0px minmax(0, 1fr);
+}
+
+.window ::selection {
+  background: var(--color-accent-3);
+}
+
+/* Immersion. The icons.
+
+   An icon takes the square the package gives it, in the cap unit of the text it stands in. */
+
+/* Departs from the spec. The spec draws an icon with the Icon component, which places it as a capital of
+   its line and gives it a stroke equal to the stem of its text. This sketch is plain HTML and draws the
+   Lucide paths inline, with a fixed stroke. Inside the spec, each icon would be the Icon component. */
+.icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Immersion. The controls of the frame.
+
+   A control of the frame is set in the face of the controls and in the second voice, and it comes to the
+   reading ink when the pointer is over it. Its ground changes by the ink step. */
+
+.iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-height-medium);
+  height: var(--control-height-medium);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  background: transparent;
+  font-size: var(--control-text-medium);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.iconButton:hover,
+.iconButton:focus-visible,
+.iconButton[aria-expanded="true"] {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.iconButton:disabled {
+  color: var(--color-text-negative);
+  background: transparent;
+}
+
+/* Immersion. The sidebar.
+
+   The sidebar holds the way through the notebook. Its matter keeps its own width while the column closes,
+   so that the rows are cut by the edge and never reflow during the travel. */
+
+.sidebar {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border-primary);
+  transition: border-color var(--motion-travel) var(--ease-move);
+}
+
+.window[data-sidebar="closed"] .sidebar {
+  border-right-color: transparent;
+}
+
+.sidebarInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  width: var(--sidebar-width);
+  height: 100%;
+  padding: var(--sp-2);
+  overflow-y: auto;
+  scrollbar-width: none;
+  transition: opacity var(--motion-ink) linear;
+}
+
+.window[data-sidebar="closed"] .sidebarInner {
+  opacity: 0;
+}
+
+.rows,
+.tree,
+.childrenInner {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupLabel {
+  margin: var(--sp-4) 0 var(--sp-1);
+  padding-inline: var(--control-inset-medium);
+  font-size: var(--control-text-small);
+  line-height: var(--control-height-small);
+  color: var(--color-text-tertiary);
+}
+
+/* Immersion. A row of the sidebar.
+
+   A row takes the medium control. The row of the open page carries the second ground, and a row under
+   the pointer the pale ground. A row nested in a part is set in by one step of space for each depth. */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--control-icon-gap-medium);
+  height: var(--control-height-medium);
+  padding-inline: calc(var(--control-inset-medium) + var(--depth, 0) * var(--sp-4)) var(--control-inset-medium);
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.row:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.row[aria-current="page"] {
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
+}
+
+.rowLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slot {
+  flex: none;
+  width: var(--icon-size);
+}
+
+/* Motion. A disclosure of the sidebar.
+
+   The chevron turns by the move step, and the rows of a part open from their head: the track grows from
+   nothing to the height of its rows, and the rows come in as it grows. */
+
+.disclosure {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  padding: 0;
+  border: 0;
+  color: var(--color-text-tertiary);
+  background: transparent;
+}
+
+.disclosure .icon {
+  transform: rotate(90deg);
+  transition: transform var(--motion-move) var(--ease-move);
+}
+
+.branch[data-expanded="false"] > .row .disclosure .icon {
+  transform: rotate(0deg);
+}
+
+.children {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion-move) var(--ease-enter);
+}
+
+.branch[data-expanded="false"] > .children {
+  grid-template-rows: 0fr;
+  transition-duration: calc(var(--motion-move) * var(--motion-exit-share));
+  transition-timing-function: var(--ease-exit);
+}
+
+.childrenInner {
+  min-height: 0;
+  overflow: hidden;
+  transition: opacity var(--motion-move) var(--ease-enter);
+}
+
+.branch[data-expanded="false"] > .children > .childrenInner {
+  opacity: 0;
+}
+
+.sidebarFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--control-icon-gap-medium);
+  margin-top: auto;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--color-border-primary);
+}
+
+/* Immersion. The lectern.
+
+   The column that holds the row of tabs above the page. */
+
+.lectern {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Immersion. The row of tabs.
+
+   The row holds the controls of the window at its ends and the tabs between them. It draws the one edge
+   between the frame and the page. */
+
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+.chromeEnd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+/* Motion. The tabs.
+
+   One ground stands under the open tab and glides to the next by the move step, so that the eye follows
+   the change from one tab to the other. A tab that is opened grows from nothing at its place, and a tab
+   that is closed folds away by the shorter exit. */
+
+.tabs {
+  position: relative;
+  display: flex;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-left: var(--sp-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabGround {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ground-width, 0px);
+  height: 100%;
+  border-radius: var(--radius);
+  background: var(--color-bg-secondary);
+  transform: translateX(var(--ground-x, 0px));
+  transition:
+    transform var(--motion-move) var(--ease-move),
+    width var(--motion-move) var(--ease-move);
+}
+
+.tabGround[data-still] {
+  transition: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--control-icon-gap-medium);
+  height: var(--control-height-medium);
+  padding: 0 var(--sp-1) 0 var(--control-inset-medium);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  background: transparent;
+  font-size: var(--control-text-medium);
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.tab:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--color-text-primary);
+  background: transparent;
+}
+
+.tabClose {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-small);
+  height: var(--control-height-small);
+  border-radius: var(--radius);
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  transition:
+    opacity var(--motion-ink) linear,
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.tab:hover .tabClose,
+.tab[aria-selected="true"] .tabClose {
+  opacity: 1;
+}
+
+.tabClose:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
+}
+
+.tabs[data-single] .tabClose {
+  display: none;
+}
+
+/* Two themes. The switch.
+
+   The switch shows the theme it leads to. Its two marks turn and change places by the move step, inside
+   the exchange of the whole window. */
+
+.themeMarks {
+  display: grid;
+}
+
+.themeMarks > .icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--motion-move) var(--ease-enter),
+    transform var(--motion-move) var(--ease-enter);
+}
+
+.window:not(.dark) .themeMarks > .toLight,
+.window.dark .themeMarks > .toDark {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+/* Motion. The menu.
+
+   The menu grows from its trigger: it comes down by the lift and from a size a little under its own, and
+   it fades in. It leaves the same way back, by the shorter exit. Its plate takes the shade of a menu. */
+
+.menuAnchor {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--sp-1));
+  right: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: var(--menu-width);
+  padding: var(--sp-1);
+  border: 1px solid var(--color-border-primary);
+  border-radius: calc(var(--radius) + var(--sp-1));
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  box-shadow: var(--shadow-menu);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(calc(-1 * var(--motion-lift))) scale(var(--motion-grow-from));
+  transform-origin: top right;
+  pointer-events: none;
+  transition:
+    opacity calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit),
+    transform calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit),
+    visibility 0s linear calc(var(--motion-move) * var(--motion-exit-share));
+}
+
+.menu[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-move) var(--ease-enter),
+    transform var(--motion-move) var(--ease-enter),
+    visibility 0s;
+}
+
+.menuRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--control-height-medium);
+  padding: 0 var(--control-inset-medium);
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-text-primary);
+  background: transparent;
+  font-size: var(--control-text-medium);
+  text-align: left;
+  transition: background-color var(--motion-ink) linear;
+}
+
+.menuRow:hover,
+.menuRow:focus-visible {
+  background: var(--color-bg-pale);
+}
+
+.menuRow[data-tone="accent"] {
+  color: var(--color-accent);
+}
+
+.menuKey {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.menuRule {
+  height: 0;
+  margin: var(--sp-1) calc(-1 * var(--sp-1));
+  border: 0;
+  border-top: 1px solid var(--color-border-primary);
+}
+
+/* Immersion. The folio.
+
+   The folio scrolls the page. Its bar is drawn in the darker rule and stands aside from the reading. A
+   probe of the width the page needs for its margin tells the script which band the folio is in. */
+
+.folio {
+  position: relative;
+  min-height: 0;
+  padding: var(--article-pad);
+  overflow: auto;
+  scrollbar-color: var(--color-border-darken) transparent;
+  scrollbar-width: thin;
+}
+
+.gridProbe {
+  position: absolute;
+  width: calc(var(--article-grid) + 2 * var(--article-pad));
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Immersion. The page.
+
+   The page is the grid of the article: nine cells of reading and three of margin. The reading is set in
+   the reading face at the body step, and the caret is drawn in the accent, so that the one mark in red
+   on a page of black and white is the place where the writer is. In the narrow band the margin folds,
+   and the page keeps the nine cells. */
+
+.sheet {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, var(--article-col)));
+  column-gap: var(--article-gap);
+  align-items: start;
+  width: var(--article-grid);
+  max-width: 100%;
+  margin-inline: auto;
+  padding-bottom: calc(2 * var(--band));
+  color: var(--color-text-primary);
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  line-height: var(--scale-body-line-height);
+  caret-color: var(--color-accent);
+}
+
+.sheet[hidden] {
+  display: none;
+}
+
+.sheet > * {
+  grid-column: 1 / 10;
+  min-width: 0;
+}
+
+.folio[data-view="narrow"] .sheet {
+  grid-template-columns: repeat(9, minmax(0, var(--article-col)));
+  width: var(--article-width);
+}
+
+/* Immersion. The opening of a page.
+
+   The path, the title, and the deck. The title is the full ink, the only matter of the window drawn at
+   that strength. */
+
+.masthead {
+  margin-bottom: var(--band);
+}
+
+.eyebrow {
+  margin: 0 0 var(--sp-3);
+  color: var(--color-text-secondary);
+  font-family: var(--control-family);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+}
+
+.eyebrow span {
+  margin-inline: 0.4em;
+  color: var(--color-text-tertiary);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-emph);
+  font-size: var(--scale-heading);
+  font-weight: 400;
+  line-height: var(--scale-heading-line-height);
+}
+
+.deck {
+  margin: var(--sp-3) 0 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-subheading);
+  font-style: italic;
+  line-height: var(--scale-subheading-line-height);
+}
+
+/* Immersion. The reading.
+
+   A section opens with a kicker in small capitals. A paragraph that follows a paragraph is indented and
+   stands against it, as a paragraph of the sheet does; a note between them does not part them. */
+
+.kicker {
+  margin: var(--band) 0 var(--sp-3);
+  color: var(--color-text-secondary);
+  font-size: var(--scale-body);
+  font-variant-caps: small-caps;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: var(--scale-body-line-height);
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.sheet > p + p,
+.sheet > p + .note + p {
+  text-indent: var(--article-indent);
+}
+
+.statement {
+  margin-block: var(--article-group-gap);
+}
+
+.statementHead {
+  font-variant-caps: small-caps;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.envHead {
+  font-family: var(--font-serif-italic);
+  font-style: italic;
+}
+
+.qed {
+  float: right;
+  margin-left: var(--sp-3);
+}
+
+/* Immersion. The block under the caret.
+
+   A rule in the margin, on the side the reading begins, marks the block the writer is in. It comes in
+   and goes by the ink step, and it covers none of the text. */
+
+.sheet [contenteditable] {
+  position: relative;
+}
+
+.sheet [contenteditable]::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--caret-rule-room));
+  width: var(--caret-rule);
+  background: var(--color-border-darken);
+  opacity: 0;
+  content: "";
+  transition: opacity var(--motion-ink) linear;
+}
+
+.sheet [contenteditable]:focus::before {
+  opacity: 1;
+}
+
+/* Immersion and Motion. A displayed formula.
+
+   The formula is part of the reading. Choosing it opens its source beneath it: the track grows from the
+   formula by the move step, and the field in it is the text of the formula. The formula is drawn again
+   as the source changes. The formula and its source share one pale ground while the source is open. */
+
+.display {
+  margin-inline: calc(-1 * var(--sp-3));
+  padding-inline: var(--sp-3);
+  transition: background-color var(--motion-ink) linear;
+}
+
+.display:hover,
+.display[data-open] {
+  background: var(--color-bg-pale);
+}
+
+.formula {
+  cursor: text;
+}
+
+.source {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit);
+}
+
+.display[data-open] .source {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--motion-move) var(--ease-enter);
+}
+
+.sourceClip {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit);
+}
+
+.display[data-open] .sourceClip {
+  opacity: 1;
+  transition: opacity var(--motion-move) var(--ease-enter);
+}
+
+.sourceText {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2) var(--control-inset-medium);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  font-family: var(--font-mono);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+  caret-color: var(--color-accent);
+  field-sizing: content;
+  resize: none;
+  transition: border-color var(--motion-ink) linear;
+}
+
+.sourceText:focus {
+  border-color: var(--color-border-darken);
+}
+
+/* Immersion. A note in the margin.
+
+   A note stands in the three cells of the margin, level with the first line of the block it belongs to,
+   in the size of a note and the second voice. The phrase it belongs to and the note answer each other
+   under the pointer by the ink step. In the narrow band the note folds under its block. */
+
+.sheet > .note {
+  grid-column: 10 / 13;
+  margin: 0;
+  padding-top: var(--fn-pad);
+  color: var(--color-text-secondary);
+  font-size: var(--fn-size);
+  line-height: var(--fn-line);
+  transition: color var(--motion-ink) linear;
+}
+
+.folio[data-view="narrow"] .sheet > .note {
+  grid-column: 1 / 10;
+  margin: var(--sp-2) 0 var(--sp-3);
+  padding-left: var(--article-indent);
+}
+
+.note[data-lit] {
+  color: var(--color-text-primary);
+}
+
+.noteMark,
+.anchorMark {
+  color: var(--color-accent);
+  font-family: var(--control-family);
+  font-variant-numeric: tabular-nums;
+}
+
+.noteMark {
+  margin-right: 0.4em;
+}
+
+.anchorMark {
+  font-size: var(--scale-caption);
+  vertical-align: super;
+  line-height: 0;
+}
+
+.anchor {
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-border-darken);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition:
+    background-color var(--motion-ink) linear,
+    text-decoration-color var(--motion-ink) linear;
+}
+
+.anchor[data-lit] {
+  background: var(--color-accent-4);
+  text-decoration-color: var(--color-accent-2);
+}
+
+/* Immersion. The withdrawal of the frame.
+
+   While the writer types, the frame withdraws slowly to a faint drawing of itself. When the pointer
+   travels it returns by the move step. The page and its notes do not withdraw. */
+
+.yield {
+  transition: opacity var(--motion-move) var(--ease-enter);
+}
+
+.window[data-writing] .yield {
+  opacity: var(--yield-ink);
+  transition: opacity var(--motion-yield) var(--ease-move);
+}
+
+/* Two themes and Motion. The exchange of the theme.
+
+   The browser holds a picture of the window before the change, and the new window grows over it in a
+   circle from the switch, by the travel step. The script draws the circle; the browser's own fade is
+   removed here. */
+
+/* Departs from the spec. The spec holds one light theme and offers no switch. Here the whole window is
+   exchanged for its dark names, by a transition that belongs to that switch. Inside the spec, the window
+   would stay light, and no transition of the theme would exist. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+</style>
+<script>
+  /* Immersion. The formulas.
+
+     MathJax sets the formulas in mathjax-bonum, the face the editor uses, from the copy under
+     node_modules. A formula is not text the writer edits in place, so each is closed to the caret once it
+     is drawn; its source is edited beneath it. The menu of the combined component turns speech on from
+     its own settings and then loads sre/speech-worker.js, which is not beside the component and cannot
+     be loaded when the page is opened as a file. Speech stays off, and is turned off again before the
+     first typesetting. */
+
+  window.closeFormulas = (root) => {
+    for (const formula of (root || document).querySelectorAll("mjx-container")) {
+      formula.setAttribute("contenteditable", "false");
+    }
+  };
+
+  window.MathJax = {
+    loader: { paths: { fonts: "../../node_modules/@mathjax" } },
+    tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+    output: { displayAlign: "center", linebreaks: { inline: false } },
+    options: {
+      enableMenu: false,
+      enableEnrichment: false,
+      enableSpeech: false,
+      enableBraille: false,
+      enableExplorer: false,
+      enableAssistiveMml: false,
+      menuOptions: {
+        settings: { enrich: false, speech: false, braille: false },
+      },
+    },
+    startup: {
+      pageReady() {
+        const mathDocument = MathJax.startup.document;
+        const settings = mathDocument.menu && mathDocument.menu.settings;
+        if (settings) {
+          settings.enrich = false;
+          settings.speech = false;
+          settings.braille = false;
+        }
+        mathDocument.options.enableEnrichment = false;
+        mathDocument.options.enableSpeech = false;
+        mathDocument.options.enableBraille = false;
+        mathDocument.options.enableExplorer = false;
+        return MathJax.startup.defaultPageReady().then(() => window.closeFormulas());
+      },
+    },
+  };
+</script>
+<script defer src="../../node_modules/@mathjax/mathjax-bonum-font/tex-mml-chtml-mathjax-bonum.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+
+<div class="window" data-window data-sidebar="open">
+
+  <!-- Immersion. The sidebar: the way through the notebook. -->
+  <aside class="sidebar yield" aria-label="Sidebar" data-sidebar-pane>
+    <div class="sidebarInner">
+      <ul class="rows">
+        <li class="row"><svg class="icon"><use href="#i-home"/></svg><span class="rowLabel">Home</span></li>
+        <li class="row"><svg class="icon"><use href="#i-settings"/></svg><span class="rowLabel">Settings</span></li>
+      </ul>
+
+      <p class="groupLabel">Curves and surfaces</p>
+      <ul class="tree">
+        <li><div class="row"><span class="slot"></span><span class="rowLabel">Preface</span></div></li>
+        <li class="branch" data-expanded="true">
+          <div class="row"><button class="disclosure" type="button" aria-expanded="true" aria-label="Curves" data-disclosure><svg class="icon"><use href="#i-forward"/></svg></button><span class="rowLabel">Curves</span></div>
+          <div class="children">
+            <ul class="childrenInner">
+              <li><div class="row" style="--depth: 1" data-open="plane"><span class="slot"></span><span class="rowLabel">Plane curves</span></div></li>
+              <li><div class="row" style="--depth: 1"><span class="slot"></span><span class="rowLabel">Space curves</span></div></li>
+            </ul>
+          </div>
+        </li>
+        <li class="branch" data-expanded="true">
+          <div class="row"><button class="disclosure" type="button" aria-expanded="true" aria-label="Surfaces" data-disclosure><svg class="icon"><use href="#i-forward"/></svg></button><span class="rowLabel">Surfaces</span></div>
+          <div class="children">
+            <ul class="childrenInner">
+              <li><div class="row" style="--depth: 1" data-open="hello" aria-current="page"><span class="slot"></span><span class="rowLabel">Phereclus Editor</span></div></li>
+              <li><div class="row" style="--depth: 1"><span class="slot"></span><span class="rowLabel">The second fundamental form</span></div></li>
+            </ul>
+          </div>
+        </li>
+        <li><div class="row" data-open="linear"><span class="slot"></span><span class="rowLabel">Linear algebra</span></div></li>
+        <li><div class="row"><span class="slot"></span><span class="rowLabel">Bibliography</span></div></li>
+      </ul>
+
+      <div class="sidebarFoot">
+        <div class="row"><svg class="icon"><use href="#i-folder"/></svg><span class="rowLabel">Notebooks</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="lectern">
+
+    <!-- Immersion. The row of tabs, with the controls of the window at its ends. -->
+    <header class="chrome yield">
+      <button class="iconButton" type="button" aria-label="Sidebar" aria-pressed="true" data-sidebar-switch><svg class="icon"><use href="#i-panel"/></svg></button>
+      <button class="iconButton" type="button" aria-label="Back" disabled data-back><svg class="icon"><use href="#i-back"/></svg></button>
+      <button class="iconButton" type="button" aria-label="Forward" disabled data-forward><svg class="icon"><use href="#i-forward"/></svg></button>
+
+      <div class="tabs" role="tablist" data-tabs>
+        <span class="tabGround" aria-hidden="true" data-tab-ground data-still></span>
+        <button class="tab" type="button" role="tab" aria-selected="true" data-tab="hello"><span>Phereclus Editor</span><span class="tabClose" role="button" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="plane"><span>Plane curves</span><span class="tabClose" role="button" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></span></button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="linear"><span>Linear algebra</span><span class="tabClose" role="button" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></span></button>
+      </div>
+
+      <div class="chromeEnd">
+        <!-- Departs from the spec. The spec holds one light theme and offers no switch. This switch exchanges the whole window for its dark names. Inside the spec, the window would stay light, and only a bounded part of a page placed by its author would be set in reverse. -->
+        <button class="iconButton" type="button" aria-label="Dark window" aria-pressed="false" data-theme-switch>
+          <span class="themeMarks"><svg class="icon toDark"><use href="#i-moon"/></svg><svg class="icon toLight"><use href="#i-sun"/></svg></span>
+        </button>
+        <div class="menuAnchor">
+          <button class="iconButton" type="button" aria-label="Page actions" aria-haspopup="menu" aria-expanded="false" data-menu-trigger><svg class="icon"><use href="#i-more"/></svg></button>
+          <div class="menu" role="menu" data-menu>
+            <button class="menuRow" type="button" role="menuitem" tabindex="-1">Copy link<span class="menuKey">⇧⌘C</span></button>
+            <button class="menuRow" type="button" role="menuitem" tabindex="-1">Export as TeX<span class="menuKey">⌘E</span></button>
+            <button class="menuRow" type="button" role="menuitem" tabindex="-1">Show in Finder</button>
+            <hr class="menuRule">
+            <button class="menuRow" type="button" role="menuitem" tabindex="-1" data-tone="accent">Move to Trash</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Immersion. The folio, which scrolls the open page. -->
+    <main class="folio" data-folio data-view="wide" spellcheck="false">
+      <div class="gridProbe" aria-hidden="true" data-grid-probe></div>
+
+      <!-- The page Phereclus Editor. -->
+      <article class="sheet" data-page="hello">
+        <header class="masthead">
+          <p class="eyebrow">Curves and surfaces<span>/</span>Surfaces</p>
+          <h1 class="title" contenteditable="true">Phereclus Editor</h1>
+          <p class="deck" contenteditable="true">A room for writing mathematics and physics at length, in which the page holds the eye and the tools wait at its edges.</p>
+        </header>
+
+        <p contenteditable="true">Hello, world. This page is the first sketch of the manner of the editor. Write in any paragraph and the frame withdraws; move the pointer and it returns. Choose a displayed formula to open its source beneath it, and use the switch at the top right to exchange the light window for the dark.</p>
+
+        <h2 class="kicker">Curvature</h2>
+        <p contenteditable="true">Let \(M\) be a compact oriented <span class="anchor" data-anchor="n1">surface without boundary</span><span class="anchorMark">1</span>, with Gaussian curvature \(K\) and area element \(dA\). At each point \(K = \kappa_1 \kappa_2\), the product of the principal curvatures, and Gauss showed that \(K\) depends on the metric alone.</p>
+        <aside class="note" data-note="n1"><span class="noteMark">1</span>The sphere has \(\chi = 2\) and the torus \(\chi = 0\). However a torus is embedded, its positive and its negative curvature cancel.</aside>
+
+        <div class="statement">
+          <p contenteditable="true"><span class="statementHead">Theorem 2.1</span> (Gauss–Bonnet). The total curvature of \(M\) is determined by its topology:</p>
+          <div class="display" data-display>
+            <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="\int_M K\,dA = 2\pi\,\chi(M)."></div>
+            <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+          </div>
+        </div>
+
+        <p contenteditable="true"><span class="envHead">Proof.</span> Triangulate \(M\) by geodesic triangles. On each triangle \(T\) the sum of the angles exceeds \(\pi\) by \(\int_T K\,dA\). Summing over the \(F\) faces, and counting the angles about the \(V\) vertices and the sides along the \(E\) edges, gives \(2\pi(V - E + F)\).<span class="qed">□</span></p>
+
+        <h2 class="kicker">Action</h2>
+        <p contenteditable="true">Mechanics repeats the same economy. A path \(q(t)\) between fixed ends is the path of the motion exactly when it makes the <span class="anchor" data-anchor="n2">action</span><span class="anchorMark">2</span> stationary,</p>
+        <aside class="note" data-note="n2"><span class="noteMark">2</span>The name is Hamilton's. Maupertuis had argued a century earlier that nature spends as little of it as it can.</aside>
+        <div class="display" data-display>
+          <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="\delta S = \delta \int_{t_0}^{t_1} L(q, \dot q, t)\,dt = 0,"></div>
+          <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+        </div>
+        <p contenteditable="true">and the stationary paths are the solutions of the Euler–Lagrange equation</p>
+        <div class="display" data-display>
+          <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="\frac{d}{dt}\frac{\partial L}{\partial \dot q} = \frac{\partial L}{\partial q}."></div>
+          <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+        </div>
+        <p contenteditable="true">When \(L\) does not depend on \(t\), the theorem of Noether gives the energy \(E = \dot q\,\partial L / \partial \dot q - L\) as a conserved quantity, so that a symmetry of the law is the constancy of a quantity.</p>
+      </article>
+
+      <!-- The page Plane curves. -->
+      <article class="sheet" data-page="plane" hidden>
+        <header class="masthead">
+          <p class="eyebrow">Curves and surfaces<span>/</span>Curves</p>
+          <h1 class="title" contenteditable="true">Plane curves</h1>
+          <p class="deck" contenteditable="true">The turning of a tangent, and what a closed curve keeps of it.</p>
+        </header>
+
+        <p contenteditable="true">Let \(\gamma\colon [0, \ell] \to \mathbb{R}^2\) be a regular curve parametrised by arc length, with unit tangent \(T = \gamma'\) and normal \(N\), the tangent turned by a right angle. The signed curvature \(\kappa\) is defined by the Frenet equations</p>
+        <div class="display" data-display>
+          <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="T' = \kappa N, \qquad N' = -\kappa T."></div>
+          <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+        </div>
+
+        <div class="statement">
+          <p contenteditable="true"><span class="statementHead">Theorem 1.1</span> (Hopf). The tangent of a simple closed curve, traversed counterclockwise, turns exactly once:</p>
+          <div class="display" data-display>
+            <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="\int_0^{\ell} \kappa(s)\,ds = 2\pi."></div>
+            <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- The page Linear algebra. -->
+      <article class="sheet" data-page="linear" hidden>
+        <header class="masthead">
+          <p class="eyebrow">Curves and surfaces<span>/</span>Appendix</p>
+          <h1 class="title" contenteditable="true">Linear algebra</h1>
+          <p class="deck" contenteditable="true">The results on operators that the theory of surfaces takes for granted.</p>
+        </header>
+
+        <div class="statement">
+          <p contenteditable="true"><span class="statementHead">Theorem A.1</span> (Spectral theorem). A self-adjoint operator \(A\) on a real inner product space \(V\) of dimension \(n\) has an orthonormal basis \(e_1, \dots, e_n\) of eigenvectors, and</p>
+          <div class="display" data-display>
+            <div class="formula" role="button" tabindex="0" aria-expanded="false" aria-label="Source of the formula" data-formula data-tex="A v = \sum_{i=1}^{n} \lambda_i \langle v, e_i \rangle\, e_i."></div>
+            <div class="source" inert><div class="sourceClip"><textarea class="sourceText" rows="1" aria-label="TeX source"></textarea></div></div>
+          </div>
+        </div>
+
+        <p contenteditable="true">Applied to the shape operator of a surface, the theorem gives the principal directions and the principal curvatures \(\kappa_1, \kappa_2\), and so \(K = \det A\) and \(H = \tfrac12 \operatorname{tr} A\).</p>
+      </article>
+    </main>
+  </div>
+</div>
+
+<script>
+/* The behaviour of the sketch.
+
+   Each section names the principle it serves. The durations and the curves are read from the tuning at
+   the head of the style, so a tuning there reaches the script as well. */
+
+/* Motion. The tokens.
+
+   The durations are read in milliseconds, and the exit is the entrance shortened by its share. */
+
+const root = document.documentElement;
+const frame = document.querySelector("[data-window]");
+const folio = document.querySelector("[data-folio]");
+
+function token(name) {
+  return getComputedStyle(root).getPropertyValue(name).trim();
+}
+
+function duration(name) {
+  const value = token(name);
+  if (value.endsWith("ms")) return parseFloat(value);
+  if (value.endsWith("s")) return parseFloat(value) * 1000;
+  return parseFloat(value) || 0;
+}
+
+function motion() {
+  const move = duration("--motion-move");
+  return {
+    ink: duration("--motion-ink"),
+    move,
+    travel: duration("--motion-travel"),
+    exit: move * parseFloat(token("--motion-exit-share")),
+    enter: token("--ease-enter"),
+    leave: token("--ease-exit"),
+    glide: token("--ease-move"),
+    rise: token("--motion-rise"),
+  };
+}
+
+/* Two themes. The switch.
+
+   The new window grows over the picture of the old one, in a circle from the switch. Without the
+   transitions of the view, or under reduced motion, the class changes at once. */
+
+/* Departs from the spec. The spec holds one light theme: no class on the document, no switch, no stored
+   choice, and no reading of the system preference. Here the class dark is set on the frame of the window,
+   which holds the whole window, and a switch exchanges it; the choice is not stored and the system
+   preference is not read. Inside the spec, the window would stay light, and only a bounded part of a page
+   placed by its author would carry the class. */
+const themeSwitch = document.querySelector("[data-theme-switch]");
+
+function setTheme(dark) {
+  frame.classList.toggle("dark", dark);
+  themeSwitch.setAttribute("aria-pressed", String(dark));
+  themeSwitch.setAttribute("aria-label", dark ? "Light window" : "Dark window");
+}
+
+themeSwitch.addEventListener("click", () => {
+  const next = !frame.classList.contains("dark");
+  const m = motion();
+  if (!document.startViewTransition || m.travel === 0) {
+    setTheme(next);
+    return;
+  }
+  const box = themeSwitch.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const exchange = document.startViewTransition(() => setTheme(next));
+  exchange.ready.then(() => {
+    root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+      { duration: m.travel, easing: m.glide, pseudoElement: "::view-transition-new(root)" },
+    );
+  });
+});
+
+/* Immersion. The sidebar and its parts.
+
+   The switch closes the column of the sidebar, and a closed sidebar takes no focus. A disclosure opens
+   and closes the rows of one part. */
+
+const sidebar = document.querySelector("[data-sidebar-pane]");
+const sidebarSwitch = document.querySelector("[data-sidebar-switch]");
+
+sidebarSwitch.addEventListener("click", () => {
+  const open = frame.dataset.sidebar !== "open";
+  frame.dataset.sidebar = open ? "open" : "closed";
+  sidebarSwitch.setAttribute("aria-pressed", String(open));
+  sidebar.inert = !open;
+});
+
+for (const disclosure of document.querySelectorAll("[data-disclosure]")) {
+  disclosure.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const branch = disclosure.closest(".branch");
+    const open = branch.dataset.expanded === "false";
+    branch.dataset.expanded = String(open);
+    disclosure.setAttribute("aria-expanded", String(open));
+    branch.querySelector(".children").inert = !open;
+  });
+}
+
+/* Motion. The tabs and the pages.
+
+   The ground glides to the open tab. The page that leaves fades by the exit, and the page that comes
+   rises into its place by the move step. Each page keeps the place it was scrolled to. A tab opened
+   from the sidebar grows from nothing at the end of the row, and a tab that is closed folds away. */
+
+const tabRow = document.querySelector("[data-tabs]");
+const ground = document.querySelector("[data-tab-ground]");
+const pages = new Map([...document.querySelectorAll("[data-page]")].map((page) => [page.dataset.page, page]));
+const titles = new Map([...pages].map(([id, page]) => [id, page.querySelector(".title").textContent]));
+const scrolls = new Map();
+const trail = ["hello"];
+let place = 0;
+let current = "hello";
+
+function tabFor(id) {
+  return tabRow.querySelector(`[data-tab="${id}"]`);
+}
+
+function placeGround(tab, width) {
+  ground.style.setProperty("--ground-x", `${tab.offsetLeft}px`);
+  ground.style.setProperty("--ground-width", `${width ?? tab.offsetWidth}px`);
+}
+
+function settleGround() {
+  ground.setAttribute("data-still", "");
+  placeGround(tabFor(current));
+  requestAnimationFrame(() => requestAnimationFrame(() => ground.removeAttribute("data-still")));
+}
+
+function markSingle() {
+  tabRow.toggleAttribute("data-single", tabRow.querySelectorAll("[data-tab]").length === 1);
+}
+
+function updateTrail() {
+  document.querySelector("[data-back]").disabled = place === 0;
+  document.querySelector("[data-forward]").disabled = place === trail.length - 1;
+}
+
+function showPage(id) {
+  const m = motion();
+  const leaving = pages.get(current);
+  const coming = pages.get(id);
+  scrolls.set(current, folio.scrollTop);
+  current = id;
+  for (const page of pages.values()) page.getAnimations().forEach((animation) => animation.cancel());
+  leaving.animate([{ opacity: 1 }, { opacity: 0 }], { duration: m.exit, easing: m.leave }).finished
+    .catch(() => {})
+    .then(() => {
+      if (current !== id) return;
+      for (const [key, page] of pages) page.hidden = key !== id;
+      folio.scrollTop = scrolls.get(id) ?? 0;
+      coming.animate(
+        [{ opacity: 0, transform: `translateY(${m.rise})` }, { opacity: 1, transform: "none" }],
+        { duration: m.move, easing: m.enter },
+      );
+    });
+}
+
+function select(id, { record = true } = {}) {
+  if (id === current) return;
+  const tab = tabFor(id) ?? openTab(id);
+  for (const other of tabRow.querySelectorAll("[data-tab]")) other.setAttribute("aria-selected", String(other === tab));
+  for (const row of document.querySelectorAll("[data-open]")) {
+    if (row.dataset.open === id) row.setAttribute("aria-current", "page");
+    else row.removeAttribute("aria-current");
+  }
+  placeGround(tab, tab.dataset.width && Number(tab.dataset.width));
+  tab.scrollIntoView({ block: "nearest", inline: "nearest", behavior: motion().move ? "smooth" : "auto" });
+  if (record) {
+    trail.splice(place + 1);
+    trail.push(id);
+    place = trail.length - 1;
+  }
+  updateTrail();
+  showPage(id);
+}
+
+function openTab(id) {
+  const m = motion();
+  const tab = document.createElement("button");
+  tab.className = "tab";
+  tab.type = "button";
+  tab.setAttribute("role", "tab");
+  tab.dataset.tab = id;
+  tab.innerHTML = `<span></span><span class="tabClose" role="button" aria-label="Close" data-close><svg class="icon"><use href="#i-close"/></svg></span>`;
+  tab.firstElementChild.textContent = titles.get(id);
+  tabRow.append(tab);
+  const width = tab.offsetWidth;
+  tab.dataset.width = String(width);
+  tab.animate([{ width: "0px", opacity: 0 }, { width: `${width}px`, opacity: 1 }], { duration: m.move, easing: m.enter })
+    .finished.then(() => delete tab.dataset.width);
+  markSingle();
+  return tab;
+}
+
+function closeTab(tab) {
+  const tabs = [...tabRow.querySelectorAll("[data-tab]")];
+  if (tabs.length === 1) return;
+  const m = motion();
+  const wasOpen = tab.dataset.tab === current;
+  const neighbour = tabs[tabs.indexOf(tab) + 1] ?? tabs[tabs.indexOf(tab) - 1];
+  tab.removeAttribute("data-tab");
+  markSingle();
+  const folding = tab.animate(
+    [{ width: `${tab.offsetWidth}px`, opacity: 1 }, { width: "0px", opacity: 0, paddingLeft: "0px", paddingRight: "0px" }],
+    { duration: m.exit, easing: m.leave },
+  );
+  ground.setAttribute("data-still", "");
+  const follow = () => {
+    if (folding.playState === "finished") return;
+    if (!wasOpen) placeGround(tabFor(current));
+    requestAnimationFrame(follow);
+  };
+  follow();
+  folding.finished.then(() => {
+    tab.remove();
+    if (wasOpen) {
+      ground.removeAttribute("data-still");
+      select(neighbour.dataset.tab);
+    } else {
+      settleGround();
+    }
+  });
+}
+
+tabRow.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-tab]");
+  if (!tab) return;
+  if (event.target.closest("[data-close]")) closeTab(tab);
+  else select(tab.dataset.tab);
+});
+
+for (const row of document.querySelectorAll("[data-open]")) {
+  row.addEventListener("click", () => select(row.dataset.open));
+}
+
+document.querySelector("[data-back]").addEventListener("click", () => {
+  if (place === 0) return;
+  place -= 1;
+  select(trail[place], { record: false });
+});
+
+document.querySelector("[data-forward]").addEventListener("click", () => {
+  if (place === trail.length - 1) return;
+  place += 1;
+  select(trail[place], { record: false });
+});
+
+settleGround();
+document.fonts.ready.then(settleGround);
+
+/* Motion. The menu.
+
+   The trigger opens and closes the menu. A choice, a press outside the menu, and the escape key close
+   it, and the focus returns to the trigger. */
+
+const menuTrigger = document.querySelector("[data-menu-trigger]");
+const menu = document.querySelector("[data-menu]");
+
+function setMenu(open) {
+  menu.toggleAttribute("data-open", open);
+  menuTrigger.setAttribute("aria-expanded", String(open));
+  if (open) menu.querySelector("[role=menuitem]").focus({ preventScroll: true });
+}
+
+menuTrigger.addEventListener("click", () => setMenu(!menu.hasAttribute("data-open")));
+
+menu.addEventListener("click", (event) => {
+  if (!event.target.closest("[role=menuitem]")) return;
+  setMenu(false);
+  menuTrigger.focus({ preventScroll: true });
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (menu.hasAttribute("data-open") && !event.target.closest(".menuAnchor")) setMenu(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing || !menu.hasAttribute("data-open")) return;
+  setMenu(false);
+  menuTrigger.focus({ preventScroll: true });
+});
+
+/* Immersion and Motion. The source of a formula.
+
+   Choosing a formula opens its source beneath it, and the field takes the focus. The formula is drawn
+   again shortly after the source changes, so that a formula half typed is not drawn at every key. The
+   escape key closes the source and returns to the formula. */
+
+for (const display of document.querySelectorAll("[data-display]")) {
+  const formula = display.querySelector("[data-formula]");
+  const source = display.querySelector(".source");
+  const field = display.querySelector("textarea");
+  let pending = 0;
+
+  field.value = formula.dataset.tex;
+  formula.textContent = `\\[${formula.dataset.tex}\\]`;
+
+  const setOpen = (open) => {
+    display.toggleAttribute("data-open", open);
+    formula.setAttribute("aria-expanded", String(open));
+    source.inert = !open;
+    if (open) field.focus({ preventScroll: true });
+  };
+
+  formula.addEventListener("click", () => setOpen(!display.hasAttribute("data-open")));
+
+  formula.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setOpen(!display.hasAttribute("data-open"));
+    }
+  });
+
+  field.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    setOpen(false);
+    formula.focus({ preventScroll: true });
+  });
+
+  field.addEventListener("input", () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      if (!window.MathJax?.typesetPromise) return;
+      MathJax.typesetClear([formula]);
+      formula.textContent = `\\[${field.value}\\]`;
+      MathJax.typesetPromise([formula]).then(() => window.closeFormulas(formula));
+    }, motion().move);
+  });
+}
+
+/* Immersion. The withdrawal of the frame.
+
+   Typing in the folio starts a wait. When it ends the frame withdraws. The travel of the pointer is
+   summed from the last key, and a travel longer than the wake brings the frame back, or cancels the
+   wait. A tremor of the hand while typing does not reach the wake. */
+
+let wait = 0;
+let travel = 0;
+
+folio.addEventListener("input", () => {
+  travel = 0;
+  if (wait || frame.hasAttribute("data-writing")) return;
+  wait = setTimeout(() => {
+    wait = 0;
+    frame.setAttribute("data-writing", "");
+  }, duration("--yield-after"));
+});
+
+addEventListener("pointermove", (event) => {
+  if (!wait && !frame.hasAttribute("data-writing")) return;
+  travel += Math.abs(event.movementX) + Math.abs(event.movementY);
+  if (travel < parseFloat(token("--yield-wake"))) return;
+  clearTimeout(wait);
+  wait = 0;
+  travel = 0;
+  frame.removeAttribute("data-writing");
+});
+
+/* Immersion. The notes.
+
+   The phrase a note belongs to and the note answer each other under the pointer. */
+
+for (const anchor of document.querySelectorAll("[data-anchor]")) {
+  const note = document.querySelector(`[data-note="${anchor.dataset.anchor}"]`);
+  const light = (on) => {
+    anchor.toggleAttribute("data-lit", on);
+    note.toggleAttribute("data-lit", on);
+  };
+  for (const part of [anchor, note]) {
+    part.addEventListener("pointerenter", () => light(true));
+    part.addEventListener("pointerleave", () => light(false));
+  }
+}
+
+/* Immersion. The band of the folio.
+
+   The folio is wide when it holds the reading and its margin, and narrow when it does not. The band is
+   read from the folio's own box and not from the window, and the page arranges its notes by it. */
+
+const probe = document.querySelector("[data-grid-probe]");
+
+new ResizeObserver(() => {
+  folio.dataset.view = folio.clientWidth < probe.offsetWidth ? "narrow" : "wide";
+}).observe(folio);
+</script>
+</body>
+</html>

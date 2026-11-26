@@ -174,6 +174,7 @@ export function Page({
   const showDeck = open !== null && activeId !== null && (deckHasText(deck) || titleFocused || holding);
   const deckNode: ReactNode | undefined =
     showDeck && activeId !== null ? (
+      <span className={styles.deck}>
       <DeckEditor
         key={activeId}
         value={deck}
@@ -191,6 +192,7 @@ export function Page({
         pageId={pageId}
         notation={notation}
       />
+      </span>
     ) : undefined;
 
   const titleInput =

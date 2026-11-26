@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Phereclus</title>
+    <!-- The preload has run. When the frame is inset, the mark is set here before the first paint. The frame is inset on macOS, where the title bar is hidden. -->
+    <script>
+      if (window.workspace?.inset) document.documentElement.dataset.inset = "";
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,1621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phereclus Editor</title>
+<!--
+  hello-world.html
+
+  The cover of version 0.1.1 of the plan for the interface of Phereclus Editor. It is one page, set as the
+  cover of a book is set, and it carries the manner of the editor in a few signs rather than in a working
+  interface. The later sketches take it as their reference for tone. The working detail of the frame, the
+  motion, and the two themes is kept in window-study.html, which is held in reserve.
+
+  The page links the stylesheet of the phereclus package, so that every color, step, and face named here
+  is the package's own. Open it through a server at the root of the editor, so that the package and the
+  faces of MathJax are found under node_modules.
+
+  WHAT THE COVER HOLDS, AND WHAT EACH PART STANDS FOR
+
+  - The title, the deck, and three principles. The principles are the only rules written on the page, each
+    in one sentence. A rule that needs more than a sentence is written in a comment and not on the page.
+  - A live figure: the phase plane of the pendulum, with one state moving along its orbit by the equations
+    of Hamilton. It stands for mathematics and physics together, and for motion that follows a law and is
+    not decoration. The figure is drawn in the rules of the page, and only the orbit and the moving state
+    take the accent.
+  - A window of the editor, drawn at the size Electron opens it, in the inset frame proposed for the
+    product. Inside it a page holds the identity of Euler, written and still.
+  - A switch that exchanges the light cover for the dark, as one transition grown from the switch.
+
+  THE CHARTER
+
+  1. Immersion. The page holds the eye; the tools wait at its edges.
+     - The reading is the only matter at the full strength of the window. The frame of the editor is set
+       in the face of the controls and in the quieter inks, and it stands at the edges.
+     - A mode of focus, in which the frame withdraws to a faint drawing while the writer types and
+       returns when the pointer travels, was tried and set aside, because it was not good enough. The
+       cover draws no such mode. A better form of it is left open, and it is not to be restored as it
+       was.
+     - The sidebar is the table of contents of one notebook, the one the window is in, and it does not
+       show how many notebooks the workspace holds. Notebooks are made, removed, named, ordered, and
+       set on Home. The title of the notebook is the head of its table of contents, not a row among
+       its pages, and the control that adds a page at the root stands beside that title. A way to pass
+       to another notebook from that head, without returning to Home, is left open.
+     - A formula is part of the reading, and its source opens in place beneath it.
+     - The accent marks the place of the present: the caret, the state that moves, the numeral of a rule.
+       It is not a color for surfaces.
+
+  2. Motion. Every change moves from where it began.
+     - Three durations, chosen by the distance a change covers: the ink step, the move step, and the
+       travel step.
+     - An entrance decelerates and an exit accelerates, and an exit is shorter than its entrance.
+     - Nothing overshoots or bounces. Under reduced motion every duration is zero, and every state still
+       changes; the figure stands still.
+     - A drawing of the editor does not write by itself. A page that types its own words was tried
+       on this cover and removed, because it reads as an editor that writes for the writer, which
+       Phereclus is not. The page in a drawing is shown written.
+
+  3. Two themes. Light and dark are one page, with paper and ink exchanged.
+     - The dark page keeps the offices of the names of the package. The package now holds that document:
+       a near-black paper with no hue, an ink that stops short of white and has no hue, the accent `--red-reverse`, and a
+       stronger shade. The cover still mixes its own steps from the tuning, near those of the package,
+       so a tuning does not wait on a rebuild.
+
+  THE FRAME OF THE WINDOW, FOR THE DAY THE DEFAULT IS DROPPED
+
+  - The window is drawn in the inset frame, which the product uses on macOS. Elsewhere the product keeps
+    the frame of the system.
+  - The title bar is hidden and the content runs to the top edge. The lights of the system stand inset,
+    centred on the row of tabs, so that the lights and the tabs read as one row. The sidebar runs up
+    under the lights and takes the material of the system, so that what lies behind the window shows
+    through it, blurred. The row of tabs is the region that drags the window. The title of the window is
+    not drawn, because the tab already names the page.
+  - The lights belong to the system. They never take the palette of the page. In an inactive window they turn grey, as the system draws them.
+  - The corner, the shade, and the size of the window belong to the system as well. They are written as
+    lengths of the system in one block of the tuning and are not derived from the scale of the package.
+  - The values of that block are taken from the standard metrics of macOS. Each is to be checked against
+    a capture of the product window before a frame of our own is built.
+
+  HOW THIS FILE IS KEPT
+
+  - The values a person tunes stand in the block "The tuning" at the head of the style, and nowhere else.
+  - A tuning changes values and leaves the charter and the opening comment of each section as they are.
+    A comment is rewritten only when a principle changes, and then the charter changes first.
+  - A tuning that leaves a principle is still made. It is marked by a comment on the declaration that
+    leaves it, which names the principle, states what was done instead, and states what the principle
+    would have given, and it is entered in the record below with the word "departs".
+  - A color is a name of the package, except the colors of the system in the block of the window. A
+    length is a step of the package, except the lengths of the system in the same block. No length is
+    written in rem, and no room is written in a unit of the window.
+  - The words on the cover are few. A new sentence is added to the page only when it states a principle
+    in one line; anything longer belongs in a comment.
+
+  RECORD OF TUNINGS
+
+  Each tuning adds one line, newest last: the date, the tokens or the sections it changed, the principle
+  they serve, and the word "departs" when it leaves one.
+  2026-11-24  The cover is drawn.
+  2026-11-24  --orbit-levels-open loses its outermost level, so that the figure stays clear of its caption
+              (immersion). The inactive lights mix their grey from the ink, so that they stay dim in the
+              dark theme (two themes).
+  2026-11-24  The default frame and the choice of frame are removed; the window is drawn in the inset
+              frame alone, and --light-inset takes the inset of that frame. --dark-paper, --dark-ink,
+              --dark-accent, and --dark-shade are added, and the dark names of the cover are mixed from
+              them, so that the dark cover does not glare (two themes, departs).
+  2026-11-24  The mode of focus is removed: --motion-yield and --yield-ink, the withdrawal of the frame
+              while the page is written, and the showing of the first principle (immersion).
+  2026-11-24  A row of a page in the sidebar follows the list row of the editor: the file at rest, the
+              disclosure under the pointer only where the row holds pages, and the mark of the menu at
+              the end. A depth steps in by the icon box and its gap (immersion).
+  2026-11-24  The sidebar holds one notebook, as the editor's does: the group Table of contents, the
+              notebook Sketchbook at its head, and its pages. The foot names the workspace and holds the
+              group that opens its directory (immersion).
+  2026-11-24  The page in the window no longer types itself: --type-key, --type-key-tex, --write-rest,
+              --write-hold, and --caret-blink are removed with the caret, the source of the formula,
+              and the script of the writing, and --motion-rise, which only the formula took. The page
+              is drawn written (motion).
+  2026-11-24  The title of the notebook replaces the label Table of contents and the row of the
+              notebook. Beside it stand New page, always drawn, and the menu of the notebook, drawn
+              under the pointer. The button of Open in carries the picture of Finder; --finder-dark,
+              --finder-light, and --finder-line are added (immersion, departs).
+  2026-11-24  The formulas are not spoken. The menu of the combined component had turned speech back
+              on, and its worker then failed to load sre/speech-worker.js (immersion).
+  2026-11-24  The package now holds the softened dark document and allows a switch on an application.
+              The cover still mixes its own dark steps from the tuning, and it does not store the choice
+              (two themes).
+  2026-11-24  --dark-paper and --dark-ink lose their hue. The three channels of each are equal, and the
+              lightness is the lightness the warm pair had (two themes).
+-->
+<link rel="stylesheet" href="../../node_modules/phereclus/dist/style.css">
+<style>
+/* The tuning.
+
+   Every value of the cover that a person may tune, named by its office. The later sections take these
+   names and write no value of their own. */
+
+:root {
+  /* Motion. The durations, chosen by the distance a change covers. */
+  --motion-ink: 140ms;
+  --motion-move: 260ms;
+  --motion-travel: 440ms;
+
+  /* Motion. The share of its entrance that an exit takes. */
+  --motion-exit-share: 0.6;
+
+  /* Motion. The curves. None of them overshoots. */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* The cover. Its insets, the width of the column of words, the room between the columns, and the
+     width below which the columns stand one above the other, a number of body steps. */
+  --cover-pad-block: var(--sp-6);
+  --cover-pad-inline: var(--sp-8);
+  --cover-text: calc(24 * var(--scale-body));
+  --cover-gap: var(--sp-8);
+  --cover-narrow: 72;
+
+  /* The cover. The size and the leading of the title. */
+  --cover-title: calc(1.6 * var(--scale-heading));
+  --cover-title-leading: 1.02;
+
+  /* The figure. The height of its plate, the reach over which it fades into the page, the time of one
+     turn of the moving state, the length of its trail, and the levels of the energy drawn, below and
+     above the separatrix. The orbit of the moving state is the one marked. */
+  --plate-height: calc(12 * var(--scale-body));
+  --plate-reach: calc(44 * var(--scale-body));
+  --orbit-period: 7200ms;
+  --orbit-trail: 1100ms;
+  --orbit-levels-closed: -0.7, -0.35, 0, 0.35, 0.7;
+  --orbit-levels-open: 1.6, 2.6;
+  --orbit-marked: 0.35;
+
+  /* The window. The lengths of the system: the size Electron opens a window at, its corner, and the
+     lights, with their inset from the edge. They are lengths of macOS and not steps of the package. */
+  --window-width: 800px;
+  --window-height: 600px;
+  --window-radius: 16px;
+  --light-size: 12px;
+  --light-gap: 8px;
+  --light-inset: 18px;
+
+  /* The window. The width of the sidebar inside it, a number of body steps. */
+  --window-sidebar: calc(13 * var(--scale-body));
+
+  /* The window. The colors of the lights, which are the system's. */
+  /* Departs from the spec. A color is a name of the package, and a literal is written only when the user
+     has given it. These are the colors macOS gives its lights, written as literals because they belong to
+     the system and not to the palette. Inside the spec they would take names, and they would no longer be
+     the lights of the system. */
+  --light-close: #ff5f57;
+  --light-close-edge: #e2463f;
+  --light-close-glyph: #4d0000;
+  --light-minimize: #febc2e;
+  --light-minimize-edge: #e1a116;
+  --light-minimize-glyph: #995700;
+  --light-zoom: #28c840;
+  --light-zoom-edge: #1aab29;
+  --light-zoom-glyph: #006500;
+
+  /* The window. The colors of the picture of Finder, which are the application's. */
+  /* Departs from the spec. A color is a name of the package. These colors belong to the picture of an
+     application, which the product shows as the system gives it, so the drawing that stands in for it
+     takes them as literals. Inside the spec the picture would take names, and it would no longer read
+     as Finder. */
+  --finder-dark: #1e8ef5;
+  --finder-light: #d7ecfd;
+  --finder-line: #10304f;
+
+  /* Two themes. The dark theme: its paper, its ink, its accent, and the ink of its shade. The names of
+     the dark cover are mixed from these. */
+  /* Departs from the spec. A color is a name of the package. The package now holds the softened paper,
+     the softened ink, and --red-reverse. The cover still names its own four, so a tuning does not wait
+     on a rebuild of the package. Inside the spec the cover would use the names and would not repeat them. */
+  --dark-paper: #1b1b1b;
+  --dark-ink: #e1e1e1;
+  --dark-accent: #d65a52;
+  --dark-shade: #000000;
+}
+
+/* Motion. Reduced motion.
+
+   Every duration is zero, and every state still changes. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-ink: 0ms;
+    --motion-move: 0ms;
+    --motion-travel: 0ms;
+  }
+}
+
+/* The document.
+
+   The cover fills the document. In the narrow band the columns stand one above the other and the
+   document scrolls. */
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: auto;
+}
+
+/* Two themes. The cover.
+
+   The cover is the region that carries the class of the theme. It sets its color and its ground again
+   from the names. Its grid holds the top line, the column of words beside the window, and the
+   principles along the foot. */
+
+.cover {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cover-text) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  column-gap: var(--cover-gap);
+  row-gap: var(--sp-6);
+  box-sizing: border-box;
+  min-height: 100%;
+  height: 100%;
+  padding: var(--cover-pad-block) var(--cover-pad-inline);
+  overflow: hidden;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  font-family: var(--scale-family);
+}
+
+/* Two themes. The dark names of the cover.
+
+   Each name keeps the office it has in the package. Its value is mixed from the paper, the ink, and the
+   accent of the tuning, at shares a little short of the package's, so that the steps between the inks
+   stay as they are and the whole page is quieter. */
+
+/* Departs from the spec. The package now holds the dark names, steps of the softened ink. Here the cover
+   mixes its own shares from the tuning, near those steps and not the same. Inside the spec the cover
+   would take the dark names unchanged. */
+.cover.dark {
+  --color-bg-primary: var(--dark-paper);
+  --color-bg-pale: color-mix(in srgb, var(--dark-ink) 4%, var(--dark-paper));
+  --color-bg-secondary: color-mix(in srgb, var(--dark-ink) 7%, var(--dark-paper));
+  --color-text-emph: color-mix(in srgb, var(--dark-ink) 94%, transparent);
+  --color-text-primary: color-mix(in srgb, var(--dark-ink) 80%, transparent);
+  --color-text-secondary: color-mix(in srgb, var(--dark-ink) 52%, transparent);
+  --color-text-tertiary: color-mix(in srgb, var(--dark-ink) 38%, transparent);
+  --color-text-negative: color-mix(in srgb, var(--dark-ink) 26%, transparent);
+  --color-border-primary: color-mix(in srgb, var(--dark-ink) 10%, transparent);
+  --color-border-darken: color-mix(in srgb, var(--dark-ink) 16%, transparent);
+  --color-shadow: color-mix(in srgb, var(--dark-shade) 40%, transparent);
+  --color-accent: var(--dark-accent);
+  --color-accent-1: color-mix(in srgb, var(--dark-accent) 62%, transparent);
+  --color-accent-2: color-mix(in srgb, var(--dark-accent) 46%, transparent);
+  --color-accent-3: color-mix(in srgb, var(--dark-accent) 24%, transparent);
+  --color-accent-4: color-mix(in srgb, var(--dark-accent) 20%, transparent);
+}
+
+.cover > :not(.figure) {
+  position: relative;
+  z-index: 1;
+}
+
+.cover[data-view="narrow"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto auto;
+  height: auto;
+}
+
+.cover ::selection {
+  background: var(--color-accent-3);
+}
+
+/* The top line.
+
+   The house at the head of the cover and, at the other end, the number of the sketch and the switch.
+   It is set as the house of a cover is set, small and spaced, so that the title below is the only large
+   matter. */
+
+.coverTop {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.house {
+  margin: 0;
+  color: var(--color-text-emph);
+  font-size: var(--scale-body);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.16em;
+}
+
+.edition {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--color-text-tertiary);
+  font-family: var(--control-family);
+  font-size: var(--control-text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The icons.
+
+   An icon takes the square the package gives it, in the cap unit of the text it stands in. */
+
+/* Departs from the spec. The spec draws an icon with the Icon component, which gives it a stroke equal to
+   the stem of its text. This page is plain HTML and draws the Lucide paths inline, with a fixed stroke.
+   Inside the spec, each icon would be the Icon component. */
+.icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Two themes. The switch.
+
+   A control of the medium size. Its two marks turn and change places by the move step, inside the
+   exchange of the whole cover. */
+
+.switch {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-medium);
+  height: var(--control-height-medium);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  background: transparent;
+  font-size: var(--control-text-medium);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.switch:hover,
+.switch:focus-visible,
+.cover[data-preview="theme"] .switch {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.marks {
+  display: grid;
+}
+
+.marks > .icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--motion-move) var(--ease-enter),
+    transform var(--motion-move) var(--ease-enter);
+}
+
+.cover:not(.dark) .marks > .toLight,
+.cover.dark .marks > .toDark {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+/* Immersion. The column of words.
+
+   The title in the full ink, which is the one matter of the cover at that strength, the deck in the
+   italic, and, at the foot of the column, the plate of the figure with its caption. */
+
+.words {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  grid-row: 2;
+  min-height: 0;
+}
+
+/* Departs from the spec. A size of text is a step of the scale. The title of a cover takes a size of its
+   own, as the cover on the Theme page does, because it is seen as an object and not read. Inside the
+   spec, the title would take the heading step. */
+.title {
+  margin: 0;
+  color: var(--color-text-emph);
+  font-size: var(--cover-title);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: var(--cover-title-leading);
+}
+
+.title em {
+  display: block;
+  font-family: var(--font-serif-italic);
+  font-style: italic;
+}
+
+.deck {
+  margin: var(--sp-5) 0 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-subheading);
+  font-style: italic;
+  line-height: var(--scale-subheading-line-height);
+  text-wrap: balance;
+}
+
+.plate {
+  flex: none;
+  height: var(--plate-height);
+  margin-top: auto;
+}
+
+.cover[data-view="narrow"] .plate {
+  margin-top: var(--sp-7);
+}
+
+.plate + .caption {
+  margin-top: var(--sp-5);
+}
+
+.caption {
+  margin: var(--sp-3) 0 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-box-text);
+  font-style: italic;
+  line-height: var(--scale-box-text-line-height);
+}
+
+.caption mjx-container {
+  font-style: normal;
+}
+
+/* Immersion and Motion. The figure.
+
+   The phase plane is drawn over the whole cover and fades into the page at the reach from the plate, so
+   that it rises from behind the words and does not reach the window. The script draws it from the names
+   of the page, and draws it again when the theme is exchanged. */
+
+.figure {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle at var(--plate-x, 20%) var(--plate-y, 70%),
+    black 0,
+    black calc(var(--plate-reach) * 0.3),
+    transparent var(--plate-reach)
+  );
+}
+
+/* The stage.
+
+   The stage holds the window and the line beneath it. The window keeps its own size and is scaled as a
+   whole to the room the stage gives, so that every length of the system inside it keeps its proportion. */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  grid-column: 2;
+  grid-row: 2;
+  gap: var(--sp-4);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.cover[data-view="narrow"] .stage {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.fitBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.cover[data-view="narrow"] .fitBox {
+  flex: none;
+  aspect-ratio: 4 / 3;
+}
+
+.fit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--window-width);
+  height: var(--window-height);
+  transform: translate(-50%, -50%) scale(var(--fit, 1));
+}
+
+.stageLine {
+  width: calc(var(--window-width) * var(--fit, 1));
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.stageLine .caption {
+  margin: 0;
+}
+
+/* The principles.
+
+   Three columns along the foot of the cover, each a numeral in the accent, a name in small capitals, and
+   one sentence. Under the pointer the second marks the moving state, and the third lights the switch. */
+
+.principles {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--cover-gap);
+  margin: 0;
+  padding: var(--sp-4) 0 0;
+  border-top: 1px solid var(--color-border-primary);
+  list-style: none;
+}
+
+.cover[data-view="narrow"] .principles {
+  grid-row: 4;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--sp-5);
+}
+
+.principle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3);
+  cursor: default;
+}
+
+.numeral {
+  color: var(--color-accent);
+  font-size: var(--scale-body);
+  font-variant-caps: small-caps;
+  line-height: var(--scale-body-line-height);
+}
+
+.principleName {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--scale-body);
+  font-variant-caps: small-caps;
+  letter-spacing: 0.06em;
+  line-height: var(--scale-body-line-height);
+  transition: color var(--motion-ink) linear;
+}
+
+.principle:hover .principleName,
+.principle:focus-visible .principleName {
+  color: var(--color-text-emph);
+}
+
+.principleLine {
+  grid-column: 2;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--scale-subheading);
+  line-height: var(--scale-subheading-line-height);
+  text-wrap: pretty;
+}
+
+/* The window. Its body.
+
+   The window is a drawing of a window of macOS at the size Electron opens it. Its corner and its shade
+   are the system's. The ground of the window is left open where the sidebar is, so that the material of
+   the sidebar shows what lies behind the window. An inactive window casts a lighter shade. */
+
+/* Departs from the spec. The spec has one corner, the corner of a control, and a shade only for a menu.
+   The corner and the shade of a window are the system's, written here as lengths of the system. Inside
+   the spec, the window would take the corner of a control and the shade of a menu, and it would no
+   longer read as a window of macOS. */
+.win {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--window-radius);
+  color: var(--color-text-primary);
+  font-family: var(--control-family);
+  box-shadow:
+    0 0 0 0.5px var(--color-border-darken),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-text-emph) 6%, transparent),
+    0 var(--sp-1) var(--sp-4) var(--color-shadow),
+    0 var(--sp-6) var(--sp-9) var(--color-shadow);
+  transition: box-shadow var(--motion-move) linear;
+}
+
+.win:not([data-active]) {
+  box-shadow:
+    0 0 0 0.5px var(--color-border-primary),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-text-emph) 6%, transparent),
+    0 var(--sp-1) var(--sp-3) var(--color-shadow);
+}
+
+/* The window. The lights.
+
+   The three lights of the system, at the head of the sidebar and centred on the row of tabs. Under the
+   pointer each shows its glyph, and an inactive window draws them grey. */
+
+.lights {
+  position: absolute;
+  top: calc((var(--control-height-medium) + 2 * var(--sp-2) + 1px - var(--light-size)) / 2);
+  left: var(--light-inset);
+  z-index: 3;
+  display: flex;
+  gap: var(--light-gap);
+}
+
+.light {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--light-size);
+  height: var(--light-size);
+  border: 0.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--fill);
+  transition:
+    background-color var(--motion-ink) linear,
+    border-color var(--motion-ink) linear;
+}
+
+.light svg {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--motion-ink) linear;
+}
+
+.lights:hover .light svg {
+  opacity: 1;
+}
+
+.light.close {
+  --fill: var(--light-close);
+  --edge: var(--light-close-edge);
+  color: var(--light-close-glyph);
+}
+
+.light.minimize {
+  --fill: var(--light-minimize);
+  --edge: var(--light-minimize-edge);
+  color: var(--light-minimize-glyph);
+}
+
+.light.zoom {
+  --fill: var(--light-zoom);
+  --edge: var(--light-zoom-edge);
+  color: var(--light-zoom-glyph);
+}
+
+.win:not([data-active]) .lights:not(:hover) .light {
+  --fill: color-mix(in srgb, var(--color-text-emph) 16%, var(--color-bg-primary));
+  --edge: color-mix(in srgb, var(--color-text-emph) 24%, var(--color-bg-primary));
+}
+
+/* The window. The body of the editor.
+
+   The sidebar and the lectern, as the editor draws them. The sidebar takes the material of the system,
+   which shows what lies behind the window blurred, and it leaves a row at its head for the lights.
+   Beneath Home and Settings it holds the table of contents of the one notebook the window is in: the
+   title of the notebook as its head, then its pages. */
+
+.winBody {
+  display: grid;
+  grid-template-columns: var(--window-sidebar) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.winSidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: calc(var(--control-height-medium) + 2 * var(--sp-2) + 1px) var(--sp-2) var(--sp-2);
+  border-right: 1px solid var(--color-border-primary);
+  background: color-mix(in srgb, var(--color-bg-pale) 62%, transparent);
+  backdrop-filter: blur(28px) saturate(1.6);
+  transition: backdrop-filter var(--motion-move) linear;
+}
+
+.win:not([data-active]) .winSidebar {
+  backdrop-filter: blur(28px) saturate(0.8);
+}
+
+.lectern {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-bg-primary);
+}
+
+/* The window. A row of the sidebar.
+
+   A row takes the medium control. The row of the open page carries the second ground, and a row under
+   the pointer the pale ground.
+
+   A row of a page follows the list row of the editor. At rest its icon box holds the file. Under the
+   pointer, a row that holds pages draws the disclosure in the same box, turned when the row is open, and
+   a row that holds none keeps the file. The mark of the menu stands at the end and is drawn only under
+   the pointer. Each depth steps in by the icon box and the gap after it, so a child's icon begins where
+   its parent's word begins. */
+
+.winRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.winRow {
+  display: flex;
+  align-items: center;
+  gap: var(--control-icon-gap-medium);
+  height: var(--control-height-medium);
+  padding-inline:
+    calc(var(--control-inset-medium) + var(--depth, 0) * (var(--icon-size) + var(--control-icon-gap-medium)))
+    var(--control-inset-medium);
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.winRow:hover {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-emph) 5%, transparent);
+}
+
+.winRow[aria-current="page"] {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-emph) 9%, transparent);
+}
+
+.rowWord {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.glyphs {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.glyphs > .icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--motion-ink) linear,
+    transform var(--motion-move) var(--ease-move);
+}
+
+.glyphs > .disclosure {
+  opacity: 0;
+}
+
+.winRow[data-children]:hover .glyphs > .given {
+  opacity: 0;
+}
+
+.winRow[data-children]:hover .glyphs > .disclosure {
+  opacity: 1;
+}
+
+.winRow[data-expanded] .disclosure {
+  transform: rotate(90deg);
+}
+
+.rowMore {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  transition: opacity var(--motion-ink) linear;
+}
+
+.winRow:hover .rowMore {
+  opacity: 1;
+}
+
+/* The window. The head of the table of contents.
+
+   The title of the notebook stands where the label of the group stood, so the notebook is the head of
+   its pages and not one of them. A press on the title opens the introduction of the notebook. At its end
+   stand two small controls: the one that adds a page at the root of the notebook, which is always drawn
+   and keeps the last place, and before it the menu of the notebook, which is drawn under the pointer as
+   the menu of a row is. */
+
+.tocHead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--control-height-medium);
+  margin: var(--sp-4) 0 var(--sp-1);
+  padding-inline: var(--control-inset-medium) var(--sp-1);
+}
+
+.tocTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: var(--control-text-medium);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  transition: color var(--motion-ink) linear;
+}
+
+.tocTitle:hover {
+  color: var(--color-text-emph);
+}
+
+.tocTools {
+  display: flex;
+  flex: none;
+  gap: var(--sp-1);
+}
+
+.tocMore {
+  opacity: 0;
+  transition:
+    opacity var(--motion-ink) linear,
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.tocHead:hover .tocMore,
+.tocHead:focus-within .tocMore {
+  opacity: 1;
+}
+
+/* The window. The foot of the sidebar.
+
+   As the editor draws it: the name of the workspace, and the group that opens the workspace directory
+   in the last choice, with the chevron that opens the menu of applications. The name takes the inset of
+   a row, so its word begins where a row's word box begins. */
+
+.winFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-top: auto;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--color-border-primary);
+}
+
+.workspaceName {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--control-inset-medium);
+  overflow: hidden;
+  color: var(--color-text-tertiary);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.openIn {
+  display: flex;
+  flex: none;
+  height: var(--control-height-small);
+  overflow: hidden;
+  border: 1px solid var(--color-border-darken);
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  font-size: var(--control-text-small);
+}
+
+.openInPart {
+  display: grid;
+  place-items: center;
+  padding-inline: calc(var(--control-inset-small) + var(--control-label-pad));
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.openInChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--control-icon-gap-small);
+}
+
+/* The picture of the application. The editor shows the picture the application names in its
+   Info.plist, read by the main process, at the size of an icon. This drawing stands in for the picture
+   of Finder, so that the place of the picture is not mistaken for a word alone. */
+
+.appMark {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.finderDark {
+  fill: var(--finder-dark);
+}
+
+.finderLight {
+  fill: var(--finder-light);
+}
+
+.finderLine {
+  fill: none;
+  stroke: var(--finder-line);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.openInPart + .openInPart {
+  padding-inline: var(--control-inset-small);
+  border-left: 1px solid var(--color-border-darken);
+}
+
+.openInPart:hover {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-emph) 5%, transparent);
+}
+
+/* The window. The row of tabs.
+
+   The back and forward controls, the one open tab, and at the end the switch of the theme and the actions
+   of the page. This row is the region that drags the window. */
+
+.winChrome {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+.iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-height-medium);
+  height: var(--control-height-medium);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  background: transparent;
+  font-size: var(--control-text-medium);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.iconButton:hover,
+.iconButton:focus-visible {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.iconButton.small {
+  width: var(--control-height-small);
+  height: var(--control-height-small);
+  font-size: var(--control-text-small);
+}
+
+.iconButton:disabled {
+  color: var(--color-text-negative);
+  background: transparent;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--control-icon-gap-medium);
+  height: var(--control-height-medium);
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-1) 0 var(--control-inset-medium);
+  border-radius: var(--radius);
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
+  font-size: var(--control-text-medium);
+  white-space: nowrap;
+}
+
+.tabClose {
+  display: grid;
+  place-items: center;
+  width: var(--control-height-small);
+  height: var(--control-height-small);
+  color: var(--color-text-tertiary);
+}
+
+.chromeEnd {
+  display: flex;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+/* Immersion. The page in the window.
+
+   The page of the editor at its own sizes: the path, the title, the deck, a paragraph, and the formula
+   set beneath it. The page is drawn written and still. */
+
+.winFolio {
+  min-height: 0;
+  padding: var(--article-pad);
+  overflow: hidden;
+}
+
+.winSheet {
+  max-width: var(--article-width);
+  margin-inline: auto;
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  line-height: var(--scale-body-line-height);
+}
+
+.winEyebrow {
+  margin: 0 0 var(--sp-3);
+  color: var(--color-text-secondary);
+  font-family: var(--control-family);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+}
+
+.winHeading {
+  margin: 0;
+  color: var(--color-text-emph);
+  font-size: var(--scale-heading);
+  font-weight: 400;
+  line-height: var(--scale-heading-line-height);
+}
+
+.winDeck {
+  margin: var(--sp-3) 0 var(--band);
+  color: var(--color-text-secondary);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-subheading);
+  font-style: italic;
+  line-height: var(--scale-subheading-line-height);
+}
+
+.winProse {
+  margin: 0;
+}
+
+/* Two themes and Motion. The exchange of the theme.
+
+   The browser holds a picture of the cover before the change, and the new cover grows over it in a
+   circle from the switch, by the travel step. The script draws the circle; the browser's own fade is
+   removed here. */
+
+/* The package allows an application to exchange the document for its dark names. The circle is that
+   exchange. The browser's own fade is removed above. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+</style>
+<script>
+  /* Immersion. The formulas.
+
+     MathJax sets the formulas in mathjax-bonum, the face the editor uses, from the copy under
+     node_modules. The combined component builds a menu, and that menu turns speech on from its own
+     settings, whatever this page has said. It then starts a worker that loads sre/speech-worker.js
+     from beside the component. That file is not there, and a page opened as a file cannot load a
+     script into that worker. The cover does not speak its formulas, so the menu's settings keep
+     speech off, and the page turns it off again before the first typesetting, in case a saved menu
+     has turned it on. */
+
+  window.MathJax = {
+    loader: { paths: { fonts: "../../node_modules/@mathjax" } },
+    tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+    output: { displayAlign: "center", linebreaks: { inline: false } },
+    options: {
+      enableMenu: false,
+      enableEnrichment: false,
+      enableSpeech: false,
+      enableBraille: false,
+      enableExplorer: false,
+      enableAssistiveMml: false,
+      menuOptions: {
+        settings: { enrich: false, speech: false, braille: false },
+      },
+    },
+    startup: {
+      pageReady() {
+        const mathDocument = MathJax.startup.document;
+        const settings = mathDocument.menu && mathDocument.menu.settings;
+        if (settings) {
+          settings.enrich = false;
+          settings.speech = false;
+          settings.braille = false;
+        }
+        mathDocument.options.enableEnrichment = false;
+        mathDocument.options.enableSpeech = false;
+        mathDocument.options.enableBraille = false;
+        mathDocument.options.enableExplorer = false;
+        return MathJax.startup.defaultPageReady();
+      },
+    },
+  };
+</script>
+<script defer src="../../node_modules/@mathjax/mathjax-bonum-font/tex-mml-chtml-mathjax-bonum.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+</svg>
+
+<main class="cover" data-cover data-view="wide">
+  <canvas class="figure" aria-hidden="true" data-figure></canvas>
+
+  <!-- The top line: the house, the number of the sketch, and the switch. -->
+  <header class="coverTop">
+    <p class="house">Phereclus</p>
+    <div class="edition">
+      <span>Sketch 0.1.1</span>
+      <!-- The package allows this switch. The cover does not store the choice, and it does not read the preference of the system, which an application may do. -->
+      <button class="switch" type="button" aria-label="Dark" aria-pressed="false" data-theme-switch>
+        <span class="marks"><svg class="icon toDark"><use href="#i-moon"/></svg><svg class="icon toLight"><use href="#i-sun"/></svg></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Immersion. The column of words, with the plate of the figure at its foot. -->
+  <section class="words">
+    <h1 class="title">Phereclus <em>Editor</em></h1>
+    <p class="deck">A room for writing mathematics and physics at length.</p>
+    <div class="plate" aria-hidden="true" data-plate></div>
+    <p class="caption">The phase plane of the pendulum, \(H = \tfrac12 p^2 - \cos q\). One state moves along its orbit by the equations of Hamilton.</p>
+  </section>
+
+  <!-- The stage: the window of the editor, in the inset frame. -->
+  <figure class="stage" data-stage>
+    <div class="fitBox" data-fit-box>
+      <div class="fit">
+        <div class="win" data-win data-active>
+          <div class="lights" aria-hidden="true">
+            <span class="light close"><svg viewBox="0 0 12 12"><path d="M3.9 3.9l4.2 4.2M8.1 3.9l-4.2 4.2" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span>
+            <span class="light minimize"><svg viewBox="0 0 12 12"><path d="M3.3 6h5.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span>
+            <span class="light zoom"><svg viewBox="0 0 12 12"><path d="M3.7 7.6V3.7h3.9zM8.3 4.4v3.9H4.4z" fill="currentColor"/></svg></span>
+          </div>
+
+          <div class="winBody">
+            <aside class="winSidebar">
+              <div>
+                <ul class="winRows">
+                  <li class="winRow"><svg class="icon"><use href="#i-home"/></svg>Home</li>
+                  <li class="winRow"><svg class="icon"><use href="#i-settings"/></svg>Settings</li>
+                </ul>
+                <div class="tocHead">
+                  <span class="tocTitle">Sketchbook</span>
+                  <span class="tocTools">
+                    <button class="iconButton small tocMore" type="button" aria-label="Notebook actions"><svg class="icon"><use href="#i-more"/></svg></button>
+                    <button class="iconButton small" type="button" aria-label="New page"><svg class="icon"><use href="#i-plus"/></svg></button>
+                  </span>
+                </div>
+                <ul class="winRows">
+                  <li class="winRow" aria-current="page"><span class="glyphs"><svg class="icon given"><use href="#i-file"/></svg></span><span class="rowWord">Hello, world</span><span class="rowMore"><svg class="icon"><use href="#i-more"/></svg></span></li>
+                  <li class="winRow"><span class="glyphs"><svg class="icon given"><use href="#i-file"/></svg></span><span class="rowWord">Margins</span><span class="rowMore"><svg class="icon"><use href="#i-more"/></svg></span></li>
+                  <li class="winRow" data-children data-expanded><span class="glyphs"><svg class="icon given"><use href="#i-file"/></svg><svg class="icon disclosure"><use href="#i-forward"/></svg></span><span class="rowWord">Studies</span><span class="rowMore"><svg class="icon"><use href="#i-more"/></svg></span></li>
+                  <li class="winRow" style="--depth: 1"><span class="glyphs"><svg class="icon given"><use href="#i-file"/></svg></span><span class="rowWord">Phase plane</span><span class="rowMore"><svg class="icon"><use href="#i-more"/></svg></span></li>
+                  <li class="winRow" data-children><span class="glyphs"><svg class="icon given"><use href="#i-file"/></svg><svg class="icon disclosure"><use href="#i-forward"/></svg></span><span class="rowWord">Drafts</span><span class="rowMore"><svg class="icon"><use href="#i-more"/></svg></span></li>
+                </ul>
+              </div>
+              <div class="winFoot">
+                <span class="workspaceName">Mechanics</span>
+                <span class="openIn">
+                  <span class="openInPart"><span class="openInChoice"><svg class="appMark" viewBox="0 0 16 16" aria-hidden="true"><clipPath id="finder-clip"><rect x="1" y="1" width="14" height="14" rx="3.4"/></clipPath><g clip-path="url(#finder-clip)"><rect class="finderDark" x="0" y="0" width="16" height="16"/><path class="finderLight" d="M8.6 0H16V16H7.4C7.1 14.2 7 12.6 7.1 11H8.4C8.2 8.4 8.2 5.6 8.6 0Z"/></g><path class="finderLine" d="M5.4 5.2v1.6M10.6 5.2v1.6M4.2 10.2c2.4 1.5 5.2 1.5 7.6 0"/></svg>Finder</span></span>
+                  <span class="openInPart"><svg class="icon"><use href="#i-down"/></svg></span>
+                </span>
+              </div>
+            </aside>
+
+            <div class="lectern">
+              <header class="winChrome">
+                <button class="iconButton" type="button" aria-label="Back" disabled><svg class="icon"><use href="#i-back"/></svg></button>
+                <button class="iconButton" type="button" aria-label="Forward" disabled><svg class="icon"><use href="#i-forward"/></svg></button>
+                <span class="tab">Hello, world<span class="tabClose"><svg class="icon"><use href="#i-close"/></svg></span></span>
+                <span class="chromeEnd">
+                  <button class="iconButton" type="button" aria-label="Dark" data-theme-switch>
+                    <span class="marks"><svg class="icon toDark"><use href="#i-moon"/></svg><svg class="icon toLight"><use href="#i-sun"/></svg></span>
+                  </button>
+                  <button class="iconButton" type="button" aria-label="Page actions"><svg class="icon"><use href="#i-more"/></svg></button>
+                </span>
+              </header>
+
+              <div class="winFolio">
+                <article class="winSheet">
+                  <p class="winEyebrow">Sketchbook</p>
+                  <h2 class="winHeading">Hello, world</h2>
+                  <p class="winDeck">The first page of a new notebook.</p>
+                  <p class="winProse">Of all the identities of analysis, the one of Euler joins its five constants:</p>
+                  <div class="formula">\[e^{i\pi} + 1 = 0.\]</div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <figcaption class="stageLine">
+      <p class="caption">The window, at the size Electron opens it.</p>
+    </figcaption>
+  </figure>
+
+  <!-- The principles, each in one sentence. -->
+  <ol class="principles">
+    <li class="principle">
+      <span class="numeral">i</span>
+      <p class="principleName">Immersion</p>
+      <p class="principleLine">The page holds the eye; the tools wait at its edges.</p>
+    </li>
+    <li class="principle" tabindex="0" data-preview="orbit">
+      <span class="numeral">ii</span>
+      <p class="principleName">Motion</p>
+      <p class="principleLine">Every change moves from where it began.</p>
+    </li>
+    <li class="principle" tabindex="0" data-preview="theme">
+      <span class="numeral">iii</span>
+      <p class="principleName">Two themes</p>
+      <p class="principleLine">Light and dark are one page, with paper and ink exchanged.</p>
+    </li>
+  </ol>
+</main>
+
+<script>
+/* The behaviour of the cover.
+
+   Each section names the principle it serves. The durations, the curves, and the lengths are read from
+   the tuning at the head of the style, so that a tuning there reaches the script as well. */
+
+/* Motion. The tokens. */
+
+const root = document.documentElement;
+const cover = document.querySelector("[data-cover]");
+const win = document.querySelector("[data-win]");
+
+function token(name) {
+  return getComputedStyle(root).getPropertyValue(name).trim();
+}
+
+function duration(name) {
+  const value = token(name);
+  if (value.endsWith("ms")) return parseFloat(value);
+  if (value.endsWith("s")) return parseFloat(value) * 1000;
+  return parseFloat(value) || 0;
+}
+
+function numbers(name) {
+  return token(name).split(",").map(Number);
+}
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Immersion and Motion. The figure.
+
+   The phase plane of the pendulum, for which the energy is \(H = \tfrac12 p^2 - \cos q\). The levels
+   below the separatrix are closed orbits about the stable rest, the separatrix joins the unstable rests,
+   and the levels above it are the turning motions. One state moves along the marked orbit by the
+   equations of Hamilton, \(\dot q = p\) and \(\dot p = -\sin q\), integrated by the method of Runge and
+   Kutta, so that it is fast at the foot of its swing and slow at the turn. Its time is scaled so that one
+   turn takes the period of the tuning. The lines take the rules of the page, and only the marked orbit
+   and the state take the accent. */
+
+const figure = (() => {
+  const canvas = document.querySelector("[data-figure]");
+  const plate = document.querySelector("[data-plate]");
+  const context = canvas.getContext("2d");
+  const probe = document.createElement("span");
+  probe.style.display = "none";
+  cover.append(probe);
+
+  let ink = {};
+  let frame = { x: 0, y: 0, unit: 1, width: 0, height: 0 };
+  let state = { q: 0, p: 0 };
+  let trail = [];
+  let emphasis = 0;
+  let wanted = 0;
+  let last = 0;
+  let scale = 1;
+
+  function color(name) {
+    probe.style.color = `var(${name})`;
+    return getComputedStyle(probe).color;
+  }
+
+  function agm(a, b) {
+    for (let i = 0; i < 12; i++) [a, b] = [(a + b) / 2, Math.sqrt(a * b)];
+    return a;
+  }
+
+  function period(level) {
+    const k = Math.sin(Math.acos(-level) / 2);
+    return (4 * Math.PI) / (2 * agm(1, Math.sqrt(1 - k * k)));
+  }
+
+  function rest() {
+    const level = Number(token("--orbit-marked"));
+    state = { q: 0, p: Math.sqrt(2 * (level + 1)) };
+    trail = [];
+    scale = period(level) / duration("--orbit-period");
+  }
+
+  function layout() {
+    const ratio = devicePixelRatio || 1;
+    const box = cover.getBoundingClientRect();
+    canvas.width = Math.round(box.width * ratio);
+    canvas.height = Math.round(box.height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const plateBox = plate.getBoundingClientRect();
+    frame = {
+      x: plateBox.left - box.left + plateBox.width / 2,
+      y: plateBox.top - box.top + plateBox.height / 2,
+      unit: plateBox.height / 5,
+      width: box.width,
+      height: box.height,
+    };
+    cover.style.setProperty("--plate-x", `${frame.x}px`);
+    cover.style.setProperty("--plate-y", `${frame.y}px`);
+    paint();
+  }
+
+  function point(q, p) {
+    return [frame.x + q * frame.unit, frame.y - p * frame.unit];
+  }
+
+  function stroke(points, style, width, alpha) {
+    context.beginPath();
+    points.forEach(([x, y], i) => (i ? context.lineTo(x, y) : context.moveTo(x, y)));
+    context.strokeStyle = style;
+    context.lineWidth = width;
+    context.globalAlpha = alpha;
+    context.stroke();
+    context.globalAlpha = 1;
+  }
+
+  function closed(level, centre) {
+    const reach = Math.acos(-level);
+    const upper = [];
+    const lower = [];
+    for (let i = 0; i <= 96; i++) {
+      const q = reach * Math.sin(-Math.PI / 2 + (Math.PI * i) / 96);
+      const p = Math.sqrt(Math.max(0, 2 * (level + Math.cos(q))));
+      upper.push(point(centre + q, p));
+      lower.unshift(point(centre + q, -p));
+    }
+    return upper.concat(lower, [upper[0]]);
+  }
+
+  function open(level, sign) {
+    const from = -frame.x / frame.unit - 1;
+    const to = (frame.width - frame.x) / frame.unit + 1;
+    const points = [];
+    for (let q = from; q <= to; q += 0.04) {
+      points.push(point(q, sign * Math.sqrt(Math.max(0, 2 * (level + Math.cos(q))))));
+    }
+    return points;
+  }
+
+  function paint() {
+    ink = {
+      line: color("--color-border-darken"),
+      separatrix: color("--color-text-tertiary"),
+      orbit: color("--color-accent-2"),
+      accent: color("--color-accent"),
+      rest: color("--color-text-secondary"),
+    };
+    draw();
+  }
+
+  function draw() {
+    context.clearRect(0, 0, frame.width, frame.height);
+    const quiet = 1 - 0.6 * emphasis;
+    const first = Math.floor((-frame.x / frame.unit - Math.PI) / (2 * Math.PI));
+    const final = Math.ceil(((frame.width - frame.x) / frame.unit + Math.PI) / (2 * Math.PI));
+    const marked = Number(token("--orbit-marked"));
+
+    for (let k = first; k <= final; k++) {
+      for (const level of numbers("--orbit-levels-closed")) {
+        if (k === 0 && level === marked) continue;
+        stroke(closed(level, 2 * Math.PI * k), ink.line, 1, quiet);
+      }
+    }
+    for (const level of numbers("--orbit-levels-open")) {
+      stroke(open(level, 1), ink.line, 1, quiet);
+      stroke(open(level, -1), ink.line, 1, quiet);
+    }
+    stroke(open(1, 1), ink.separatrix, 1, quiet);
+    stroke(open(1, -1), ink.separatrix, 1, quiet);
+
+    for (let k = first; k <= final; k++) {
+      const [cx, cy] = point(2 * Math.PI * k, 0);
+      context.globalAlpha = quiet;
+      context.fillStyle = ink.rest;
+      context.beginPath();
+      context.arc(cx, cy, 1.75, 0, 2 * Math.PI);
+      context.fill();
+      const [sx, sy] = point(2 * Math.PI * k + Math.PI, 0);
+      context.beginPath();
+      context.arc(sx, sy, 2.5, 0, 2 * Math.PI);
+      context.strokeStyle = ink.separatrix;
+      context.lineWidth = 1;
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+
+    stroke(closed(marked, 0), ink.orbit, 1 + 0.75 * emphasis, 1);
+
+    const now = performance.now();
+    const length = duration("--orbit-trail") * (1 + emphasis);
+    for (let i = 1; i < trail.length; i++) {
+      const age = (now - trail[i].t) / length;
+      stroke([point(trail[i - 1].q, trail[i - 1].p), point(trail[i].q, trail[i].p)], ink.accent, 2, Math.max(0, 1 - age));
+    }
+    const [x, y] = point(state.q, state.p);
+    context.fillStyle = ink.accent;
+    context.beginPath();
+    context.arc(x, y, 3.5 + emphasis, 0, 2 * Math.PI);
+    context.fill();
+  }
+
+  function step(h) {
+    const f = (q, p) => [p, -Math.sin(q)];
+    const { q, p } = state;
+    const [a1, b1] = f(q, p);
+    const [a2, b2] = f(q + (h / 2) * a1, p + (h / 2) * b1);
+    const [a3, b3] = f(q + (h / 2) * a2, p + (h / 2) * b2);
+    const [a4, b4] = f(q + h * a3, p + h * b3);
+    state = { q: q + (h / 6) * (a1 + 2 * a2 + 2 * a3 + a4), p: p + (h / 6) * (b1 + 2 * b2 + 2 * b3 + b4) };
+  }
+
+  function tick(now) {
+    const elapsed = last ? Math.min(64, now - last) : 0;
+    last = now;
+    if (reduced.matches) {
+      emphasis = wanted;
+      trail = [];
+    } else {
+      emphasis += (wanted - emphasis) * Math.min(1, elapsed / Math.max(1, duration("--motion-move")));
+      for (let i = 0; i < 4; i++) step((elapsed * scale) / 4);
+      trail.push({ q: state.q, p: state.p, t: now });
+      const length = duration("--orbit-trail") * 2;
+      while (trail.length && now - trail[0].t > length) trail.shift();
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  rest();
+  requestAnimationFrame(tick);
+
+  return {
+    layout,
+    paint,
+    emphasise(on) {
+      wanted = on ? 1 : 0;
+    },
+  };
+})();
+
+/* Two themes. The switch.
+
+   The new cover grows over the picture of the old one, in a circle from the switch that was pressed.
+   The figure is drawn again inside the change, so that the picture of the new cover holds it. */
+
+/* The package allows the class dark on the document, a switch, a stored choice, and the preference of
+   the system. Here the class is set on the cover, which holds the whole page, and a switch exchanges it.
+   The choice is not stored and the system preference is not read. Inside the spec an application would
+   store the choice and could follow the system. */
+const switches = document.querySelectorAll("[data-theme-switch]");
+
+function setTheme(dark) {
+  cover.classList.toggle("dark", dark);
+  for (const button of switches) {
+    button.setAttribute("aria-pressed", String(dark));
+    button.setAttribute("aria-label", dark ? "Light" : "Dark");
+  }
+  figure.paint();
+}
+
+for (const button of switches) {
+  button.addEventListener("click", () => {
+    const next = !cover.classList.contains("dark");
+    const travel = duration("--motion-travel");
+    if (!document.startViewTransition || travel === 0) {
+      setTheme(next);
+      return;
+    }
+    const box = button.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const exchange = document.startViewTransition(() => setTheme(next));
+    exchange.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+        { duration: travel, easing: token("--ease-move"), pseudoElement: "::view-transition-new(root)" },
+      );
+    });
+  });
+}
+
+/* The window. Active and inactive.
+
+   A press inside the window makes it the active window, and a press elsewhere on the cover makes it
+   inactive, as the system does. */
+
+document.addEventListener("pointerdown", (event) => {
+  win.toggleAttribute("data-active", Boolean(event.target.closest("[data-win]")));
+});
+
+/* The band and the fit.
+
+   The cover is wide when it holds the column of words beside the window, and narrow when it does not; the
+   band is read from the cover's own box. The window is scaled as a whole to the room of the stage, and
+   never above its own size. */
+
+const fitBox = document.querySelector("[data-fit-box]");
+const stage = document.querySelector("[data-stage]");
+
+function measure() {
+  const body = parseFloat(token("--scale-body"));
+  cover.dataset.view = cover.clientWidth < Number(token("--cover-narrow")) * body ? "narrow" : "wide";
+  const width = parseFloat(token("--window-width"));
+  const height = parseFloat(token("--window-height"));
+  const fit = Math.min(1, fitBox.clientWidth / width, fitBox.clientHeight / height);
+  stage.style.setProperty("--fit", String(fit));
+  figure.layout();
+}
+
+new ResizeObserver(measure).observe(cover);
+document.fonts.ready.then(measure);
+
+/* The principles show themselves.
+
+   Under the pointer, or with the focus, the second principle marks the moving state, and the third
+   lights the switch. The first has no showing of its own on the cover. */
+
+for (const principle of document.querySelectorAll("[data-preview]")) {
+  const show = (on) => {
+    const kind = principle.dataset.preview;
+    if (kind === "orbit") figure.emphasise(on);
+    else if (on) cover.dataset.preview = kind;
+    else delete cover.dataset.preview;
+  };
+  principle.addEventListener("pointerenter", () => show(true));
+  principle.addEventListener("pointerleave", () => show(false));
+  principle.addEventListener("focus", () => show(true));
+  principle.addEventListener("blur", () => show(false));
+}
+</script>
+</body>
+</html>

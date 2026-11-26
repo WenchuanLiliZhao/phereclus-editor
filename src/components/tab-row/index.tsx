@@ -37,8 +37,9 @@ export function TabRow(props: {
                     <Button
                         type="button"
                         variant="ghost"
-                        size="medium"
+                        size="small"
                         aria-label="Close"
+                        className={styles.close}
                         startIcon={X as NonNullable<ButtonProps["startIcon"]>}
                         onClick={(event) => {
                             event.stopPropagation();

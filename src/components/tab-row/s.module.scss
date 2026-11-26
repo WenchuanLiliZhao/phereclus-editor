@@ -1,10 +1,13 @@
 /* Tab row.
 
    The row scrolls when the tabs do not fit. The window draws the edge
-   under the row. */
+   under the row. A tab takes the face of a control at the medium size. */
 
 .tabRow {
   display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sp-1);
   min-width: 0;
   overflow-x: auto;
 }
@@ -13,10 +16,16 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--control-icon-gap-medium);
   height: var(--control-height-medium);
-  padding-inline: var(--sp-3);
+  padding: 0 var(--sp-1) 0 var(--control-inset-medium);
+  border-radius: var(--radius);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
   color: var(--color-text-secondary);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
 
   &[aria-selected="true"] {
     background: var(--color-bg-secondary);
@@ -26,4 +35,18 @@
 
 .title {
   white-space: nowrap;
+}
+
+/* The close of a tab is the quietest mark on the tab, and takes the primary ink under the pointer. */
+
+.tab .close {
+  color: var(--color-text-tertiary);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.tab .close:hover,
+.tab .close:focus-visible {
+  color: var(--color-text-primary);
 }

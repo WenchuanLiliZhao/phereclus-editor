@@ -234,6 +234,7 @@ export type CreateWorkspaceResult =
  * and the function it returns removes the listener.
  * `onOpenWorkspaceRequest` reports the menu ask to open a folder, and the function it returns removes the listener.
  * `onOpenRecentRequest` reports a choice from Open Recent. The number is the place in `listRecent`. The function it returns removes the listener.
+ * `inset` is whether the frame is inset. The inset frame is the hidden title bar of macOS.
  * `readPresets` yields null when no workspace is open.
  * `refreshPresets` replaces a missing or out-of-date file, and asks before moving a changed file to the Trash.
  * `listNotebooks` yields an empty list when no workspace is open.
@@ -254,6 +255,8 @@ export type WorkspaceApi = {
   onNewWorkspaceRequest(listener: () => void): () => void;
   onOpenWorkspaceRequest(listener: () => void): () => void;
   onOpenRecentRequest(listener: (index: number) => void): () => void;
+  /** Whether the frame is inset. The inset frame is the hidden title bar of macOS. */
+  readonly inset: boolean;
   readPresets(): Promise<PresetReport | null>;
   refreshPresets(): Promise<RefreshPresetsResult>;
   listNotebooks(): Promise<readonly NotebookSummary[]>;

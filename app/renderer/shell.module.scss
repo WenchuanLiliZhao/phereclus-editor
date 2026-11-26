@@ -1,6 +1,6 @@
 .shell {
-  /* Departs from the spec. The inset of the frame is written in the body step. This inset takes a step of space. A rule inside the spec would set it from the body step. */
-  --frame-inset: var(--sp-5);
+  /* Departs from the spec. The inset of the frame is written in the body step. This inset is the second step of space and the inset of a row, so the rows of the sidebar stand one step of space from its edge, as in the sketch. A rule inside the spec would set it from the body step. */
+  --frame-inset: calc(var(--sp-2) + var(--control-inset-medium));
   display: flex;
   flex-direction: row;
   width: 100%;
@@ -39,7 +39,40 @@
 .row {
   display: flex;
   flex: none;
-  align-items: stretch;
+  align-items: center;
   min-width: 0;
+  padding: var(--sp-2);
+  gap: var(--sp-1);
   border-bottom: 1px solid var(--color-border-primary);
+}
+
+/* The tabs stand one step after back and forward, which draw no rule between them. */
+
+.row > [role="tablist"] {
+  margin-inline-start: var(--sp-2);
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* The controls at the end of the row take the secondary ink at rest and the primary under the pointer. */
+
+.end button {
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.end button:not(:disabled) {
+  color: var(--color-text-secondary);
+}
+
+.end button:not(:disabled):hover,
+.end button:not(:disabled):focus-visible,
+.end button[aria-expanded="true"] {
+  color: var(--color-text-primary);
 }

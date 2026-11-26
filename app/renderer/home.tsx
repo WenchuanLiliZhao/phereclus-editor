@@ -1,6 +1,7 @@
 /**
  * The notebooks of the open folder, and the asset directories beside them.
- * A cover opens a notebook. The button at the end of an asset opens that directory.
+ * A cover opens a notebook. Notebooks are opened, set, and removed from here.
+ * The button at the end of an asset opens that directory.
  */
 
 import type { JSX } from "react";
@@ -11,6 +12,7 @@ import { Shelf } from "../../src/components/shelf/index.tsx";
 import { OpenIn } from "./open-in.tsx";
 import { openWhere, type OpenWhere } from "./session.ts";
 import styles from "./home.module.scss";
+import warning from "./warning.module.scss";
 
 function shownTitle(title: string): string {
   return title.length === 0 ? UNTITLED_TITLE : title;
@@ -30,6 +32,8 @@ export function HomeView(props: {
   onOpenAsset: (assetId: string, appId: string) => void;
   onCopyAsset: (assetId: string) => void;
   onCreate: () => void;
+  onOpenSettings: (id: string) => void;
+  onDelete: (id: string, title: string) => void;
 }): JSX.Element {
   return (
     <div className={styles.folio}>
@@ -41,10 +45,28 @@ export function HomeView(props: {
             actionsLabel="Notebook actions"
             items={props.notebooks.map((notebook) => {
               const updated = readUpdated(notebook.updated);
+              const name = shownTitle(notebook.title);
               return {
                 id: notebook.id,
-                title: shownTitle(notebook.title),
+                title: name,
                 detail: updated === null ? undefined : <MastheadDate date={updated} />,
+                actions: [
+                  {
+                    key: "tab",
+                    label: "Open in new tab",
+                    onSelect: () => props.onOpen(notebook.id, "new-tab"),
+                  },
+                  {
+                    key: "settings",
+                    label: "Notebook settings",
+                    onSelect: () => props.onOpenSettings(notebook.id),
+                  },
+                  {
+                    key: "delete",
+                    label: <span className={warning.label}>Delete notebook</span>,
+                    onSelect: () => props.onDelete(notebook.id, name),
+                  },
+                ],
               };
             })}
             onOpen={(id: string, event: { metaKey: boolean }) => props.onOpen(id, openWhere(event))}

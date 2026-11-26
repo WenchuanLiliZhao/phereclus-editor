@@ -267,6 +267,38 @@ test("the slash menu filters, chooses a formula, and Escape leaves the slash", a
   expect(await docText(page)).not.toContain('"text":"/"');
 });
 
+test("the slash menu inserts a quotation in the roman of the reading", async ({ page }) => {
+  await setDoc(page, emptyParagraph);
+  await firstParagraph(page).click();
+  await page.keyboard.type("/");
+  await expect(page.getByPlaceholder("Search")).toBeFocused();
+  await page.getByPlaceholder("Search").fill("quotation");
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByRole("menuitem", { name: "Quotation" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.keyboard.type("Quoted");
+  await expect.poll(() => docText(page)).toContain('"type":"blockquote"');
+  const stored = await docText(page);
+  expect(stored).not.toContain('"text":"/"');
+  expect(stored).toContain('"text":"Quoted"');
+
+  const quote = page.locator(".ProseMirror blockquote");
+  await expect(quote).toContainText("Quoted");
+  const metrics = await quote.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const probe = document.createElement("div");
+    probe.style.width = style.getPropertyValue("--article-indent");
+    element.append(probe);
+    const indent = getComputedStyle(probe).width;
+    probe.remove();
+    return { fontStyle: style.fontStyle, paddingLeft: style.paddingLeft, marginLeft: style.marginLeft, indent };
+  });
+  expect(metrics.fontStyle).toBe("normal");
+  expect(metrics.paddingLeft).toBe(metrics.indent);
+  expect(metrics.marginLeft).toBe("0px");
+});
+
 test("an unreadable source keeps the note off the page until the field closes", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();

@@ -115,7 +115,7 @@ function SuggestList({
   }, [lit, items]);
   if (items.length === 0) return null;
   return (
-    // The suggestion list is not the package dropdown. The field keeps the caret, and Tab and Enter accept a row while the list is open.
+    // The suggestion list is not the package dropdown. The field keeps the caret. Tab and Enter accept the lit row and close the list.
     <div
       ref={listRef}
       id="math-suggest"
@@ -163,6 +163,10 @@ export function MathSource({
   const panelRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const pendingCaret = useRef<number | null>(null);
+  // The text written by the last accepted row. The caret then rests on that
+  // name, which is still a stem, and a selection change would open the list
+  // again on that one row. The list stays closed until the text changes.
+  const accepted = useRef<string | null>(null);
   const [span, setSpan] = useState<Span | null>(null);
   const [caret, setCaret] = useState(0);
   const [lit, setLit] = useState(0);
@@ -175,8 +179,9 @@ export function MathSource({
   const commands = useMemo(() => commandPool(catalog.commands, macros), [catalog, macros]);
   const environments = useMemo(() => environmentPool(catalog.environments), [catalog]);
   const stem = stemAt(source, caret);
+  const held = accepted.current !== null && source === accepted.current;
   const shown =
-    stem && !dismissed && (stem.prefix.length > 0 || forced)
+    stem && !dismissed && !held && (stem.prefix.length > 0 || forced)
       ? suggestions(stem.prefix, stem.kind === "environment" ? environments : commands)
       : [];
   const active = shown.length === 0 ? 0 : Math.min(lit, shown.length - 1);
@@ -195,7 +200,9 @@ export function MathSource({
   function take(item: Suggestion) {
     if (!stem) return;
     const next = applySuggestion(source, stem, item);
+    accepted.current = next.source;
     setForced(false);
+    setDismissed(true);
     setLit(0);
     commit(next.source, next.caret);
   }
@@ -211,12 +218,20 @@ export function MathSource({
     setForced(false);
     setDismissed(false);
     setLit(0);
+    accepted.current = null;
   }, [session.pos, session.kind, slot]);
 
+  // A stem change opens the list again, except while the text is still the
+  // row just accepted. Moving the caret on that text is not a new stem.
   useEffect(() => {
+    if (accepted.current !== null && source === accepted.current) {
+      setLit(0);
+      return;
+    }
+    accepted.current = null;
     setDismissed(false);
     setLit(0);
-  }, [stem?.kind, stem?.from, stem?.prefix]);
+  }, [stem?.kind, stem?.from, stem?.prefix, source]);
 
   useLayoutEffect(() => {
     const field = fieldRef.current;
@@ -302,6 +317,7 @@ export function MathSource({
     const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
     if ((event.metaKey || event.ctrlKey) && event.key === " " && !event.shiftKey && !event.altKey) {
       event.preventDefault();
+      accepted.current = null;
       setDismissed(false);
       setForced(true);
       return;

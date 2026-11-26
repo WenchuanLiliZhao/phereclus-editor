@@ -12,6 +12,7 @@ import {
   ipcMain,
   Menu,
   shell,
+  type BrowserWindowConstructorOptions,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
   type MessageBoxOptions,
@@ -708,8 +709,18 @@ async function installMenu(): Promise<void> {
 }
 
 function createWindow(): void {
+  // On macOS the hidden title bar is the inset frame. The lights are centred on the row of tabs.
+  // The window is opaque, so the sidebar and the page stand on the one paper the document paints.
+  const frame: BrowserWindowConstructorOptions =
+    process.platform === "darwin"
+      ? {
+          titleBarStyle: "hidden",
+          trafficLightPosition: { x: 18, y: 18 },
+        }
+      : {};
   const window = new BrowserWindow({
     title: "Phereclus",
+    ...frame,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -728,7 +739,9 @@ function createWindow(): void {
 
   const rendererUrl = process.env.ELECTRON_RENDERER_URL;
   if (typeof rendererUrl === "string" && rendererUrl.length > 0) {
-    void window.loadURL(rendererUrl);
+    // A package rebuilt under the same version keeps its address on the dev server, and the cache of
+    // this profile can still answer with the older sheet. The cache is cleared before the renderer loads.
+    void window.webContents.session.clearCache().then(() => window.loadURL(rendererUrl));
     return;
   }
   void window.loadFile(join(here, "../../dist/index.html"));

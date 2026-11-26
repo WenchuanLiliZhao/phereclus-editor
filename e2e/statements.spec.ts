@@ -224,6 +224,7 @@ test("a statement name takes an inline formula and refuses a block formula", asy
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Inline math" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Block math" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Quotation" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Theorem" })).toHaveCount(0);
 });
 
@@ -246,6 +247,7 @@ test("the statement body offers block math and does not hold a heading", async (
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Itemize" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Quotation" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Theorem" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Proof" })).toHaveCount(0);
   await page.keyboard.press("Escape");

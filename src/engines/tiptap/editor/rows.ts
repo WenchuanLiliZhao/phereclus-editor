@@ -13,6 +13,7 @@ import type { InsertApi } from "../insert/index.tsx";
 import { rankedByQuery } from "../insert/rank.ts";
 import { slashRange } from "../insert/triggers.ts";
 import { insertList } from "../list/index.ts";
+import { insertBlockquote, quotationAllowed } from "../quote/index.ts";
 import { formKindSet, presetMarks, statementKindSet, statementWord, builtinEnvironments, builtinForms, type NotebookNotation } from "../../../notation/notation.ts";
 import { slashDeletion } from "../reference/menu.ts";
 import { caretInBody, insertStatement } from "../statement/index.ts";
@@ -30,6 +31,10 @@ export function pageRows(
   const block = matches("Block math")
     ? [{ key: "block", label: "Block math", onSelect: () => api.chooseMath("blockMath") }]
     : [];
+  const quotation =
+    current != null && quotationAllowed(current.state) && matches("Quotation")
+      ? [{ key: "quotation", label: "Quotation", onSelect: () => chooseQuotation(api) }]
+      : [];
   const comment = matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: () => chooseComment(api) }] : [];
   const statements = inBody
     ? []
@@ -61,7 +66,7 @@ export function pageRows(
     { key: "enumerate", label: "Enumerate", onSelect: () => chooseList("orderedList", api) },
   ].filter((command) => matches(command.label));
   const figures = [{ key: "circle", label: "Circle", onSelect: () => chooseFigure(api) }].filter((command) => matches(command.label));
-  const items: DropdownEntry[] = [...block, ...comment];
+  const items: DropdownEntry[] = [...block, ...quotation, ...comment];
   if (lists.length > 0) items.push({ key: "lists", label: "Lists", items: rankedByQuery(lists, needle) });
   if (figures.length > 0) items.push({ key: "figures", label: "Figures", items: rankedByQuery(figures, needle) });
   if (statements.length > 0) items.push({ key: "statements", label: "Statements", items: rankedByQuery(statements, needle) });
@@ -85,6 +90,15 @@ export function pageRows(
     rowApi.closeSlash();
     if (!range) return;
     insertFigure(live, range);
+  }
+
+  function chooseQuotation(rowApi: InsertApi) {
+    const live = editorOf();
+    if (!live) return;
+    const range = slashRange(live.state);
+    rowApi.closeSlash();
+    if (!range) return;
+    insertBlockquote(live, range);
   }
 
   function chooseList(kind: "bulletList" | "orderedList", rowApi: InsertApi) {

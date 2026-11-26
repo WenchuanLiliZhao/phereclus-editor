@@ -34,6 +34,7 @@ const api: WorkspaceApi = {
       ipcRenderer.removeListener(workspaceEvents.openRecent, onRequest);
     };
   },
+  inset: process.platform === "darwin",
   readPresets: () => ipcRenderer.invoke(workspaceChannels.readPresets),
   refreshPresets: () => ipcRenderer.invoke(workspaceChannels.refreshPresets),
   listNotebooks: () => ipcRenderer.invoke(workspaceChannels.listNotebooks),

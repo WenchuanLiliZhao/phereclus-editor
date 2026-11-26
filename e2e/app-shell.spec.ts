@@ -271,13 +271,14 @@ async function openCurves(window: Page): Promise<void> {
   await expectToc(window, curvesNumbered);
 }
 
-async function openCurvesSettings(window: Page): Promise<void> {
-  const row = contents(window).locator("[data-line]").filter({
-    has: window.getByRole("button", { name: "Curves and surfaces", exact: true }),
-  });
-  const actions = row.getByRole("button", { name: "Notebook actions", exact: true });
-  await revealActions(actions, row);
+async function openNotebookActions(window: Page): Promise<void> {
+  const actions = sidebar(window).getByRole("button", { name: "Notebook actions", exact: true });
+  await actions.locator("xpath=ancestor::div[.//p][1]").hover();
   await actions.click();
+}
+
+async function openCurvesSettings(window: Page): Promise<void> {
+  await openNotebookActions(window);
   await chooseMenu(window, "Notebook settings");
   await expect(openPages(window).getByRole("tab", { name: "Settings", selected: true })).toHaveCount(1);
 }
@@ -989,7 +990,7 @@ test("the sidebar's icons and words stand in columns", async () => {
       const lineRows = [...aside.querySelectorAll<HTMLElement>("[data-line]")].filter((node) => !node.hasAttribute("data-row"));
       const homeLine = lineRows.find((node) => byText("button", "Home", node)) ?? null;
       const homeLineWord = homeLine ? byText("button", "Home", homeLine) : null;
-      const label = byText("p", "Table of contents");
+      const label = byText("p", "Field notes");
       const library = byText("span", "Test workspace");
       const overview = aside.querySelector(`[data-row="${ids.overview}"]`);
       const notes = aside.querySelector(`[data-row="${ids.notes}"]`);
@@ -1020,7 +1021,7 @@ test("the sidebar's icons and words stand in columns", async () => {
         return { top: base - metrics.actualBoundingBoxAscent, bottom: base + metrics.actualBoundingBoxDescent };
       };
       const group = label?.closest("section") ?? null;
-      const notebookLine = group?.querySelector<HTMLElement>("[data-line]:not([data-row])") ?? null;
+      const notebookLine = group?.querySelector<HTMLElement>("[data-line]") ?? null;
       let list: HTMLElement | null = null;
       let cursor: HTMLElement | null = notebookLine;
       while (cursor !== null && cursor !== group) {
@@ -1070,15 +1071,16 @@ test("the sidebar's icons and words stand in columns", async () => {
       const radius = getComputedStyle(document.documentElement).getPropertyValue("--radius").trim();
       const secondary = read("--color-text-secondary").color;
       const primary = read("--color-text-primary").color;
-      const pale = read("--color-bg-pale").background;
+      probe.style.background = "color-mix(in srgb, var(--color-text-emph) 5%, transparent)";
+      const hover = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      return { radius, secondary, primary, pale };
+      return { radius, secondary, primary, hover };
     });
     const lineRest = await rowPaint(homeLine);
     const treeRest = await rowPaint(notesRow);
     expect(lineRest).toEqual(treeRest);
     expect(lineRest.color).toBe(tokens.secondary);
-    expect(lineRest.weight).toBe("500");
+    expect(lineRest.weight).toBe("400");
     expect(lineRest.radius).toBe(tokens.radius);
 
     await homeLine.hover();
@@ -1089,17 +1091,17 @@ test("the sidebar's icons and words stand in columns", async () => {
     expect(lineHover.color).toBe(tokens.primary);
     expect(lineHover.weight).toBe(lineRest.weight);
     expect(lineHover.radius).toBe(lineRest.radius);
-    expect(lineHover.ground).toBe(tokens.pale);
+    expect(lineHover.ground).toBe(tokens.hover);
 
     await window.mouse.move(pageBox.x + pageBox.width / 2, pageBox.y + 80);
     const overviewRow = window.locator(`[data-row="${overviewId}"]`);
     await overviewRow.getByRole("button", { name: "Overview", exact: true }).click();
     await window.mouse.move(pageBox.x + pageBox.width / 2, pageBox.y + 80);
     const marks = await overviewRow.evaluate((row) => {
-      const token = (name: string) => {
+      const token = (color: string, background: string) => {
         const probe = document.createElement("div");
-        probe.style.color = `var(${name})`;
-        probe.style.background = `var(${name})`;
+        probe.style.color = color;
+        probe.style.background = background;
         document.body.appendChild(probe);
         const style = getComputedStyle(probe);
         const value = { color: style.color, background: style.backgroundColor };
@@ -1110,10 +1112,11 @@ test("the sidebar's icons and words stand in columns", async () => {
       const style = getComputedStyle(row);
       const chevron = row.querySelector("button[aria-expanded] span span:last-child");
       const actions = row.querySelector("button[aria-label='Page actions']");
+      const current = token("var(--color-text-primary)", "color-mix(in srgb, var(--color-text-emph) 9%, transparent)");
       return {
         current: row.getAttribute("aria-current"),
-        color: style.color === token("--color-text-primary").color,
-        ground: style.backgroundColor === token("--color-bg-secondary").background,
+        color: style.color === current.color,
+        ground: style.backgroundColor === current.background,
         radius: style.borderRadius === radius,
         chevron: chevron instanceof HTMLElement ? getComputedStyle(chevron).opacity : "",
         actions: actions instanceof HTMLElement ? getComputedStyle(actions).opacity : "",
@@ -1223,7 +1226,7 @@ test("every page carries the notebook in its eyebrow, and the date is updated", 
   }
 });
 
-test("New Workspace is a menu item, and New page stands on the notebook page", async () => {
+test("New Workspace is a menu item, and New page stands in the sidebar", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
@@ -1488,7 +1491,7 @@ test("deleting a notebook asks for the confirmation phrase and leaves the others
     app = await launch(folder);
     const window = await app.firstWindow();
     await window.getByRole("button", { name: "Sketchbook", exact: true }).click();
-    await sidebar(window).getByRole("button", { name: "Notebook actions" }).click();
+    await openNotebookActions(window);
     await window.getByRole("menuitem", { name: "Notebook settings", exact: true }).click();
     const deleteNotebook = window.getByRole("button", { name: "Delete notebook", exact: true });
     await expect(deleteNotebook).toBeVisible();
@@ -1520,7 +1523,7 @@ test("deleting a notebook asks for the confirmation phrase and leaves the others
     await expect(window.getByRole("button", { name: "Sketchbook", exact: true })).toBeVisible();
 
     await window.getByRole("button", { name: "Sketchbook", exact: true }).click();
-    await sidebar(window).getByRole("button", { name: "Notebook actions" }).click();
+    await openNotebookActions(window);
     await window.getByRole("menuitem", { name: "Notebook settings", exact: true }).click();
     await window.getByRole("button", { name: "Delete notebook", exact: true }).click();
     await dialog.getByRole("textbox", { name: "Confirmation" }).fill("I know what I am doing");

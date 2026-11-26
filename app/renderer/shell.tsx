@@ -5,9 +5,11 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { DirectoryItem } from "phereclus";
+import { Ellipsis } from "lucide-react";
+import { Button, Dropdown, type ButtonProps, type DirectoryItem } from "phereclus";
 import {
   BODY_VERSION,
+  UNTITLED_TITLE,
   type CreateWorkspaceResult,
   type OpenWorkspaceResult,
   type PresetReport,
@@ -66,6 +68,8 @@ import {
 import { Callout } from "../../src/components/callout/index.tsx";
 import { CreateWorkspaceView } from "./create-workspace.tsx";
 import { PresetsBar } from "./presets-bar.tsx";
+import { copyText } from "./clipboard.ts";
+import { DeleteNotebookDialog } from "./delete-notebook.tsx";
 import { DeletePageDialog } from "./delete-page.tsx";
 import { HomeView } from "./home.tsx";
 import { openMenu } from "./open-in.tsx";
@@ -99,6 +103,7 @@ import { notebookTargets, type StatementTargets } from "./targets.ts";
 import { SettingsView } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import styles from "./shell.module.scss";
+import warning from "./warning.module.scss";
 
 const writeDelay = 400;
 
@@ -328,6 +333,7 @@ export function Shell() {
   const [opening, setOpening] = useState<{ id: string; brief: string; deck: DeckValue; updated: string } | null>(null);
   const [revealTarget, setRevealTarget] = useState<{ id: string; address: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ address: string; title: string } | null>(null);
+  const [pendingNotebook, setPendingNotebook] = useState<{ id: string; title: string } | null>(null);
 
   const listingRef = useRef(listing);
   listingRef.current = listing;
@@ -1422,6 +1428,12 @@ export function Shell() {
         onCreate={() => {
           void createNotebook();
         }}
+        onOpenSettings={(id) => {
+          openNotebookSettings(id);
+        }}
+        onDelete={(id, notebookTitle) => {
+          setPendingNotebook({ id, title: notebookTitle });
+        }}
       />
     );
   } else if (location.kind === "settings") {
@@ -1455,9 +1467,6 @@ export function Shell() {
         onTitle={onNotebookTitle}
         onIntro={onIntro}
         onOpenSettings={openNotebookSettings}
-        onCreatePage={(id) => {
-          void createPage(id, null);
-        }}
       />
     );
   } else if (location.kind === "notebookSettings") {
@@ -1565,7 +1574,7 @@ export function Shell() {
           />
         ) : null}
         <main className={styles.main}>
-          <div className={styles.row}>
+          <div className={styles.row} data-chrome="">
             <BackForward
               canBack={canBack(session)}
               canForward={canForward(session)}
@@ -1579,6 +1588,55 @@ export function Shell() {
               onActivate={activateTab}
               onClose={closeTab}
             />
+            <div className={styles.end}>
+              {location.kind === "page" && activeNotebookId !== null ? (
+                <Dropdown
+                  align="end"
+                  items={[
+                    {
+                      key: "add",
+                      label: "Add page",
+                      onSelect: () => {
+                        void createPage(activeNotebookId, location.pageId);
+                      },
+                    },
+                    {
+                      key: "copy",
+                      label: "Copy page id",
+                      onSelect: () => {
+                        void copyText(address);
+                      },
+                    },
+                    {
+                      key: "number",
+                      label: numbering.unnumbered.includes(location.pageId) ? "Number this page" : "Leave unnumbered",
+                      onSelect: () => {
+                        toggleNumbered(location.pageId);
+                      },
+                    },
+                    {
+                      key: "delete",
+                      label: <span className={warning.label}>Delete</span>,
+                      onSelect: () => {
+                        setPendingDelete({
+                          address,
+                          title: title.length === 0 ? UNTITLED_TITLE : title,
+                        });
+                      },
+                    },
+                  ]}
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="medium"
+                      aria-label="Page actions"
+                      startIcon={Ellipsis as NonNullable<ButtonProps["startIcon"]>}
+                    />
+                  }
+                />
+              ) : null}
+            </div>
           </div>
           {column}
         </main>
@@ -1591,6 +1649,17 @@ export function Shell() {
             const address = pendingDelete.address;
             setPendingDelete(null);
             void deletePage(address);
+          }}
+        />
+      )}
+      {pendingNotebook === null ? null : (
+        <DeleteNotebookDialog
+          title={pendingNotebook.title}
+          onClose={() => setPendingNotebook(null)}
+          onConfirm={() => {
+            const id = pendingNotebook.id;
+            setPendingNotebook(null);
+            void deleteNotebook(id);
           }}
         />
       )}

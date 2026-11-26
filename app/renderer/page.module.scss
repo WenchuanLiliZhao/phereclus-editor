@@ -34,6 +34,35 @@
   min-height: 100%;
 }
 
+/* The path above the title.
+
+   The opening's name is a caption. On a page it is the path, in the face of a control. */
+
+.sheet header > div:first-child > div {
+  /* Departs from the spec. The opening's name is a caption in small caps. This page sets the control face at the box-text step, as the path above a page. Inside the spec it would stay a caption. */
+  font-family: var(--control-family);
+  font-size: var(--scale-box-text);
+  font-weight: var(--scale-weight);
+  letter-spacing: 0;
+  line-height: var(--scale-box-text-line-height);
+  text-transform: none;
+  color: var(--color-text-secondary);
+}
+
+.sheet header {
+  /* Departs from the spec. The opening measures its own room under the ink. This page sets the band, which is the room under the deck in the sketch. Inside the spec the measured room would stand. */
+  margin-bottom: var(--band);
+}
+
+.deck {
+  display: block;
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-subheading);
+  font-style: italic;
+  line-height: var(--scale-subheading-line-height);
+  color: var(--color-text-secondary);
+}
+
 .title {
   margin: 0;
   padding: 0;

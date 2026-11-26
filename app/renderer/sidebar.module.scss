@@ -3,7 +3,64 @@
 .lines {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  /* Departs from the spec. Neighbouring lines stand one step of space apart. These lines stand flush, one control after the next, as in the sketch. Inside the spec a step of space would part them. */
+  gap: 0;
+}
+
+/* The menu of the notebook is a box of its own, so its trigger stands on the line of the other tool. */
+
+.reveal {
+  display: flex;
+}
+
+:global(#sidebar-pages) {
+  /* Departs from the spec. Neighbouring rows of a directory stand one step of space apart, and the list keeps room above and below. These rows stand flush, and the list keeps no room, as in the sketch. Inside the spec the rows would stand one step apart under a band of room. */
+  :global([role="tree"]),
+  :global([role="tree"] [role="group"]),
+  :global([role="tree"] [role="treeitem"]) {
+    gap: 0;
+  }
+
+  /* Departs from the spec. The groups of a pane stand the fifth step apart. The head of the notebook stands the fourth step under the first group, as in the sketch. Inside the spec the room would be the fifth step. */
+  section + section {
+    margin-top: var(--sp-4);
+  }
+
+  /* Departs from the spec. A line takes the medium weight. In the sidebar the lines take the regular weight, as in the sketch, so the table of contents reads quieter than the page. Inside the spec the lines would take the medium weight. */
+  :global([data-line]) {
+    font-weight: 400;
+    transition:
+      background-color var(--motion-ink) linear,
+      color var(--motion-ink) linear;
+  }
+
+  /* The tools of the head take the secondary ink, and the menu of a row the tertiary. Each takes the primary under the pointer. */
+  section > div:first-child button[data-size] {
+    color: var(--color-text-secondary);
+  }
+
+  :global([data-line]) button[data-size] {
+    color: var(--color-text-tertiary);
+  }
+
+  section > div:first-child button[data-size],
+  :global([data-line]) button[data-size] {
+    transition:
+      opacity var(--motion-ink) linear,
+      background-color var(--motion-ink) linear,
+      color var(--motion-ink) linear;
+
+    &:hover,
+    &:focus-visible,
+    &[aria-expanded="true"] {
+      color: var(--color-text-primary);
+    }
+  }
+
+  /* Departs from the spec. A separator of a pane is a dashed rule. This one is solid, as the edge of the sidebar in the sketch. Inside the spec the rule would be dashed. */
+  > :global([role="separator"]) {
+    border-right-style: solid;
+  }
 }
 
 /* A child that brings the margin of a sheet block is set flush, as the group sets its own children. */
@@ -26,6 +83,18 @@
 
 .foot > :last-child {
   flex: none;
+}
+
+.foot > :last-child button {
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--motion-ink) linear,
+    color var(--motion-ink) linear;
+}
+
+.foot > :last-child button:hover,
+.foot > :last-child button[aria-expanded="true"] {
+  color: var(--color-text-primary);
 }
 
 .libraryName {
