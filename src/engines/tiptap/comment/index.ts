@@ -128,17 +128,24 @@ export function writeComment(editor: Editor, pos: number, index: number, value: 
 
 export type CommentMode = "chosen" | "source";
 
-type OpenComment = (pos: number, index: number, mode: CommentMode) => void;
+export type NoteKind = "comment" | "footnote";
 
-let openComment: OpenComment | null = null;
+type OpenNote = (kind: NoteKind, pos: number, index: number, mode: CommentMode) => void;
 
-export function bindCommentOpen(next: OpenComment | null) {
-  openComment = next;
+let openNote: OpenNote | null = null;
+
+export function bindCommentOpen(next: OpenNote | null) {
+  openNote = next;
 }
 
 /** Asks the window to open the comment at `index`. */
 export function requestComment(pos: number, index: number, mode: CommentMode) {
-  openComment?.(pos, index, mode);
+  openNote?.("comment", pos, index, mode);
+}
+
+/** Asks the window to open the footnote at `pos`. Nothing is stored until it is written. */
+export function requestFootnote(pos: number, mode: CommentMode) {
+  openNote?.("footnote", pos, 0, mode);
 }
 
 /**

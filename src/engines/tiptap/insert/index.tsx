@@ -10,6 +10,7 @@ import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { Dropdown, Search, type DropdownEntry } from "phereclus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NotebookNotation } from "../../../notation/notation.ts";
+import { addFootnote, footnoteAllowed } from "../comment/footnote.ts";
 import type { InlineField } from "../inline/index.ts";
 import { isImeKey } from "../shared/dom.ts";
 import { QuietTrigger } from "../shared/quiet-trigger.tsx";
@@ -19,6 +20,7 @@ import { useMathSession } from "../math/session.ts";
 import { atRange, slashRange } from "./triggers.ts";
 import { insertMath, type MathKind, type MathLeave } from "../math/insert.ts";
 import { bindMathOpen, isMathName } from "../math/index.ts";
+import { slashDeletion } from "../reference/menu.ts";
 import { useReferencePicker } from "../reference/picker.tsx";
 import { isGroup, isNamedItem, rankedByQuery } from "./rank.ts";
 import type { StatementTargets } from "../statement/index.ts";
@@ -234,8 +236,28 @@ export function useInlineInsert({
     field?.reference !== false && matches("Reference")
       ? [{ key: "reference", label: "Reference", onSelect: ref.chooseReference }]
       : [];
+  const live = editorRef.current;
+  const footnote =
+    field !== null && live && footnoteAllowed(live.state) && matches("Footnote")
+      ? [
+          {
+            key: "footnote",
+            label: "Footnote",
+            onSelect: () => {
+              const current = editorRef.current;
+              if (!current || current.isDestroyed) return;
+              const range = slashRange(current.state);
+              if (!range || !footnoteAllowed(current.state)) return;
+              api.suppressSlashFocus();
+              current.view.dispatch(slashDeletion(current.state, range));
+              api.closeSlash();
+              addFootnote(current);
+            },
+          },
+        ]
+      : [];
   const extras = field === null && extrasRef.current ? extrasRef.current(needle, api) : [];
-  const flat = rankedByQuery([...inline, ...reference, ...extras.filter(isNamedItem)], needle);
+  const flat = rankedByQuery([...inline, ...reference, ...footnote, ...extras.filter(isNamedItem)], needle);
   const items: DropdownEntry[] = [...flat, ...extras.filter(isGroup)];
 
   const overlays = (

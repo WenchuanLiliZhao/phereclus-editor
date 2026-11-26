@@ -5,6 +5,7 @@
 
 import type { Editor } from "@tiptap/core";
 import type { DropdownEntry } from "phereclus";
+import { addFootnote, footnoteAllowed } from "../comment/footnote.ts";
 import { addComment, commentTarget } from "../comment/index.ts";
 import { insertEnvironment, insertQed, type QedKind } from "../environment/index.ts";
 import { insertFigure } from "../figure/index.ts";
@@ -36,6 +37,10 @@ export function pageRows(
       ? [{ key: "quotation", label: "Quotation", onSelect: () => chooseQuotation(api) }]
       : [];
   const comment = matches("Add Comment") ? [{ key: "comment", label: "Add Comment", onSelect: () => chooseComment(api) }] : [];
+  const footnote =
+    current != null && footnoteAllowed(current.state) && matches("Footnote")
+      ? [{ key: "footnote", label: "Footnote", onSelect: () => chooseFootnote(api) }]
+      : [];
   const statements = inBody
     ? []
     : [...builtinEnvironments, ...book.environments]
@@ -66,7 +71,7 @@ export function pageRows(
     { key: "enumerate", label: "Enumerate", onSelect: () => chooseList("orderedList", api) },
   ].filter((command) => matches(command.label));
   const figures = [{ key: "circle", label: "Circle", onSelect: () => chooseFigure(api) }].filter((command) => matches(command.label));
-  const items: DropdownEntry[] = [...block, ...quotation, ...comment];
+  const items: DropdownEntry[] = [...block, ...quotation, ...comment, ...footnote];
   if (lists.length > 0) items.push({ key: "lists", label: "Lists", items: rankedByQuery(lists, needle) });
   if (figures.length > 0) items.push({ key: "figures", label: "Figures", items: rankedByQuery(figures, needle) });
   if (statements.length > 0) items.push({ key: "statements", label: "Statements", items: rankedByQuery(statements, needle) });
@@ -154,5 +159,17 @@ export function pageRows(
     rowApi.closeSlash();
     if (pos == null) return;
     addComment(live, pos);
+  }
+
+  function chooseFootnote(rowApi: InsertApi) {
+    const live = editorOf();
+    if (!live || live.isDestroyed) return;
+    if (!footnoteAllowed(live.state)) return;
+    const range = slashRange(live.state);
+    if (!range) return;
+    rowApi.suppressSlashFocus();
+    live.view.dispatch(slashDeletion(live.state, range));
+    rowApi.closeSlash();
+    addFootnote(live);
   }
 }

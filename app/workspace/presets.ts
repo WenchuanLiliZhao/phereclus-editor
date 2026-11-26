@@ -14,11 +14,14 @@ import agentsText from "./template/AGENTS.md?raw";
 import figuresSkill from "./template/skills/figures/SKILL.md?raw";
 import notebookSkill from "./template/skills/notebook/SKILL.md?raw";
 import pageSkill from "./template/skills/page/SKILL.md?raw";
+import skillsAgentsText from "./template/skills-AGENTS.md?raw";
 import workspaceSkill from "./template/skills/workspace/SKILL.md?raw";
+import rulesAgentsText from "./template/rules-AGENTS.md?raw";
 import userAgentsText from "./template/user-AGENTS.md?raw";
+import userRulesText from "./template/user-rules-AGENTS.md?raw";
 
 /** The revision of the files this editor writes. */
-export const PRESETS_REV = 2;
+export const PRESETS_REV = 4;
 
 /** The directory of the workspace record, the same directory `create.ts` names. */
 const RECORD_DIR = ".phereclus";
@@ -32,12 +35,22 @@ export const PRESETS_PATH = `${RECORD_DIR}/${PRESETS_FILE}`;
 /** The person's skill registry. It is written when missing and never replaced. */
 export const USER_AGENTS_PATH = ".agents/skills/user/AGENTS.md";
 
+/** The person's rule registry. It is written when missing and never replaced. */
+export const USER_RULES_PATH = ".agents/rules/user/AGENTS.md";
+
 const OWNED: readonly (readonly [string, string])[] = [
   ["AGENTS.md", agentsText],
+  [".agents/skills/phereclus/AGENTS.md", skillsAgentsText],
   [".agents/skills/phereclus/workspace/SKILL.md", workspaceSkill],
   [".agents/skills/phereclus/notebook/SKILL.md", notebookSkill],
   [".agents/skills/phereclus/page/SKILL.md", pageSkill],
   [".agents/skills/phereclus/figures/SKILL.md", figuresSkill],
+  [".agents/rules/phereclus/AGENTS.md", rulesAgentsText],
+];
+
+const USER_FILES: readonly (readonly [string, string])[] = [
+  [USER_AGENTS_PATH, userAgentsText],
+  [USER_RULES_PATH, userRulesText],
 ];
 
 /** The files Phereclus owns, by path from the workspace root. */
@@ -45,9 +58,19 @@ export function ownedPresets(): ReadonlyMap<string, string> {
   return new Map(OWNED);
 }
 
-/** The text of the person's registry when it is first written. */
+/** The text of the person's skill registry when it is first written. */
 export function userAgentsTemplate(): string {
   return userAgentsText;
+}
+
+/** The text of the person's rule registry when it is first written. */
+export function userRulesTemplate(): string {
+  return userRulesText;
+}
+
+/** The person's registries, by path from the workspace root. Each is written when missing and never replaced. */
+export function userPresets(): ReadonlyMap<string, string> {
+  return new Map(USER_FILES);
 }
 
 /** The text of the revision file. */
@@ -58,6 +81,8 @@ export function presetsRecordText(rev: number): string {
 /**
  * SHA-256 of each owned file at each revision, in hex.
  * Revision 1 is the templates before the person's registry moved out of `AGENTS.md`.
+ * Revision 3 records the page skill after a footnote became a node.
+ * Revision 4 points the root `AGENTS.md` at the skill and rule directories, and adds `AGENTS.md` under `.agents/skills/phereclus/` and `.agents/rules/phereclus/`.
  * The entry for `PRESETS_REV` is the templates this editor writes.
  */
 export const PRESET_HISTORY: readonly { rev: number; sha256: Readonly<Record<string, string>> }[] = [
@@ -79,6 +104,28 @@ export const PRESET_HISTORY: readonly { rev: number; sha256: Readonly<Record<str
       ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
       ".agents/skills/phereclus/page/SKILL.md": "9ae12ce8cbebb0f8722ec811c6a20c274a50bf614fa43e3247d8644f9e6a060a",
       ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+    },
+  },
+  {
+    rev: 3,
+    sha256: {
+      "AGENTS.md": "ddf61b17e5dd02e0760ded752193dbdad858dc59e85caf427351ab6c365e75d4",
+      ".agents/skills/phereclus/workspace/SKILL.md": "34350298ca0f9f1af02b7c0facdb9eacc47c466a1154916b2f4b798dad872b3f",
+      ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
+      ".agents/skills/phereclus/page/SKILL.md": "f7ee10f1ed4e6d12522e771846efdd5dcf5018114cb53d031c433d5b0578071d",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+    },
+  },
+  {
+    rev: 4,
+    sha256: {
+      "AGENTS.md": "28a01855e23dce857eaf264522966269e611da4b92d625908a01f96c9e2ffc06",
+      ".agents/skills/phereclus/AGENTS.md": "3bfc24d960925340f64294c0c5098ecc8d874f006d8d3c03782caef5522abb99",
+      ".agents/skills/phereclus/workspace/SKILL.md": "e3d638ae12b459ef3b1cb04f8d85ac98cad5f2f883347b255a602b082105c9fa",
+      ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
+      ".agents/skills/phereclus/page/SKILL.md": "f7ee10f1ed4e6d12522e771846efdd5dcf5018114cb53d031c433d5b0578071d",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+      ".agents/rules/phereclus/AGENTS.md": "6c52ba1f8f1b964ce3dabaedfe3ccfc52bf675e182e78a890a4e552849914ef5",
     },
   },
 ];
@@ -197,7 +244,8 @@ async function mergeUserRows(root: string, rows: readonly string[]): Promise<voi
  * Bring the owned files up to this revision.
  * A missing file is added. An out-of-date file is replaced.
  * A changed file is given to `trash` and then replaced. Without `trash`, a changed file is left in place.
- * Rows the person added under User skills are copied into the person's registry first.
+ * Rows the person added under User skills are copied into the person's skill registry first.
+ * The person's rule registry is written when it is missing, and an existing one is left in place.
  * A folder prepared by a later revision is left untouched.
  */
 export async function refreshPresets(root: string, trash?: TrashFile): Promise<PresetReport> {
@@ -205,6 +253,10 @@ export async function refreshPresets(root: string, trash?: TrashFile): Promise<P
   if (before.newer) return before;
   const agents = await readRegular(join(root, "AGENTS.md"));
   await mergeUserRows(root, agents === null ? [] : userSkillRows(agents));
+  const rules = userPresets().get(USER_RULES_PATH);
+  if (rules !== undefined && (await readRegular(join(root, USER_RULES_PATH))) === null) {
+    await writeAtomic(join(root, USER_RULES_PATH), rules);
+  }
   const presets = ownedPresets();
   for (const file of before.files) {
     if (file.state === "current") continue;

@@ -8,6 +8,7 @@ import { blockExtensions } from "../../../blocks/registry.ts";
 import { OnlyBodyDrop } from "../block/chain.ts";
 import { BlockMarquee } from "../block/marquee.ts";
 import { BlockComment } from "../comment/index.ts";
+import { Footnote } from "../comment/footnote.ts";
 import { Subsection } from "./heading.ts";
 import { InlineFocus } from "./focus.ts";
 import { ListMarks } from "../list/marks.ts";
@@ -46,6 +47,7 @@ export function tiptapExtensions(options?: { nodeViews?: boolean }) {
     OnlyBodyDrop,
     BlockMarquee,
     BlockComment,
+    Footnote,
     ...blockExtensions(options?.nodeViews === true),
   ];
 }

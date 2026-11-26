@@ -1,8 +1,8 @@
 /**
- * The comments beside the reading.
- * Each comment is a note in the sheet's notes column. A chosen note returns
- * to its line, and its source is written in place. A narrow sheet folds the
- * notes into a window opened from a mark.
+ * The notes beside the reading.
+ * A comment and a footnote share the sheet's notes column. A chosen note
+ * returns to its line, and its source is written in place. A narrow sheet
+ * folds the notes into a window opened from a mark.
  */
 
 import type { Editor } from "@tiptap/core";
@@ -13,12 +13,13 @@ import { Icon, Pop } from "phereclus";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { readStatementTargets } from "../../../blocks/statement/targets.ts";
 import { placeComments } from "./place.ts";
+import { bindFootnoteActivate, syncFootnoteUi, writeFootnote } from "./footnote.ts";
 import { bindCommentOpen, bindCommentSession, commentsOf, writeComment } from "./index.ts";
 import { isImeKey, scrollParent } from "../shared/dom.ts";
 import styles from "./notes.module.scss";
 
 import { markClip, NoteView } from "./note.tsx";
-import { anchorElement, collectNotes, depthOf, hasCommentAttr, measureColumn, placeMarks, sameColumn, sameMarks, textOffset, textTop, type Column, type OpenState, type PlacedMark } from "./layout.ts";
+import { anchorElement, caretTextTop, collectNotes, depthOf, footnoteDepth, hasCommentAttr, measureColumn, placeMarks, sameColumn, sameMarks, textOffset, textTop, type Column, type OpenState, type PlacedMark } from "./layout.ts";
 
 /* The passage a window is opened on.
 
@@ -46,6 +47,13 @@ function passageOf(node: ProseNode | null): string {
     if (text) parts.push(text);
   });
   return parts.join("\n");
+}
+
+/** The passage the window names. A footnote names the line that holds it. */
+function subjectAt(editor: Editor, pos: number): string {
+  const node = editor.state.doc.nodeAt(pos);
+  if (!node || node.type.name === "footnote") return passageOf(editor.state.doc.resolve(pos).parent);
+  return passageOf(node);
 }
 
 /** The block after the transaction, or null when that block is gone. */
@@ -91,14 +99,17 @@ export function CommentNotes({
     const current = openRef.current;
     if (!current) return;
     const text = sourceText.current;
-    if (current.mode === "source") writeComment(editor, current.pos, current.index, text);
+    if (current.mode === "source") {
+      if (current.kind === "footnote") writeFootnote(editor, current.pos, text);
+      else writeComment(editor, current.pos, current.index, text);
+    }
     const latest = openRef.current;
     if (!latest || where === "close" || text.trim() === "") {
       openRef.current = null;
       setOpen(null);
       return;
     }
-    const next = { pos: latest.pos, index: latest.index, mode: "chosen" as const };
+    const next = { ...latest, mode: "chosen" as const };
     openRef.current = next;
     setOpen(next);
   };
@@ -110,24 +121,64 @@ export function CommentNotes({
   const windowNotes = windowBlock === null ? [] : notes.filter((note) => note.pos === windowBlock);
 
   useLayoutEffect(() => {
-    onChosen(open?.pos ?? null);
-  }, [onChosen, open?.pos]);
+    onChosen(open?.kind === "comment" ? open.pos : null);
+  }, [onChosen, open?.kind, open?.pos]);
+
+  useLayoutEffect(() => {
+    if (editor.isDestroyed) return;
+    const draft = open?.kind === "footnote" && open.mode === "source" && editor.state.doc.nodeAt(open.pos)?.type.name !== "footnote" ? open.pos : null;
+    const chosen = open?.kind === "footnote" ? open.pos : null;
+    syncFootnoteUi(editor.view, { chosen, draft });
+  }, [editor, open?.kind, open?.mode, open?.pos]);
 
   useEffect(() => {
-    bindCommentOpen((pos, index, mode) => {
-      const next = { pos, index, mode };
+    bindCommentOpen((kind, pos, index, mode) => {
+      const next = { kind, pos, index, mode };
       openRef.current = next;
       setOpen(next);
       if (geometryRef.current?.folded) setWindowPos(pos);
     });
-    return () => bindCommentOpen(null);
+    bindFootnoteActivate((pos) => {
+      const current = openRef.current;
+      if (current?.kind === "footnote" && current.pos === pos && current.mode === "source") return;
+      const mode = current?.kind === "footnote" && current.pos === pos && current.mode === "chosen" ? "source" : "chosen";
+      const next = { kind: "footnote" as const, pos, index: 0, mode: mode as "chosen" | "source" };
+      openRef.current = next;
+      setOpen(next);
+      if (geometryRef.current?.folded) setWindowPos(pos);
+    });
+    return () => {
+      bindCommentOpen(null);
+      bindFootnoteActivate(null);
+    };
   }, []);
 
   useEffect(() => {
     const onTransaction = ({ transaction }: { transaction: Transaction }) => {
       if (!transaction.docChanged) return;
       const current = openRef.current;
-      if (current) {
+      if (current?.kind === "footnote") {
+        const stored = transaction.before.nodeAt(current.pos)?.type.name === "footnote";
+        if (!stored) {
+          const pos = transaction.mapping.map(current.pos, -1);
+          if (pos !== current.pos) {
+            const next = { ...current, pos };
+            openRef.current = next;
+            setOpen(next);
+          }
+        } else {
+          const pos = survivingPos(transaction, current.pos);
+          const node = pos === null ? null : transaction.doc.nodeAt(pos);
+          if (pos === null || node?.type.name !== "footnote") {
+            openRef.current = null;
+            setOpen(null);
+          } else if (pos !== current.pos) {
+            const next = { ...current, pos };
+            openRef.current = next;
+            setOpen(next);
+          }
+        }
+      } else if (current) {
         const pos = survivingPos(transaction, current.pos);
         const node = pos === null ? null : transaction.doc.nodeAt(pos);
         const length = commentsOf(node).length;
@@ -198,10 +249,15 @@ export function CommentNotes({
       );
       if (host?.contains(target)) return;
       const element = target instanceof Element ? target : target.parentElement;
+      if (current.kind === "footnote") {
+        const mark = element?.closest("[data-footnote-pos]");
+        if (mark instanceof HTMLElement && Number(mark.getAttribute("data-footnote-pos")) === current.pos) return;
+      }
       const link = element?.closest("[data-comment-link]");
       const note = element?.closest("[data-testid='comment-note']");
       if (current.mode === "source") {
-        writeComment(editor, current.pos, current.index, sourceText.current);
+        if (current.kind === "footnote") writeFootnote(editor, current.pos, sourceText.current);
+        else writeComment(editor, current.pos, current.index, sourceText.current);
         if (link || !(note instanceof HTMLElement)) {
           openRef.current = null;
           setOpen(null);
@@ -209,8 +265,9 @@ export function CommentNotes({
         }
         const pos = Number(note.dataset.pos);
         const index = Number(note.dataset.index);
-        suppressKey.current = `${pos}:${index}`;
-        const next = { pos, index, mode: "chosen" as const };
+        const kind = note.dataset.kind === "footnote" ? "footnote" : "comment";
+        suppressKey.current = note.dataset.key ?? "";
+        const next = { kind: kind as "comment" | "footnote", pos, index, mode: "chosen" as const };
         openRef.current = next;
         setOpen(next);
         return;
@@ -257,21 +314,25 @@ export function CommentNotes({
       const index = Number(node.dataset.index);
       const reading = node.querySelector<HTMLElement>("[data-reading]");
       if (reading) markClip(reading);
-      const anchor = anchorElement(editor, pos);
-      if (!anchor || !Number.isFinite(pos) || !Number.isFinite(index)) continue;
-      const ideal = textTop(anchor) - textOffset(node) - layerTop;
+      if (!Number.isFinite(pos) || !Number.isFinite(index)) continue;
+      const footnote = node.dataset.kind === "footnote";
+      const line = footnote ? caretTextTop(editor, pos) : null;
+      const anchor = footnote ? null : anchorElement(editor, pos);
+      if (footnote ? line === null : !anchor) continue;
+      const ideal = (footnote ? (line as number) : textTop(anchor as HTMLElement)) - textOffset(node) - layerTop;
+      const order = Number(node.dataset.order);
       items.push({
-        key: `${pos}:${index}`,
+        key: node.dataset.key ?? `${pos}:${index}`,
         ideal,
         height: node.offsetHeight,
-        group: String(pos),
-        depth: depthOf(editor, pos),
-        index,
+        group: footnote ? `footnote:${pos}` : String(pos),
+        depth: footnote ? footnoteDepth(editor, pos) : depthOf(editor, pos),
+        index: footnote && Number.isFinite(order) ? order : index,
         node,
       });
     }
     const current = openRef.current;
-    const chosen = current ? `${current.pos}:${current.index}` : null;
+    const chosen = current ? (current.kind === "footnote" ? `footnote:${current.pos}` : `${current.pos}:${current.index}`) : null;
     const placed = placeComments(items, { same: next.sameGap, different: next.differentGap }, chosen);
     const byKey = new Map(placed.map((item) => [item.key, item.top]));
     let end = 0;
@@ -335,24 +396,20 @@ export function CommentNotes({
   }, [frame]);
 
   function closeWindow() {
-    if (openRef.current?.mode === "source") writeComment(editor, openRef.current.pos, openRef.current.index, sourceText.current);
-    openRef.current = null;
+    finishRef.current("close");
     windowRef.current = null;
-    setOpen(null);
     setWindowPos(null);
   }
 
   function openWindow(pos: number) {
-    if (openRef.current?.mode === "source") writeComment(editor, openRef.current.pos, openRef.current.index, sourceText.current);
-    openRef.current = null;
+    finishRef.current("close");
     windowRef.current = pos;
-    setOpen(null);
     setWindowPos(pos);
   }
 
   const rendered = folded ? windowNotes : notes;
   const column = folded ? null : geometry;
-  const subject = windowBlock === null ? "" : passageOf(editor.state.doc.nodeAt(windowBlock));
+  const subject = windowBlock === null ? "" : subjectAt(editor, windowBlock);
 
   return (
     <>
@@ -390,13 +447,13 @@ export function CommentNotes({
               onOpenLink={onOpenLink}
               onChoose={() => {
                 if (suppressKey.current === note.key) return;
-                const next = { pos: note.pos, index: note.index, mode: "chosen" as const };
+                const next = { kind: note.kind, pos: note.pos, index: note.index, mode: "chosen" as const };
                 openRef.current = next;
                 setOpen(next);
               }}
               onEdit={() => {
                 if (suppressKey.current === note.key) return;
-                const next = { pos: note.pos, index: note.index, mode: "source" as const };
+                const next = { kind: note.kind, pos: note.pos, index: note.index, mode: "source" as const };
                 openRef.current = next;
                 setOpen(next);
               }}
@@ -405,7 +462,7 @@ export function CommentNotes({
         </div>
       ) : null}
       {windowBlock !== null ? (
-        <Pop open label="Comments" onClose={closeWindow}>
+        <Pop open label={windowNotes.some((note) => note.kind === "footnote") ? "Note" : "Comments"} onClose={closeWindow}>
           <div data-testid="comment-window">
             {subject ? (
               <p className={styles.subject} data-testid="comment-subject">
@@ -424,13 +481,13 @@ export function CommentNotes({
                 onOpenLink={onOpenLink}
                 onChoose={() => {
                   if (suppressKey.current === note.key) return;
-                  const next = { pos: note.pos, index: note.index, mode: "chosen" as const };
+                  const next = { kind: note.kind, pos: note.pos, index: note.index, mode: "chosen" as const };
                   openRef.current = next;
                   setOpen(next);
                 }}
                 onEdit={() => {
                   if (suppressKey.current === note.key) return;
-                  const next = { pos: note.pos, index: note.index, mode: "source" as const };
+                  const next = { kind: note.kind, pos: note.pos, index: note.index, mode: "source" as const };
                   openRef.current = next;
                   setOpen(next);
                 }}

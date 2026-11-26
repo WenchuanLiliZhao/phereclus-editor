@@ -12,10 +12,12 @@ import {
   PRESETS_PATH,
   PRESETS_REV,
   USER_AGENTS_PATH,
+  USER_RULES_PATH,
   inspectPresets,
   ownedPresets,
   refreshPresets,
   userAgentsTemplate,
+  userRulesTemplate,
   userSkillRows,
 } from "./presets.ts";
 
@@ -78,6 +80,7 @@ describe("inspectPresets", () => {
     const after = await refreshPresets(root);
     expect(after.files.every((file) => file.state === "current")).toBe(true);
     expect(await readFile(join(root, USER_AGENTS_PATH), "utf8")).toBe(userAgentsTemplate());
+    expect(await readFile(join(root, USER_RULES_PATH), "utf8")).toBe(userRulesTemplate());
     expect(JSON.parse(await readFile(join(root, PRESETS_PATH), "utf8"))).toEqual({ rev: PRESETS_REV });
   });
 
@@ -145,5 +148,11 @@ describe("refreshPresets", () => {
     expect(trashed).toEqual([]);
     expect(after.files.find((file) => file.name === "AGENTS.md")?.state).toBe("current");
     expect(await readFile(join(root, USER_AGENTS_PATH), "utf8")).toBe(userAgentsTemplate());
+    expect(await readFile(join(root, USER_RULES_PATH), "utf8")).toBe(userRulesTemplate());
+    await writeFile(join(root, USER_RULES_PATH), "# Mine\n");
+    await refreshPresets(root, async () => {
+      throw new Error("A person's rule registry is not moved to the Trash.");
+    });
+    expect(await readFile(join(root, USER_RULES_PATH), "utf8")).toBe("# Mine\n");
   });
 });

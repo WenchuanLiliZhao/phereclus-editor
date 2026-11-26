@@ -1,21 +1,25 @@
 /**
  * Where a note and its mark sit.
- * The column is measured from the sheet. A mark keeps the line of its block.
+ * The column is measured from the sheet. A comment keeps the first line of
+ * its block. A footnote keeps the line of its mark.
  */
 
 import type { Editor } from "@tiptap/core";
 import { blockBarChain, blockDom } from "../block/chain.ts";
 import { placeComments, type CommentGaps, type CommentPlaceItem } from "./place.ts";
+import { footnoteNumbers, footnoteText } from "./footnote.ts";
 import { commentsOf } from "./index.ts";
-import type { CommentMode } from "./index.ts";
+import type { CommentMode, NoteKind } from "./index.ts";
 
-export type OpenState = { pos: number; index: number; mode: CommentMode } | null;
+export type OpenState = { kind: NoteKind; pos: number; index: number; mode: CommentMode } | null;
 
 export type NoteModel = {
+  kind: NoteKind;
   key: string;
   pos: number;
   index: number;
   text: string;
+  label: string;
 };
 
 export type Column = {
@@ -33,17 +37,45 @@ export function hasCommentAttr(node: { attrs: object } | null | undefined): bool
 }
 
 export function collectNotes(editor: Editor, open: OpenState): NoteModel[] {
+  const draftAt =
+    open?.kind === "footnote" && open.mode === "source" && editor.state.doc.nodeAt(open.pos)?.type.name !== "footnote"
+      ? open.pos
+      : null;
+  const numbers = footnoteNumbers(editor.state.doc, draftAt);
   const notes: NoteModel[] = [];
   editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "footnote") {
+      notes.push({
+        kind: "footnote",
+        key: `footnote:${pos}`,
+        pos,
+        index: 0,
+        text: footnoteText(node),
+        label: String(numbers.get(pos) ?? ""),
+      });
+      return false;
+    }
     if (!hasCommentAttr(node)) return;
     const comments = commentsOf(node);
-    const draft = open?.mode === "source" && open.pos === pos && open.index === comments.length;
+    const draft = open?.kind === "comment" && open.mode === "source" && open.pos === pos && open.index === comments.length;
     if (comments.length === 0 && !draft) return;
     comments.forEach((text, index) => {
-      notes.push({ key: `${pos}:${index}`, pos, index, text });
+      notes.push({ kind: "comment", key: `${pos}:${index}`, pos, index, text, label: "" });
     });
-    if (draft && open) notes.push({ key: `${pos}:${open.index}`, pos, index: open.index, text: "" });
+    if (draft && open) {
+      notes.push({ kind: "comment", key: `${pos}:${open.index}`, pos, index: open.index, text: "", label: "" });
+    }
   });
+  if (draftAt !== null && open) {
+    notes.push({
+      kind: "footnote",
+      key: `footnote:${draftAt}`,
+      pos: draftAt,
+      index: 0,
+      text: "",
+      label: String(numbers.get(draftAt) ?? ""),
+    });
+  }
   return notes;
 }
 
@@ -164,4 +196,30 @@ export function textOffset(note: HTMLElement): number {
 
 export function depthOf(editor: Editor, pos: number): number {
   return blockBarChain(editor.state.doc, pos + 1).find((bar) => bar.pos === pos)?.depth ?? 0;
+}
+
+/** A footnote sorts after the comments of the block that holds it. */
+export function footnoteDepth(editor: Editor, pos: number): number {
+  const chain = blockBarChain(editor.state.doc, pos + 1);
+  return (chain[chain.length - 1]?.depth ?? 0) + 1;
+}
+
+/**
+ * The text top of the line at `pos`.
+ * The caret's box is the line box. The text top is that box, lowered by the
+ * half-leading, so a note meets the line the way a comment meets its block.
+ */
+export function caretTextTop(editor: Editor, pos: number): number | null {
+  let coords: { top: number };
+  try {
+    coords = editor.view.coordsAtPos(pos);
+  } catch {
+    return null;
+  }
+  const found = editor.view.domAtPos(pos);
+  const host = found.node instanceof HTMLElement ? found.node : found.node.parentElement;
+  if (!host) return coords.top;
+  const style = getComputedStyle(host);
+  const { fontSize, lineHeight } = lineBox(style);
+  return coords.top + (lineHeight - fontSize) / 2;
 }

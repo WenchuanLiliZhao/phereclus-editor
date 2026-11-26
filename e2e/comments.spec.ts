@@ -440,6 +440,37 @@ test.describe("comments in the column", () => {
   });
 });
 
+test.describe("footnotes in the column", () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+  test.beforeEach(async ({ page }) => {
+    await boot(page);
+  });
+
+  test("Footnote opens a draft beside the caret, and Escape stores the mark", async ({ page }) => {
+    await page.evaluate((value) => window.__demo?.setDoc(value), noted);
+    await expect(page.locator(".ProseMirror")).toBeVisible();
+    await settle(page);
+    await page.locator(".ProseMirror p").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type("/");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.getByPlaceholder("Search").fill("Footnote");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    const source = page.getByTestId("comment-source");
+    await expect(source).toBeFocused();
+    await expect(page.getByTestId("footnote-mark")).toHaveText("1");
+    await page.keyboard.type("A marked note.");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => docText(page)).toContain("A marked note.");
+    await expect(page.getByTestId("footnote-mark")).toHaveText("1");
+    const note = page.locator("[data-kind='footnote']");
+    await expect(note).toContainText("A marked note.");
+    await expect(note).toContainText("1");
+    await expect(page.locator("[data-commented='true']")).toHaveCount(0);
+  });
+});
+
 test.describe("comments folded into a window", () => {
   test.use({ viewport: { width: 800, height: 800 } });
   test.beforeEach(async ({ page }) => {

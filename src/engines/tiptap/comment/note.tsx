@@ -210,10 +210,12 @@ function SourceField({
   initial,
   targets,
   sourceText,
+  label,
 }: {
   initial: string;
   targets: StatementTargets;
   sourceText: { current: string };
+  label: string;
 }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [source, setSource] = useState(initial);
@@ -301,7 +303,7 @@ function SourceField({
         <textarea
           ref={fieldRef}
           className={styles.input}
-          aria-label="Comment"
+          aria-label={label}
           data-testid="comment-source"
           value={source}
           spellCheck={false}
@@ -324,8 +326,8 @@ function SourceField({
   );
 }
 
-function stateOf(open: OpenState, pos: number, index: number): "idle" | "chosen" | "source" {
-  if (!open || open.pos !== pos || open.index !== index) return "idle";
+function stateOf(open: OpenState, note: NoteModel): "idle" | "chosen" | "source" {
+  if (!open || open.kind !== note.kind || open.pos !== note.pos || open.index !== note.index) return "idle";
   return open.mode;
 }
 
@@ -350,7 +352,7 @@ export function NoteView({
   onEdit: () => void;
   onOpenLink?: (url: string) => void;
 }) {
-  const state = stateOf(open, note.pos, note.index);
+  const state = stateOf(open, note);
   const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     const target = event.target;
     if (target instanceof Element) {
@@ -370,11 +372,16 @@ export function NoteView({
     }
     onEdit();
   };
-  const className = inWindow ? `${styles.footnote} ${styles.window}` : styles.footnote;
+  const className = [inWindow ? `${styles.footnote} ${styles.window}` : styles.footnote, note.label !== "" ? styles.marked : ""]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div
       className={className}
       data-testid="comment-note"
+      data-kind={note.kind}
+      data-key={note.key}
+      data-order={note.label}
       data-pos={note.pos}
       data-index={note.index}
       data-state={state}
@@ -386,10 +393,13 @@ export function NoteView({
       }}
       onClick={onClick}
     >
+      {note.label !== "" ? <span className={styles.index}>{note.label}</span> : null}
       {state === "source" ? (
-        <SourceField initial={note.text} targets={targets} sourceText={sourceText} />
+        <SourceField initial={note.text} targets={targets} sourceText={sourceText} label={note.kind === "footnote" ? "Footnote" : "Comment"} />
       ) : (
-        <CommentBody source={note.text} targets={targets} clamp={!inWindow && state === "idle"} />
+        <div className={note.label !== "" ? styles.markedText : undefined}>
+          <CommentBody source={note.text} targets={targets} clamp={!inWindow && state === "idle"} />
+        </div>
       )}
     </div>
   );

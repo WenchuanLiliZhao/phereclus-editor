@@ -66,6 +66,7 @@ The node names and attributes the schema accepts:
 | `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof` or an added form. A direct child of `doc`. `comments`. |
 | `environmentHead` | `text` and `inlineMath`, and no marks. |
 | `qed` | Inline, no content. `kind` is `end` or `step`. |
+| `footnote` | Inline, no content. `text` is the note. The number is not stored. It may stand where an inline formula may stand, except in a statement name and an environment head. |
 | `figure` | No content. The figures skill states `form`, `src`, `caption`, `kind`, `params`, and `width`. `comments`. |
 | `table` | One or more `tableRow`. `comments`. |
 | `tableRow` | `tableCell` or `tableHeader`. |

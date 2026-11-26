@@ -5,9 +5,9 @@ description: Describes the files at a Phereclus workspace root, how a notebook i
 
 # Workspace
 
-The workspace root holds `AGENTS.md`, `.phereclus/workspace.json`, `.phereclus/presets.json`, `.agents/skills/`, `settings.json` when the settings are not the default, and the notebook directories.
+The workspace root holds `AGENTS.md`, `.phereclus/workspace.json`, `.phereclus/presets.json`, `.agents/skills/`, `.agents/rules/`, `settings.json` when the settings are not the default, and the notebook directories.
 
-`AGENTS.md` registers the skills Phereclus owns. The editor owns that file and may replace it. Leave `.phereclus/workspace.json` unchanged. The editor owns it.
+`AGENTS.md` names where the skills and the rules stand. It does not list them. The editor owns that file and may replace it. Leave `.phereclus/workspace.json` unchanged. The editor owns it.
 
 ```json
 { "version": 1, "title": "Geometry", "created": "2026-11-21T12:00:00.000Z" }
@@ -18,12 +18,12 @@ The workspace root holds `AGENTS.md`, `.phereclus/workspace.json`, `.phereclus/p
 `.phereclus/presets.json` records the revision of the files Phereclus owns. The editor owns it and may replace it.
 
 ```json
-{ "rev": 2 }
+{ "rev": 4 }
 ```
 
 `rev` is an integer. A missing file, or a file that is not this record, leaves the revision unknown.
 
-The editor owns `.agents/skills/phereclus/` and may replace it. Leave that directory unchanged. A skill of the user is `.agents/skills/user/<name>/SKILL.md`, registered in `.agents/skills/user/AGENTS.md`. The editor writes that file when it is missing and does not replace it.
+The editor owns `.agents/skills/phereclus/` and `.agents/rules/phereclus/`, and may replace them. Each directory holds an `AGENTS.md`, and the editor owns that file. Leave those directories unchanged. A skill of the user is `.agents/skills/user/<name>/SKILL.md`, registered in `.agents/skills/user/AGENTS.md`. A rule of the user is `.agents/rules/user/<name>.md`, registered in `.agents/rules/user/AGENTS.md`. The editor writes each of those two files when it is missing and does not replace it.
 
 ## Settings
 

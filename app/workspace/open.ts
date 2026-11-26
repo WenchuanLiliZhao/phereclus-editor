@@ -11,10 +11,9 @@ import { WORKSPACE_DIR, WORKSPACE_FILE, WORKSPACE_VERSION, type WorkspaceRecord 
 import {
   PRESETS_PATH,
   PRESETS_REV,
-  USER_AGENTS_PATH,
   ownedPresets,
   presetsRecordText,
-  userAgentsTemplate,
+  userPresets,
 } from "./presets.ts";
 
 /** The sentence shown when the chosen folder is a notebook. */
@@ -55,7 +54,9 @@ export async function inspectFolder(root: string): Promise<FolderReport> {
   for (const path of ownedPresets().keys()) {
     if (!(await isRegularFile(join(root, path)))) missing.push(path);
   }
-  if (!(await isRegularFile(join(root, USER_AGENTS_PATH)))) missing.push(USER_AGENTS_PATH);
+  for (const path of userPresets().keys()) {
+    if (!(await isRegularFile(join(root, path)))) missing.push(path);
+  }
   if (!(await isRegularFile(join(root, PRESETS_PATH)))) missing.push(PRESETS_PATH);
   return { notebook, record, missing };
 }
@@ -89,10 +90,12 @@ export async function normalizeWorkspace(root: string, now: Date): Promise<void>
     wanted.set(`${WORKSPACE_DIR}/${WORKSPACE_FILE}`, `${JSON.stringify(record, null, 2)}\n`);
   }
   const presets = ownedPresets();
+  const user = userPresets();
   for (const path of report.missing) {
     const owned = presets.get(path);
     if (owned !== undefined) wanted.set(path, owned);
-    if (path === USER_AGENTS_PATH) wanted.set(path, userAgentsTemplate());
+    const registry = user.get(path);
+    if (registry !== undefined) wanted.set(path, registry);
     if (path === PRESETS_PATH) wanted.set(path, presetsRecordText(PRESETS_REV));
   }
   for (const [path, text] of wanted) {

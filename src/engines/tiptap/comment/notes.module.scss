@@ -32,6 +32,30 @@
   cursor: pointer;
 }
 
+.marked {
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+  column-gap: 0.3em;
+}
+
+.index {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: calc((var(--fn-line) - 1) * var(--fn-size) / 2);
+  font-weight: 500;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--color-accent);
+}
+
+.markedText,
+.marked > .source {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
 .footnote:hover {
   color: var(--color-text-secondary);
 }

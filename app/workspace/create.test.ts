@@ -33,15 +33,23 @@ describe("createWorkspace", () => {
     const record: unknown = JSON.parse(await readFile(join(root, ".phereclus/workspace.json"), "utf8"));
     expect(record).toEqual({ version: 1, title: "Field Notes", created: "2026-11-21T12:00:00.000Z" });
     const agents = await readFile(join(root, "AGENTS.md"), "utf8");
+    expect(agents).toContain(".agents/skills/phereclus/");
+    expect(agents).toContain(".agents/skills/user/");
+    expect(agents).toContain(".agents/rules/phereclus/");
+    expect(agents).toContain(".agents/rules/user/");
     for (const name of ["workspace", "notebook", "page", "figures"]) {
       const path = `.agents/skills/phereclus/${name}/SKILL.md`;
-      expect(agents).toContain(path);
+      expect(agents).not.toContain(path);
       const skill = await readFile(join(root, path), "utf8");
       expect(skill.startsWith("---\n")).toBe(true);
       expect(skill).toContain(`name: phereclus-${name}`);
     }
-    expect(agents).toContain(".agents/skills/user/AGENTS.md");
+    expect((await readdir(join(root, ".agents/skills/phereclus"))).sort()).toEqual(
+      ["AGENTS.md", "figures", "notebook", "page", "workspace"].sort(),
+    );
     expect(await readdir(join(root, ".agents/skills/user"))).toEqual(["AGENTS.md"]);
+    expect(await readdir(join(root, ".agents/rules/phereclus"))).toEqual(["AGENTS.md"]);
+    expect(await readdir(join(root, ".agents/rules/user"))).toEqual(["AGENTS.md"]);
     expect(await listNotebooks(root)).toEqual([]);
     expect(await readWorkspaceTitle(root)).toBe("Field Notes");
   });

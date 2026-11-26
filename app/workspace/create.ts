@@ -1,9 +1,12 @@
 /**
  * A new workspace.
  * The directory takes the folder name of the title, under the parent the person chose.
- * The workspace record stands in `.phereclus/`. The skills Phereclus owns stand in
- * `.agents/skills/phereclus/`, and `AGENTS.md` at the root registers them.
- * The person's own registry is `.agents/skills/user/AGENTS.md`.
+ * The workspace record stands in `.phereclus/`.
+ * `AGENTS.md` at the root names the skill directories and the rule directories, and does not list the skills.
+ * The skills Phereclus owns stand in `.agents/skills/phereclus/`, which holds its own `AGENTS.md`.
+ * The person's skill registry is `.agents/skills/user/AGENTS.md`.
+ * The rules Phereclus owns stand in `.agents/rules/phereclus/`, which holds its own `AGENTS.md`.
+ * The person's rule registry is `.agents/rules/user/AGENTS.md`.
  * `.phereclus/presets.json` records the revision of the files Phereclus owns.
  * No notebook is written.
  */
@@ -14,10 +17,9 @@ import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
 import {
   PRESETS_PATH,
   PRESETS_REV,
-  USER_AGENTS_PATH,
   ownedPresets,
   presetsRecordText,
-  userAgentsTemplate,
+  userPresets,
 } from "./presets.ts";
 
 export const WORKSPACE_DIR = ".phereclus";
@@ -30,8 +32,8 @@ export type WorkspaceRecord = { version: number; title: string; created: string 
 /** The files a new workspace receives, by path from its root. */
 export function workspaceFiles(record: WorkspaceRecord): ReadonlyMap<string, string> {
   const files = new Map<string, string>(ownedPresets());
+  for (const [path, text] of userPresets()) files.set(path, text);
   files.set(`${WORKSPACE_DIR}/${WORKSPACE_FILE}`, `${JSON.stringify(record, null, 2)}\n`);
-  files.set(USER_AGENTS_PATH, userAgentsTemplate());
   files.set(PRESETS_PATH, presetsRecordText(PRESETS_REV));
   return files;
 }
