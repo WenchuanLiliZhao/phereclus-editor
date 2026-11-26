@@ -4,17 +4,16 @@
  */
 
 import type { IsoInstant, NotebookMeta, NotebookPatch } from "../contract.ts";
-import type { StatementCounter } from "../../src/numbering/index.ts";
+import { formatNotation, defaultNotation, parseNotation } from "../../src/notation/notation.ts";
 import {
   defaultNumbering,
   defaultStatementNumbering,
+  formatStatementNumbering,
   legacyOwn,
   parseBookStyle,
   parseNumbering,
   parseStatementNumbering,
 } from "../../src/numbering/index.ts";
-import { formatListLabels } from "../../src/notation/lists.ts";
-import { defaultNotation, parseNotation } from "../../src/notation/notation.ts";
 
 function invalid(): never {
   throw new Error("Invalid notebook.");
@@ -30,11 +29,6 @@ function invalidStatements(): never {
 
 function invalidNotation(): never {
   throw new Error("Invalid notation.");
-}
-
-function formatCounter(counter: StatementCounter): { relation: string; with?: string } {
-  if (counter.relation === "share") return { relation: "share", with: counter.with };
-  return { relation: counter.relation };
 }
 
 function instant(now: Date): IsoInstant {
@@ -160,6 +154,7 @@ export function formatNotebook(meta: NotebookMeta): string {
         style: meta.style,
         numbering: {
           enabled: meta.numbering.enabled,
+          scheme: meta.numbering.scheme,
           mainFrom: meta.numbering.mainFrom,
           appendixFrom: meta.numbering.appendixFrom,
           backFrom: meta.numbering.backFrom,
@@ -176,38 +171,8 @@ export function formatNotebook(meta: NotebookMeta): string {
           })),
           unnumbered: meta.numbering.unnumbered,
         },
-        statements: {
-          theorem: formatCounter(meta.statements.theorem),
-          definition: formatCounter(meta.statements.definition),
-          lemma: formatCounter(meta.statements.lemma),
-          axiom: formatCounter(meta.statements.axiom),
-        },
-        notation: {
-          words: {
-            theorem: meta.notation.words.theorem,
-            definition: meta.notation.words.definition,
-            lemma: meta.notation.words.lemma,
-            axiom: meta.notation.words.axiom,
-          },
-          environments: meta.notation.environments.map((item) => ({
-            id: item.id,
-            label: item.label,
-            description: item.description,
-            counter: formatCounter(item.counter),
-          })),
-          forms: meta.notation.forms.map((item) => ({
-            id: item.id,
-            label: item.label,
-            description: item.description,
-          })),
-          macros: meta.notation.macros.map((item) => ({
-            name: item.name,
-            arguments: item.arguments,
-            definition: item.definition,
-            description: item.description,
-          })),
-          lists: formatListLabels(meta.notation.lists),
-        },
+        statements: formatStatementNumbering(meta.statements),
+        notation: formatNotation(meta.notation),
       },
       null,
       2,

@@ -6,6 +6,7 @@
 export {
   defaultNumbering,
   defaultStatementNumbering,
+  formatStatementNumbering,
   isStatementKind,
   legacyOwn,
   numberStatements,
@@ -13,20 +14,22 @@ export {
   parseBookStyle,
   parseNumbering,
   parseStatementNumbering,
+  withScheme,
 } from "./core.ts";
+export { appendixLevels, defaultLevelRule, schemeLevels, statementKinds } from "./settings.ts";
 export { styleOf } from "./styles/index.ts";
 export type {
   BookStyle,
+  ExtraStatementCounter,
+  LevelName,
   LevelRule,
   MatterRange,
+  NumberingScheme,
   NumberingSettings,
   NumberNode,
   NumberPart,
   NumeralFormat,
   PageNumber,
-  Preset,
-  PresetName,
-  ExtraStatementCounter,
   StatementCounter,
   StatementKind,
   StatementNumber,

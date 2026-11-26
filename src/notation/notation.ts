@@ -4,14 +4,24 @@
  * A built-in statement has a fixed account. A statement added here, and a macro,
  * are written with the notation, and each carries an account of what it is.
  * A statement added here can be referenced, and it has a counter.
- * An environment is unnumbered. Proof is preset. One added here is a `form`.
+ * An environment is unnumbered. Proof and Paragraph are preset. One added here is a `form`.
  * qedstep and qed are preset marks in the text. They are not stored, and they are not macros.
  * The opened folder stores one notation for every notebook, and with it the labels of its lists.
  * A notebook file may still carry the same shape. This stage does not apply that copy.
  */
 
-import type { StatementCounter, StatementKind } from "../numbering/settings.ts";
-import { defaultListLabels, parseListLabels, type ListLabels } from "./lists.ts";
+import { statementKinds, type StatementCounter, type StatementKind } from "../numbering/settings.ts";
+import { defaultListLabels, formatListLabels, parseListLabels, type ListLabels } from "./lists.ts";
+
+/** The body of a statement or an environment. `normal` is the voice of the sheet. */
+export type BodyVoice = "normal" | "italic";
+
+/** Whether a title is italic, whether it is bold, and the body under it. */
+export type FormFace = {
+  readonly titleItalic: boolean;
+  readonly titleBold: boolean;
+  readonly body: BodyVoice;
+};
 
 /** A statement the mathematics style already numbers. */
 export type BuiltinEnvironment = {
@@ -26,6 +36,7 @@ export type CustomEnvironment = {
   readonly label: string;
   readonly description: string;
   readonly counter: StatementCounter;
+  readonly body: BodyVoice;
 };
 
 /** A command a formula of this notebook may use. `name` has no backslash. `arguments` is how many it takes, from 0 to 9. `definition` is the TeX it renders as. */
@@ -36,12 +47,15 @@ export type NotebookMacro = {
   readonly description: string;
 };
 
-/** An unnumbered environment this notebook adds. `id` is the kind stored on the block. `label` is the head when the block's own head is empty. */
-export type NotebookForm = {
+/** The name of an unnumbered environment, before its face. */
+export type FormAccount = {
   readonly id: string;
   readonly label: string;
   readonly description: string;
 };
+
+/** An unnumbered environment this notebook adds. `id` is the kind stored on the block. `label` is the head when the block's own head is empty. */
+export type NotebookForm = FormAccount & FormFace;
 
 /** A mark the text places at the right of a line. It is not a macro. */
 export type PresetMark = {
@@ -51,20 +65,32 @@ export type PresetMark = {
 };
 
 /** The words the preset statements show. A blank word is not stored. */
-export type StatementWords = {
-  readonly theorem: string;
-  readonly definition: string;
-  readonly lemma: string;
-  readonly axiom: string;
+export type StatementWords = { readonly [K in StatementKind]: string };
+
+/** The body of each preset statement. */
+export type StatementVoices = { readonly [K in StatementKind]: BodyVoice };
+
+/** The face of each preset environment. */
+export type FormFaces = {
+  readonly proof: FormFace;
+  readonly paragraph: FormFace;
 };
 
-/** The statements this notebook adds, the words of the preset statements, the environments it adds, the macros stored with it, and the labels of its lists. */
+/** The statements this notebook adds, the words and bodies of the preset statements, the environments it adds, the macros stored with it, and the labels of its lists. */
 export type NotebookNotation = {
   readonly words: StatementWords;
+  readonly voices: StatementVoices;
+  readonly faces: FormFaces;
   readonly environments: readonly CustomEnvironment[];
   readonly forms: readonly NotebookForm[];
   readonly macros: readonly NotebookMacro[];
   readonly lists: ListLabels;
+};
+
+/** The statements and forms whose faces the reading draws. A kind that is absent is the sheet. */
+export type ReadingFace = {
+  readonly statements: ReadonlyMap<string, BodyVoice>;
+  readonly forms: ReadonlyMap<string, FormFace>;
 };
 
 export const builtinEnvironments: readonly BuiltinEnvironment[] = [
@@ -79,23 +105,73 @@ export const builtinEnvironments: readonly BuiltinEnvironment[] = [
     description: "A name the book gives to a notion, and the condition that fixes the name.",
   },
   {
+    id: "axiom",
+    label: "Axiom",
+    description: "A proposition the book takes without proof.",
+  },
+  {
+    id: "notation",
+    label: "Notation",
+    description: "A convention for how a sign is written.",
+  },
+  {
+    id: "proposition",
+    label: "Proposition",
+    description: "A result the book asserts and proves, of less weight than a theorem.",
+  },
+  {
+    id: "corollary",
+    label: "Corollary",
+    description: "A result that follows from a statement already proved.",
+  },
+  {
     id: "lemma",
     label: "Lemma",
     description: "A proposition proved in order to prove another.",
   },
   {
-    id: "axiom",
-    label: "Axiom",
-    description: "A proposition the book takes without proof.",
+    id: "problem",
+    label: "Problem",
+    description: "A claim the book sets down and does not prove in the text.",
+  },
+  {
+    id: "example",
+    label: "Example",
+    description: "An illustration of the preceding statement.",
+  },
+  {
+    id: "note",
+    label: "Note",
+    description: "A short note on the preceding statement.",
+  },
+  {
+    id: "remark",
+    label: "Remark",
+    description: "An aside on the preceding statement.",
+  },
+  {
+    id: "postulation",
+    label: "Postulation",
+    description: "A working assumption the book takes, short of an axiom.",
+  },
+  {
+    id: "solution",
+    label: "Solution",
+    description: "The resolution of a problem. Its counter runs through the book.",
   },
 ];
 
-/** Proof is the preset environment. Its head is this word until the block replaces it. */
-export const builtinForms: readonly NotebookForm[] = [
+/** Proof and Paragraph are the preset environments. The head is this word until the block replaces it. */
+export const builtinForms: readonly FormAccount[] = [
   {
     id: "proof",
     label: "Proof",
     description: "An argument that a statement holds. A head typed in the text replaces Proof.",
+  },
+  {
+    id: "paragraph",
+    label: "Paragraph",
+    description: "An unnumbered block whose head is a title. The title is bold, and the body is the voice of the sheet.",
   },
 ];
 
@@ -117,15 +193,47 @@ export const presetMarks: readonly PresetMark[] = [
 ];
 
 const builtinIds = new Set<string>(builtinEnvironments.map((item) => item.id));
+const builtinFormIds = new Set<string>(builtinForms.map((item) => item.id));
 const presetMarkNames = new Set<string>(presetMarks.map((item) => item.name));
-
 /** The word a preset statement shows when the folder has not stored one. */
 export function defaultStatementWords(): StatementWords {
-  return { theorem: "Theorem", definition: "Definition", lemma: "Lemma", axiom: "Axiom" };
+  return freshWords();
 }
 
-function isPreset(kind: string): kind is keyof StatementWords {
-  return kind === "theorem" || kind === "definition" || kind === "lemma" || kind === "axiom";
+function freshWords(): { -readonly [K in StatementKind]: string } {
+  const words = {} as { -readonly [K in StatementKind]: string };
+  for (const item of builtinEnvironments) words[item.id] = item.label;
+  return words;
+}
+
+/** The body each preset statement starts with. Each kind starts in the voice of the sheet. */
+export function defaultStatementVoices(): StatementVoices {
+  return freshVoices();
+}
+
+function freshVoices(): { -readonly [K in StatementKind]: BodyVoice } {
+  const voices = {} as { -readonly [K in StatementKind]: BodyVoice };
+  for (const kind of statementKinds) voices[kind] = "normal";
+  return voices;
+}
+
+/** The face Proof starts with: an italic title, not bold, and a body in the voice of the sheet. */
+export function defaultProofFace(): FormFace {
+  return { titleItalic: true, titleBold: false, body: "normal" };
+}
+
+/** The face Paragraph starts with: a bold title in the voice of the sheet, and a body in that voice. */
+export function defaultParagraphFace(): FormFace {
+  return { titleItalic: false, titleBold: true, body: "normal" };
+}
+
+/** The face of each preset environment. Each call returns a new object. */
+export function defaultFormFaces(): FormFaces {
+  return { proof: defaultProofFace(), paragraph: defaultParagraphFace() };
+}
+
+function isPreset(kind: string): kind is StatementKind {
+  return builtinIds.has(kind);
 }
 
 /** The word a preset statement shows in `notation`, or the label of a statement it adds. An unknown kind is its id. */
@@ -145,12 +253,9 @@ export function bindCustomLabels(environments: readonly CustomEnvironment[]): vo
 
 /** The words the heads and the references use for the preset statements. */
 export function bindStatementWords(words: StatementWords): void {
-  statementWords = {
-    theorem: words.theorem,
-    definition: words.definition,
-    lemma: words.lemma,
-    axiom: words.axiom,
-  };
+  const next = freshWords();
+  for (const kind of statementKinds) next[kind] = words[kind];
+  statementWords = next;
 }
 
 /** The word at the head of a statement. An unknown kind has none. A blank preset word is the built-in word. */
@@ -170,22 +275,37 @@ export function statementKindSet(environments: readonly CustomEnvironment[]): Se
   return kinds;
 }
 
-/** The words the heads use for environments this notebook adds. Proof is not among them. */
+/** The words the heads use for environments this notebook adds. Proof and Paragraph are not among them. */
 export function bindFormLabels(forms: readonly NotebookForm[]): void {
   formLabels = new Map(forms.map((item) => [item.id, item.label]));
 }
 
 /** The word at the head of an environment when the block does not replace it. An unknown kind has none. */
 export function formWord(kind: string): string {
-  if (kind === "proof") return builtinForms[0]?.label ?? "Proof";
+  const preset = builtinForms.find((item) => item.id === kind);
+  if (preset) return preset.label;
   return formLabels.get(kind) ?? "";
 }
 
-/** Kinds a document may treat as environments: proof, and these. */
+/** Kinds a document may treat as environments: the preset forms, and these. */
 export function formKindSet(forms: readonly NotebookForm[]): Set<string> {
-  const kinds = new Set<string>(["proof"]);
+  const kinds = new Set<string>(builtinFormIds);
   for (const item of forms) kinds.add(item.id);
   return kinds;
+}
+
+/** The faces the reading draws for this notation. Preset kinds are present, and so is each one the folder adds. */
+export function readingFaceOf(notation: NotebookNotation): ReadingFace {
+  const statements = new Map<string, BodyVoice>();
+  for (const kind of statementKinds) statements.set(kind, notation.voices[kind]);
+  for (const item of notation.environments) statements.set(item.id, item.body);
+  const forms = new Map<string, FormFace>();
+  forms.set("proof", notation.faces.proof);
+  forms.set("paragraph", notation.faces.paragraph);
+  for (const item of notation.forms) {
+    forms.set(item.id, { titleItalic: item.titleItalic, titleBold: item.titleBold, body: item.body });
+  }
+  return { statements, forms };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -220,13 +340,39 @@ function readWord(value: unknown, fallback: string): string {
 }
 
 function readWords(value: unknown): StatementWords {
-  const base = defaultStatementWords();
-  if (!isRecord(value)) return base;
+  const words = freshWords();
+  if (!isRecord(value)) return words;
+  for (const kind of statementKinds) words[kind] = readWord(value[kind], words[kind]);
+  return words;
+}
+
+function readBody(value: unknown, fallback: BodyVoice): BodyVoice {
+  if (value === "normal" || value === "italic") return value;
+  return fallback;
+}
+
+function readVoices(value: unknown): StatementVoices {
+  const voices = freshVoices();
+  if (!isRecord(value)) return voices;
+  for (const kind of statementKinds) voices[kind] = readBody(value[kind], voices[kind]);
+  return voices;
+}
+
+function readFace(value: unknown, fallback: FormFace): FormFace {
+  if (!isRecord(value)) return { ...fallback };
   return {
-    theorem: readWord(value.theorem, base.theorem),
-    definition: readWord(value.definition, base.definition),
-    lemma: readWord(value.lemma, base.lemma),
-    axiom: readWord(value.axiom, base.axiom),
+    titleItalic: typeof value.titleItalic === "boolean" ? value.titleItalic : fallback.titleItalic,
+    titleBold: typeof value.titleBold === "boolean" ? value.titleBold : fallback.titleBold,
+    body: readBody(value.body, fallback.body),
+  };
+}
+
+function readFaces(value: unknown): FormFaces {
+  const faces = defaultFormFaces();
+  if (!isRecord(value)) return faces;
+  return {
+    proof: readFace(value.proof, faces.proof),
+    paragraph: readFace(value.paragraph, faces.paragraph),
   };
 }
 
@@ -241,7 +387,7 @@ function macroName(value: unknown): string | null {
 }
 
 function formId(value: unknown): string | null {
-  if (typeof value !== "string" || !/^[a-z][a-z0-9]*$/.test(value) || value === "proof") return null;
+  if (typeof value !== "string" || !/^[a-z][a-z0-9]*$/.test(value) || builtinFormIds.has(value)) return null;
   return value;
 }
 
@@ -260,7 +406,8 @@ function readForms(value: unknown): NotebookForm[] {
     const description = text(item.description);
     if (id === null || label === "" || description === null || seen.has(id)) continue;
     seen.add(id);
-    forms.push({ id, label, description });
+    const face = readFace(item, defaultProofFace());
+    forms.push({ id, label, description, titleItalic: face.titleItalic, titleBold: face.titleBold, body: face.body });
   }
   return forms;
 }
@@ -285,7 +432,13 @@ export function parseNotation(value: unknown, own: "book" | "page" = "page"): No
     const description = text(item.description);
     if (id === null || label === "" || description === null || seenIds.has(id)) continue;
     seenIds.add(id);
-    environments.push({ id, label, description, counter: readCounter(item.counter, id, own) });
+    environments.push({
+      id,
+      label,
+      description,
+      counter: readCounter(item.counter, id, own),
+      body: readBody(item.body, "normal"),
+    });
   }
   const macros: NotebookMacro[] = [];
   const seenNames = new Set<string>();
@@ -298,12 +451,74 @@ export function parseNotation(value: unknown, own: "book" | "page" = "page"): No
     seenNames.add(name);
     macros.push({ name, arguments: readArguments(item.arguments, definition), definition, description });
   }
-  return { words: readWords(value.words), environments, forms: readForms(value.forms), macros, lists: parseListLabels(value.lists) };
+  return {
+    words: readWords(value.words),
+    voices: readVoices(value.voices),
+    faces: readFaces(value.faces),
+    environments,
+    forms: readForms(value.forms),
+    macros,
+    lists: parseListLabels(value.lists),
+  };
 }
 
 /** Notation for a notebook that does not store one. Each call returns a new object. */
 export function defaultNotation(): NotebookNotation {
-  return { words: defaultStatementWords(), environments: [], forms: [], macros: [], lists: defaultListLabels() };
+  return {
+    words: defaultStatementWords(),
+    voices: defaultStatementVoices(),
+    faces: defaultFormFaces(),
+    environments: [],
+    forms: [],
+    macros: [],
+    lists: defaultListLabels(),
+  };
+}
+
+function formatCounter(counter: StatementCounter): StatementCounter {
+  if (counter.relation === "share") return { relation: "share", with: counter.with };
+  return { relation: counter.relation };
+}
+
+function formatFace(face: FormFace): FormFace {
+  return { titleItalic: face.titleItalic, titleBold: face.titleBold, body: face.body };
+}
+
+/**
+ * The notation object the settings file and a notebook file write.
+ * The keys are words, voices, faces, environments, forms, macros, and lists.
+ */
+export function formatNotation(notation: NotebookNotation) {
+  return {
+    words: Object.fromEntries(statementKinds.map((kind) => [kind, notation.words[kind]])),
+    voices: Object.fromEntries(statementKinds.map((kind) => [kind, notation.voices[kind]])),
+    faces: {
+      proof: formatFace(notation.faces.proof),
+      paragraph: formatFace(notation.faces.paragraph),
+    },
+    environments: notation.environments.map((item) => ({
+      id: item.id,
+      label: item.label,
+      description: item.description,
+      counter: formatCounter(item.counter),
+      body: item.body,
+    })),
+    forms: notation.forms.map((item) => ({
+      id: item.id,
+      label: item.label,
+      description: item.description,
+      titleItalic: item.titleItalic,
+      titleBold: item.titleBold,
+      body: item.body,
+    })),
+    macros: notation.macros.map((item: NotebookMacro) => ({
+      name: item.name,
+      arguments: item.arguments,
+      definition: item.definition,
+      description: item.description,
+    })),
+    lists: formatListLabels(notation.lists),
+  };
 }
 
 function readArguments(value: unknown, definition: string): number {

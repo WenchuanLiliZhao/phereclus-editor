@@ -10,12 +10,11 @@ import { readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   defaultStatementNumbering,
+  formatStatementNumbering,
   legacyOwn,
   parseStatementNumbering,
-  type StatementCounter,
 } from "../../src/numbering/index.ts";
-import { formatListLabels } from "../../src/notation/lists.ts";
-import { defaultNotation, parseNotation, type NotebookForm, type NotebookMacro } from "../../src/notation/notation.ts";
+import { defaultNotation, formatNotation, parseNotation } from "../../src/notation/notation.ts";
 import {
   SETTINGS_FILE,
   type WorkspaceSettings,
@@ -34,11 +33,6 @@ async function writeAtomic(path: string, text: string): Promise<void> {
   const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
   await writeFile(temporary, text, "utf8");
   await rename(temporary, path);
-}
-
-function formatCounter(counter: StatementCounter): StatementCounter {
-  if (counter.relation === "share") return { relation: "share", with: counter.with };
-  return { relation: counter.relation };
 }
 
 /** Read a settings value. The result is null when either half cannot be read. */
@@ -64,38 +58,8 @@ export function formatWorkspaceSettings(settings: WorkspaceSettings): string {
   return (
     JSON.stringify(
       {
-        statements: {
-          theorem: formatCounter(settings.statements.theorem),
-          definition: formatCounter(settings.statements.definition),
-          lemma: formatCounter(settings.statements.lemma),
-          axiom: formatCounter(settings.statements.axiom),
-        },
-        notation: {
-          words: {
-            theorem: settings.notation.words.theorem,
-            definition: settings.notation.words.definition,
-            lemma: settings.notation.words.lemma,
-            axiom: settings.notation.words.axiom,
-          },
-          environments: settings.notation.environments.map((item) => ({
-            id: item.id,
-            label: item.label,
-            description: item.description,
-            counter: formatCounter(item.counter),
-          })),
-          forms: settings.notation.forms.map((item: NotebookForm) => ({
-            id: item.id,
-            label: item.label,
-            description: item.description,
-          })),
-          macros: settings.notation.macros.map((item: NotebookMacro) => ({
-            name: item.name,
-            arguments: item.arguments,
-            definition: item.definition,
-            description: item.description,
-          })),
-          lists: formatListLabels(settings.notation.lists),
-        },
+        statements: formatStatementNumbering(settings.statements),
+        notation: formatNotation(settings.notation),
       },
       null,
       2,

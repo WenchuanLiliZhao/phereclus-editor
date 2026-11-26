@@ -1,0 +1,41 @@
+/* The indent of a paragraph in the reading.
+
+   The reading indents a paragraph as TeX does. A paragraph is indented unless it opens its container, follows a
+   heading or a rule, continues the sentence of a block formula, or continues the block before it. A paragraph
+   inside an item of a list, a cell of a table, or a caption keeps the setting written for that element, and
+   these rules do not reach it. */
+
+/* The flow and the bodies that follow it.
+
+   The root of the reading, the body of a statement, the body of an environment, and a quotation each set their
+   paragraphs by the same rule. The paragraph that the run-in name of a statement or the head of an environment
+   runs into also opens flush, and the sheets of those blocks write that. */
+
+/* Departs from the spec. The sheet indents only a paragraph that follows a paragraph, so a paragraph after a list, a quotation, code, a table, a figure, or a statement opens a new group without an indent. The editor indents every paragraph after the first, as TeX does, and opens flush only after a heading, a rule, or a block formula it continues. Inside the spec, a paragraph after such a block would stand flush at the start of its group. A continuation after these blocks is flush as well. */
+[data-live-reading] .ProseMirror > p,
+[data-live-reading] .ProseMirror :is([data-statement], [data-environment], blockquote) > p {
+  text-indent: var(--article-indent);
+}
+
+[data-live-reading] .ProseMirror > p:first-child,
+[data-live-reading] .ProseMirror :is([data-statement], [data-environment], blockquote) > p:first-child,
+[data-live-reading] .ProseMirror > :is(h1, h2, h3, h4, h5, h6, hr) + p {
+  text-indent: 0;
+}
+
+/* The continuation of a formula.
+
+   The text after a block formula continues the sentence that holds the formula, so it is not indented.
+   A paragraph the writer opens there carries the mark, and the rule of the formula indents it. */
+
+[data-live-reading] .ProseMirror .tiptap-mathematics-render[data-type="block-math"] + p:not([data-opens="true"]) {
+  text-indent: 0;
+}
+
+/* The continuation of a block.
+
+   A paragraph marked as continuing the block before it is not indented. */
+
+[data-live-reading] .ProseMirror :is(ul, ol, blockquote, pre, [data-statement], [data-environment]) + p[data-continues="true"] {
+  text-indent: 0;
+}

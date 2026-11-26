@@ -1,6 +1,6 @@
 /**
  * The numbering of a notebook's pages and statements.
- * A style owns presets and the spelling of a numeral. The core does not.
+ * A style owns the structures and the spelling of a numeral. The core does not spell a number.
  */
 
 /** The styles this editor can store. Mathematics is the only one so far. */
@@ -21,15 +21,72 @@ export type LevelRule = {
   restarts: boolean;
 };
 
+/** A structure whose level list fixes the depth of numbering. */
+export type NumberingScheme = "parts" | "book" | "article";
+
+/** The name a scheme gives to one index of a level list. */
+export type LevelName = "part" | "chapter" | "section";
+
+/**
+ * The names of the main-matter levels, from the root downward.
+ * Parts has a part, a chapter, and a section. A book has a chapter and a section.
+ * An article has a section.
+ */
+export const schemeLevels: Record<NumberingScheme, readonly LevelName[]> = {
+  parts: ["part", "chapter", "section"],
+  book: ["chapter", "section"],
+  article: ["section"],
+};
+
+/**
+ * The names of the appendix levels, from the appendix root downward.
+ * Parts and a book have a chapter and a section. An article has a section.
+ */
+export const appendixLevels: Record<NumberingScheme, readonly LevelName[]> = {
+  parts: ["chapter", "section"],
+  book: ["chapter", "section"],
+  article: ["section"],
+};
+
+/**
+ * The rule a level takes when a scheme gains that name.
+ * Each call returns a new object.
+ * In the main matter, a part is Roman and is not carried downward, a chapter is arabic and is carried, and a section is arabic, carried, and restarted.
+ * In an appendix, a chapter is `Alph`, carried, and not restarted. A section is arabic, carried, and restarted, except under an article, where the section is `Alph`, carried, and not restarted.
+ */
+export function defaultLevelRule(
+  scheme: NumberingScheme,
+  range: "main" | "appendix",
+  name: LevelName,
+): LevelRule {
+  if (range === "appendix") {
+    if (name === "section" && scheme === "article") {
+      return { format: "Alph", shownBelow: true, restarts: false };
+    }
+    if (name === "section") return { format: "arabic", shownBelow: true, restarts: true };
+    return { format: "Alph", shownBelow: true, restarts: false };
+  }
+  switch (name) {
+    case "part":
+      return { format: "Roman", shownBelow: false, restarts: false };
+    case "chapter":
+      return { format: "arabic", shownBelow: true, restarts: false };
+    case "section":
+      return { format: "arabic", shownBelow: true, restarts: true };
+  }
+}
+
 /**
  * The numbering stored with a notebook.
  * `enabled` is the only way to number nothing: the other fields stay, and
- * turning it on again restores them. `main` has at least one level.
+ * turning it on again restores them. `scheme` names the levels, and the depth
+ * is the length of that scheme. `main` has at least one level.
  * A boundary is a root page id. Null starts the main matter at the first root,
  * or marks that the appendix or the back matter is absent.
  */
 export type NumberingSettings = {
   enabled: boolean;
+  scheme: NumberingScheme;
   mainFrom: string | null;
   appendixFrom: string | null;
   backFrom: string | null;
@@ -67,26 +124,37 @@ export type PageNumber = {
   parts: readonly NumberPart[];
 };
 
-/** A named starting point for the level rules and the joiner. Boundaries are not part of it. */
-export type PresetName = "book-with-parts" | "book" | "lecture-notes";
-
-export type Preset = {
-  name: PresetName;
-  label: string;
-  join: string;
-  main: readonly LevelRule[];
-  appendix: readonly LevelRule[];
-};
+/**
+ * A statement this editor numbers, in the order the settings list them.
+ * The order is the order of the numbered statements in the foundations preamble.
+ */
+export const statementKinds = [
+  "theorem",
+  "definition",
+  "axiom",
+  "notation",
+  "proposition",
+  "corollary",
+  "lemma",
+  "problem",
+  "example",
+  "note",
+  "remark",
+  "postulation",
+  "solution",
+] as const;
 
 /** A statement this editor numbers. */
-export type StatementKind = "theorem" | "definition" | "lemma" | "axiom";
+export type StatementKind = (typeof statementKinds)[number];
 
 /**
  * How one statement takes its number.
  * `book` keeps one register through the book, and the number has no prefix.
- * `page` keeps a register on each numbered page, and the number begins with
- * that page's number. On a page without a number there is no prefix, and the
- * register runs on through every such page.
+ * `page` keeps a register on the host, and the number begins with the host's
+ * number. The host is the page when that page has a number. A page deeper
+ * than the numbered levels takes the nearest numbered ancestor. A page in
+ * `unnumbered`, or one with an ancestor in `unnumbered`, and a page of the
+ * front or back matter, share one register and have no prefix.
  * `share` uses another statement's register, and so its prefix as well.
  * `sub` continues under the previous statement that is not itself a sub.
  * The parts are that statement's number, then 1, 2, 3, until a statement
@@ -105,12 +173,7 @@ export type ExtraStatementCounter = {
 };
 
 /** The counter of each preset statement. Each kind sets its own. */
-export type StatementNumbering = {
-  readonly theorem: StatementCounter;
-  readonly definition: StatementCounter;
-  readonly lemma: StatementCounter;
-  readonly axiom: StatementCounter;
-};
+export type StatementNumbering = { readonly [K in StatementKind]: StatementCounter };
 
 /** One statement, as much of it as numbering needs. A kind this notebook adds uses the counter stored with that statement. */
 export type StatementOccurrence = {
@@ -137,31 +200,33 @@ export type StatementNumber = {
  * What a style contributes.
  * Page numbering and statement numbering are separate. A statement can be
  * numbered when no page is. The core returns the structured number, and the
- * style spells it.
+ * style spells it. `schemes` names the structures the style offers.
  */
 export type Style = {
   id: BookStyle;
-  presets: readonly Preset[];
+  schemes: readonly { name: NumberingScheme; label: string }[];
   formatNumeral: (value: number, format: NumeralFormat) => string;
   formatNumber: (number: PageNumber, join: string) => string;
   formatStatementNumber: (number: StatementNumber) => string;
   statementLabel: (kind: string) => string;
-  matchingPreset: (settings: NumberingSettings) => PresetName | "custom";
 };
 
-/** Level rules shared by the book preset and the numbering used when a file omits one. */
+/** Level rules of the book scheme, and of the numbering used when a file omits one. A chapter, then a section. */
 export const bookMainRules: readonly LevelRule[] = [
   { format: "arabic", shownBelow: true, restarts: false },
   { format: "arabic", shownBelow: true, restarts: true },
 ];
 
-/** Level rules of an appendix in the mathematics style. */
+/** Level rules of an appendix in the book scheme. A chapter, then a section. The parts scheme uses the same two rules. */
 export const appendixRules: readonly LevelRule[] = [
   { format: "Alph", shownBelow: true, restarts: false },
   { format: "arabic", shownBelow: true, restarts: true },
 ];
 
-/** Level rules of a book that numbers its parts. */
+/**
+ * Level rules the walker tests pass for a book that numbers its parts.
+ * The part numeral is shown below, and a chapter restarts.
+ */
 export const bookWithPartsMainRules: readonly LevelRule[] = [
   { format: "Roman", shownBelow: true, restarts: false },
   { format: "arabic", shownBelow: true, restarts: true },

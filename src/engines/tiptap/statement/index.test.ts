@@ -102,7 +102,7 @@ describe("statementOccurrences", () => {
         ], "Cauchy"),
         {
           type: "statement",
-          attrs: { kind: "note", id: "skipped" },
+          attrs: { kind: "aside", id: "skipped" },
           content: [
             {
               type: "statement",
@@ -144,7 +144,7 @@ describe("statementOccurrences", () => {
       content: [
         {
           type: "statement",
-          attrs: { kind: "proposition", id: "p1" },
+          attrs: { kind: "claim", id: "p1" },
           content: [{ type: "statementName" }, { type: "paragraph" }],
         },
         {
@@ -155,7 +155,7 @@ describe("statementOccurrences", () => {
       ],
     };
     const allowed = statementKindSet([
-      { id: "proposition", label: "Proposition", description: "", counter: { relation: "page" } },
+      { id: "claim", label: "Claim", description: "", counter: { relation: "page" }, body: "normal" },
     ]);
     expect(statementOccurrences(doc, allowed).map((item) => item.id)).toEqual(["p1", "t1"]);
     expect(statementOccurrences(doc).map((item) => item.id)).toEqual(["t1"]);
@@ -249,14 +249,14 @@ describe("caretInBody", () => {
 describe("insertStatement", () => {
   test("inserts a custom environment when the notebook allows that kind", () => {
     const allowed = statementKindSet([
-      { id: "proposition", label: "Proposition", description: "", counter: { relation: "page" } },
+      { id: "claim", label: "Claim", description: "", counter: { relation: "page" }, body: "normal" },
     ]);
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
-    expect(insertStatement(editor, "proposition")).toBeNull();
-    const pos = insertStatement(editor, "proposition", undefined, allowed);
+    expect(insertStatement(editor, "claim")).toBeNull();
+    const pos = insertStatement(editor, "claim", undefined, allowed);
     expect(pos).not.toBeNull();
     const inserted = pos === null ? null : editor.state.doc.nodeAt(pos);
-    expect(inserted?.attrs.kind).toBe("proposition");
+    expect(inserted?.attrs.kind).toBe("claim");
   });
 
   test("replaces an empty paragraph and leaves the caret in the name", () => {

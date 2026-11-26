@@ -4,7 +4,8 @@
 
 import { useLayoutEffect } from "react";
 import type { Editor } from "@tiptap/core";
-import { bindCustomLabels, bindFormLabels, bindStatementWords, macroPreface, type NotebookNotation } from "../../../notation/notation.ts";
+import { bindCustomLabels, bindFormLabels, bindStatementWords, macroPreface, readingFaceOf, type NotebookNotation } from "../../../notation/notation.ts";
+import { publishReadingFace } from "../../../blocks/reading-face.ts";
 import { bindListLabels } from "../../../notation/lists.ts";
 import { setFormulaMacros } from "../math/face.ts";
 import { repaintFormulas } from "../math/index.ts";
@@ -17,6 +18,7 @@ export function usePageNotation(editor: Editor | null, notation: NotebookNotatio
     bindListLabels(notation.lists);
     setFormulaMacros(macroPreface(notation.macros));
     if (!editor || editor.isDestroyed) return;
+    publishReadingFace(editor, readingFaceOf(notation));
     editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
     repaintFormulas(editor.view.dom);
   }, [editor, notation]);

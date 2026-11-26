@@ -17,6 +17,8 @@ import type { FigureSources } from "../figure/index.ts";
 import { inlineFieldAt } from "../inline/index.ts";
 import { useInlineInsert } from "../insert/index.tsx";
 import { ListPanelHost } from "../list/panel.tsx";
+import { TableMenuHost } from "../table/menu.tsx";
+import "../table/table.scss";
 import "../math/index.scss";
 import { ReferenceHost } from "../reference/host.tsx";
 import "../block/range.scss";
@@ -31,6 +33,7 @@ import { usePageNotation } from "./notation.ts";
 import { bindPendingEdit } from "./pending.ts";
 import { keepWritingRoom } from "./room.ts";
 import "./room.scss";
+import "./indent.scss";
 import { pageRows } from "./rows.ts";
 
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
@@ -183,6 +186,7 @@ export function TiptapEditor({
       {insert.overlays}
       <StatementPanelHost editor={editor} />
       <ListPanelHost editor={editor} />
+      <TableMenuHost editor={editor} />
       <EditorFrame
         editor={editor}
         editingPos={insert.session?.kind === "blockMath" ? insert.session.pos : null}

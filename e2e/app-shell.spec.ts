@@ -1470,11 +1470,19 @@ test("Settings holds the statements, environments, marks, and macros of the fold
     await expect(window.getByRole("button", { name: "Theorem counter", exact: true })).toHaveText("Within the page");
     await expect(window.getByRole("button", { name: "Axiom counter", exact: true })).toHaveText("Through the book");
     await expect(
-      window.getByText("Theorem 1.2.1, Lemma 1.2.2, Definition 1.2.3, Axiom 1", { exact: true }),
+      window.getByText(
+        "Theorem 1.2.1, Definition 1.2.2, Axiom 1, Notation 1.2.3, Proposition 1.2.4, Corollary 1.2.5, Lemma 1.2.6, Problem 1.2.7, Example 1.2.7.1, Note 1.2.7.2, Remark 1.2.7.3, Postulation 1.2.8, Solution 1",
+        { exact: true },
+      ),
     ).toBeVisible();
     await window.getByRole("button", { name: "Lemma counter", exact: true }).click();
     await window.getByRole("menuitemradio", { name: "Under the previous statement", exact: true }).click();
-    await expect(window.getByText("Theorem 1.2.1, Lemma 1.2.1.1, Definition 1.2.2, Axiom 1", { exact: true })).toBeVisible();
+    await expect(
+      window.getByText(
+        "Theorem 1.2.1, Definition 1.2.2, Axiom 1, Notation 1.2.3, Proposition 1.2.4, Corollary 1.2.5, Lemma 1.2.5.1, Problem 1.2.6, Example 1.2.6.1, Note 1.2.6.2, Remark 1.2.6.3, Postulation 1.2.7, Solution 1",
+        { exact: true },
+      ),
+    ).toBeVisible();
     await window.getByRole("textbox", { name: "Axiom word", exact: true }).fill("Postulate");
     await expect.poll(async () => readFile(join(folder, "settings.json"), "utf8")).toContain('"axiom": "Postulate"');
     await window.getByRole("button", { name: "New statement", exact: true }).click();
@@ -1645,7 +1653,7 @@ test("notebook settings change which pages are numbered", async () => {
 
     const numberPages = window.getByRole("checkbox", { name: "Number pages", exact: true });
     await expect(numberPages).toBeChecked();
-    await expect(window.getByRole("button", { name: "Preset", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Preset", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Main matter begins at", exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Appendix begins at", exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Back matter begins at", exact: true })).toBeVisible();

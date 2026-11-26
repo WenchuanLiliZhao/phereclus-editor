@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { defaultStatementNumbering } from "../../src/numbering/index.ts";
-import { defaultNotation } from "../../src/notation/notation.ts";
+import { defaultNotation, defaultProofFace } from "../../src/notation/notation.ts";
 import { SETTINGS_FILE } from "../contract.ts";
 import { defaultWorkspaceSettings, formatWorkspaceSettings, parseWorkspaceSettings, readSettings, updateSettings } from "./settings.ts";
 
@@ -36,11 +36,11 @@ describe("workspace settings", () => {
     const withForm = await updateSettings(folder, {
       notation: {
         ...defaultNotation(),
-        forms: [{ id: "remark", label: "Remark", description: "A note." }],
+        forms: [{ id: "remark", label: "Remark", description: "A note.", ...defaultProofFace() }],
       },
     });
     expect(withForm.statements.axiom).toEqual({ relation: "page" });
-    expect(withForm.notation.forms).toEqual([{ id: "remark", label: "Remark", description: "A note." }]);
+    expect(withForm.notation.forms).toEqual([{ id: "remark", label: "Remark", description: "A note.", ...defaultProofFace() }]);
     expect(parseWorkspaceSettings(JSON.parse(await readFile(join(folder, SETTINGS_FILE), "utf8")))).toEqual(withForm);
   });
 

@@ -358,6 +358,38 @@ test("Enter after a block formula indents a new paragraph, and Backspace returns
   expect(await docText(page)).toContain("where x is real");
 });
 
+test("Backspace after a list continues the paragraph, and Enter indents it", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "bulletList",
+        content: [
+          { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] },
+        ],
+      },
+      { type: "paragraph" },
+    ],
+  });
+  const paragraph = page.locator(".ProseMirror > ul + p");
+  await paragraph.click();
+  await page.keyboard.type("where x is real");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
+
+  await expect
+    .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
+    .toBe(0);
+  const continued = await docText(page);
+  expect(continued).toContain('"continues":true');
+  expect(continued).toContain("where x is real");
+
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => paragraph.evaluate((element) => Number.parseFloat(getComputedStyle(element).textIndent)))
+    .toBeGreaterThan(0);
+});
+
 test("Command-Return leaves a block formula in the following sentence", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();

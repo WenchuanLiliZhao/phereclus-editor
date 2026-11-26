@@ -16,6 +16,7 @@ export function placeBlock(
     range?: { from: number; to: number };
     insertAfter: (selection: Selection) => boolean;
     opens: boolean;
+    continues?: boolean;
     land: (tr: Transaction, pos: number) => Transaction | null;
   },
 ): Transaction | null {
@@ -46,10 +47,14 @@ export function placeBlock(
   parts.push(node);
   if (right.content.size > 0) {
     /* Text on both sides: the part after the block is a continuation, even when the split paragraph was a new one. */
-    const attrs =
+    const opened =
       options.opens && left.content.size > 0 && parent.type.name === "paragraph"
         ? { ...parent.attrs, opens: false }
         : parent.attrs;
+    const attrs =
+      options.continues && left.content.size > 0 && parent.type.name === "paragraph"
+        ? { ...opened, continues: true }
+        : opened;
     parts.push(parent.type.create(attrs, right.content));
   }
 

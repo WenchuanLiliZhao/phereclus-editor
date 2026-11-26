@@ -1474,7 +1474,6 @@ export function Shell() {
     column = (
       <NotebookSettingsView
         title={notebookSummary?.title ?? ""}
-        style={bookStyle}
         settings={numbering}
         tree={drawn?.tree ?? []}
         onSettings={(next) => {

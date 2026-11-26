@@ -36,11 +36,53 @@ A new notebook is written in this shape. `created` and `updated` are UTC instant
   "statements": {
     "theorem": { "relation": "page" },
     "definition": { "relation": "share", "with": "theorem" },
+    "axiom": { "relation": "book" },
+    "notation": { "relation": "share", "with": "theorem" },
+    "proposition": { "relation": "share", "with": "theorem" },
+    "corollary": { "relation": "share", "with": "theorem" },
     "lemma": { "relation": "share", "with": "theorem" },
-    "axiom": { "relation": "book" }
+    "problem": { "relation": "share", "with": "theorem" },
+    "example": { "relation": "sub" },
+    "note": { "relation": "sub" },
+    "remark": { "relation": "sub" },
+    "postulation": { "relation": "share", "with": "theorem" },
+    "solution": { "relation": "book" }
   },
   "notation": {
-    "words": { "theorem": "Theorem", "definition": "Definition", "lemma": "Lemma", "axiom": "Axiom" },
+    "words": {
+      "theorem": "Theorem",
+      "definition": "Definition",
+      "axiom": "Axiom",
+      "notation": "Notation",
+      "proposition": "Proposition",
+      "corollary": "Corollary",
+      "lemma": "Lemma",
+      "problem": "Problem",
+      "example": "Example",
+      "note": "Note",
+      "remark": "Remark",
+      "postulation": "Postulation",
+      "solution": "Solution"
+    },
+    "voices": {
+      "theorem": "normal",
+      "definition": "normal",
+      "axiom": "normal",
+      "notation": "normal",
+      "proposition": "normal",
+      "corollary": "normal",
+      "lemma": "normal",
+      "problem": "normal",
+      "example": "normal",
+      "note": "normal",
+      "remark": "normal",
+      "postulation": "normal",
+      "solution": "normal"
+    },
+    "faces": {
+      "proof": { "titleItalic": true, "titleBold": false, "body": "normal" },
+      "paragraph": { "titleItalic": false, "titleBold": true, "body": "normal" }
+    },
     "environments": [],
     "forms": [],
     "macros": [],

@@ -8,6 +8,7 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import { statementKeys } from "./keys.ts";
 import { statementGuard, statementNumbersPlugin } from "./guard.ts";
+import { readingFacePlugin } from "../reading-face.ts";
 import { StatementRef } from "./reference.ts";
 import { aliasesOf, statementTargetsPlugin } from "./targets.ts";
 import "./statement.scss";
@@ -100,7 +101,7 @@ const Statement = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [statementNumbersPlugin(), statementGuard(), statementTargetsPlugin()];
+    return [statementNumbersPlugin(), readingFacePlugin(), statementGuard(), statementTargetsPlugin()];
   },
 });
 

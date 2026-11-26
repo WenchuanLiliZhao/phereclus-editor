@@ -1,0 +1,19 @@
+/* The trigger of the cell menu.
+
+   The host stands at the end of the cell's text and at the middle of its first line,
+   and the trigger is drawn before that point and centred on it. A measured place is an inline style. */
+
+.host {
+  position: fixed;
+  z-index: 4;
+  width: 0;
+  height: 0;
+}
+
+.trigger {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  translate: 0 -50%;
+}

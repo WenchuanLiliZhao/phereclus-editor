@@ -47,7 +47,7 @@ The node names and attributes the schema accepts:
 
 | Node | Content and attributes |
 | --- | --- |
-| `paragraph` | Inline content. `opens` is stored only when true, and then the paragraph is indented. `comments`. |
+| `paragraph` | Inline content. `opens` is stored only when true, and then the paragraph is indented. `continues` is stored only when true, in force only after a preceding block, and then the paragraph is not indented. `comments`. |
 | `heading` | Text. `level` is `2`. `comments`. |
 | `text` | `text`, and marks. |
 | `bulletList` | One or more `listItem`. `comments`. |
@@ -60,19 +60,21 @@ The node names and attributes the schema accepts:
 | `hardBreak` | Inline, no attributes. |
 | `blockMath` | No content. `latex` is the TeX source. `comments`. |
 | `inlineMath` | Inline, no content. `latex` is the TeX source. |
-| `statement` | `statementName`, then one or more of `paragraph`, `blockMath`, `figure`, `bulletList`, `orderedList`, `taskList`, `table`, `codeBlock`, `blockquote`. `kind` (`theorem`, `definition`, `lemma`, `axiom`, or an added statement), `id`, `aliases` (omitted when empty). A direct child of `doc`. `comments`. |
+| `statement` | `statementName`, then one or more of `paragraph`, `blockMath`, `figure`, `bulletList`, `orderedList`, `taskList`, `table`, `codeBlock`, `blockquote`. `kind` (`theorem`, `definition`, `axiom`, `notation`, `proposition`, `corollary`, `lemma`, `problem`, `example`, `note`, `remark`, `postulation`, `solution`, or an added statement), `id`, `aliases` (omitted when empty). A direct child of `doc`. `comments`. |
 | `statementName` | `text` and `inlineMath`, and no marks. |
 | `statementRef` | Inline, no content. `target` is a statement id. `form` is `full`, `number`, or `name`; `full` is the default and may be omitted. |
-| `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof` or an added form. A direct child of `doc`. `comments`. |
+| `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof`, `paragraph`, or an added form. A direct child of `doc`. `comments`. |
 | `environmentHead` | `text` and `inlineMath`, and no marks. |
 | `qed` | Inline, no content. `kind` is `end` or `step`. |
 | `footnote` | Inline, no content. `text` is the note. The number is not stored. It may stand where an inline formula may stand, except in a statement name and an environment head. |
 | `figure` | No content. The figures skill states `form`, `src`, `caption`, `kind`, `params`, and `width`. `comments`. |
 | `table` | One or more `tableRow`. `comments`. |
 | `tableRow` | `tableCell` or `tableHeader`. |
-| `tableCell`, `tableHeader` | Blocks. `colspan` and `rowspan` default to `1`. `colwidth` is an array of pixel widths or null. `align` is `left`, `center`, `right`, or null. |
+| `tableCell`, `tableHeader` | Blocks. `colspan` and `rowspan` default to `1`, and a default is omitted. `colwidth` is an array of pixel widths, omitted when null. `align` is `left`, `center`, or `right`, and it is omitted when unset. |
 | `codeBlock` | Text. `language` is a string or null. `comments`. |
 | `mention` | Inline, no content. `id` is the whole token. |
+
+The slash row Table inserts three columns and three rows where a quotation may stand. The first row is `tableHeader`, and every cell holds one empty paragraph. The menu on a cell inserts a row above or below, inserts a column to the left or the right, deletes the rows or the columns of the selection, merges a rectangular selection, splits a cell that spans, or deletes the table. Tab in the last cell appends a row. A header in the rows at the top whose cells are all `tableHeader` is a column header, and the reading draws one rule under those rows.
 
 `comments` is an array of strings, in the order written, and an empty list is omitted. It may stand on `statement`, `environment`, `paragraph`, `heading`, `blockMath`, `figure`, `bulletList`, `orderedList`, `taskList`, `listItem`, `taskItem`, `table`, `codeBlock`, `blockquote`, and `horizontalRule`. Put the comments of a paragraph that is the whole of a list item on that `listItem`.
 

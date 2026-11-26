@@ -151,7 +151,7 @@ describe("reference clipboard", () => {
     const paragraph = editor.schema.nodes.paragraph?.create();
     expect(paragraph).toBeTruthy();
     expect(referencePlain(editor.state, paragraph as ProseNode)).toBeNull();
-    const note = editor.schema.node("statement", { kind: "note", id: "z" }, [
+    const note = editor.schema.node("statement", { kind: "aside", id: "z" }, [
       editor.schema.node("statementName"),
       editor.schema.node("paragraph"),
     ]);

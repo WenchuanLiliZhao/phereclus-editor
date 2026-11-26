@@ -195,10 +195,10 @@ describe("numberStatements", () => {
     const occurrences = [
       occurrence("t", "theorem", "s1"),
       occurrence("p", "proposition", "s1"),
-      occurrence("r", "remark", "s1"),
+      occurrence("r", "aside", "s1"),
     ];
     const numbers = numberStatements(occurrences, roots, defaultStatementNumbering(), numbered(), [
-      { id: "remark", counter: { relation: "book" } },
+      { id: "aside", counter: { relation: "book" } },
     ]);
     expect(occurrences.map((item) => numbers.get(item.id)?.parts)).toEqual([[1, 1, 1], [1, 1, 2], [1]]);
   });
@@ -206,6 +206,95 @@ describe("numberStatements", () => {
   test("keeps the later number when an id is repeated", () => {
     const occurrences = [occurrence("same", "theorem", "s1"), occurrence("same", "theorem", "s1")];
     expect(numberStatements(occurrences, roots, defaultStatementNumbering()).get("same")?.parts).toEqual([2]);
+  });
+
+  test("a deep page keeps the nearest numbered ancestor, and an unnumbered page shares the front matter", () => {
+    const tree: readonly NumberNode[] = [
+      { id: "F", children: [] },
+      {
+        id: "C1",
+        children: [
+          {
+            id: "S1",
+            children: [{ id: "D1", children: [{ id: "E1", children: [] }] }],
+          },
+          { id: "S2", children: [{ id: "U", children: [] }] },
+        ],
+      },
+      { id: "C2", children: [{ id: "S3", children: [] }] },
+    ];
+    const chain: Record<string, readonly string[]> = {
+      F: ["F"],
+      C1: ["C1"],
+      S1: ["C1", "S1"],
+      D1: ["C1", "S1", "D1"],
+      E1: ["C1", "S1", "D1", "E1"],
+      S2: ["C1", "S2"],
+      U: ["C1", "S2", "U"],
+      C2: ["C2"],
+      S3: ["C2", "S3"],
+    };
+    const occurrences: StatementOccurrence[] = [
+      { id: "t-s1", kind: "theorem", pageId: "S1", chain: chain.S1 ?? [] },
+      { id: "t-d1", kind: "theorem", pageId: "D1", chain: chain.D1 ?? [] },
+      { id: "e-d1", kind: "example", pageId: "D1", chain: chain.D1 ?? [] },
+      { id: "t-e1", kind: "theorem", pageId: "E1", chain: chain.E1 ?? [] },
+      { id: "t-s2", kind: "theorem", pageId: "S2", chain: chain.S2 ?? [] },
+      { id: "t-u", kind: "theorem", pageId: "U", chain: chain.U ?? [] },
+      { id: "t-f", kind: "theorem", pageId: "F", chain: chain.F ?? [] },
+    ];
+    const numbering = { ...defaultNumbering(), enabled: true, mainFrom: "C1", unnumbered: ["U"] };
+    const numbers = numberStatements(occurrences, tree, defaultStatementNumbering(), numbering);
+    expect(
+      occurrences.map((item) => {
+        const number = numbers.get(item.id);
+        if (number === undefined) throw new Error(`The map has no entry for ${item.id}.`);
+        return mathematics.formatStatementNumber(number);
+      }),
+    ).toEqual(["1.1.1", "1.1.2", "1.1.2.1", "1.1.3", "1.2.1", "1", "2"]);
+  });
+
+  test("a sub on a page deeper than the numbered levels takes the ancestor's prefix", () => {
+    const tree: readonly NumberNode[] = [
+      { id: "C1", children: [{ id: "S1", children: [{ id: "D1", children: [] }] }] },
+    ];
+    const occurrences = [{ id: "e", kind: "example", pageId: "D1", chain: ["C1", "S1", "D1"] }];
+    const numbers = numberStatements(
+      occurrences,
+      tree,
+      defaultStatementNumbering(),
+      { ...defaultNumbering(), enabled: true, mainFrom: "C1" },
+    );
+    const number = numbers.get("e");
+    if (number === undefined) throw new Error("The map has no entry for e.");
+    expect(mathematics.formatStatementNumber(number)).toBe("1.1.0.1");
+  });
+
+  test("an unnumbered ancestor selects the shared register even when a higher page is numbered", () => {
+    const tree: readonly NumberNode[] = [
+      {
+        id: "C1",
+        children: [
+          { id: "S1", children: [{ id: "D1", children: [] }] },
+          { id: "S2", children: [] },
+        ],
+      },
+    ];
+    const occurrences = [
+      { id: "deep", kind: "theorem", pageId: "D1", chain: ["C1", "S1", "D1"] },
+      { id: "section", kind: "theorem", pageId: "S2", chain: ["C1", "S2"] },
+    ];
+    const numbers = numberStatements(
+      occurrences,
+      tree,
+      defaultStatementNumbering(),
+      { ...defaultNumbering(), enabled: true, mainFrom: "C1", unnumbered: ["S1"] },
+    );
+    const deep = numbers.get("deep");
+    const section = numbers.get("section");
+    if (deep === undefined || section === undefined) throw new Error("The map is missing a statement.");
+    expect(mathematics.formatStatementNumber(deep)).toBe("1");
+    expect(mathematics.formatStatementNumber(section)).toBe("1.1.1");
   });
 });
 
@@ -216,7 +305,7 @@ describe("parseStatementNumbering", () => {
       definition: { relation: "share", with: "theorem" },
       lemma: { relation: "share", with: "theorem" },
       axiom: { relation: "book" },
-      note: "ignored",
+      comment: "ignored",
     };
     const parsed = parseStatementNumbering(input);
     expect(parsed).toEqual(defaultStatementNumbering());
@@ -230,8 +319,13 @@ describe("parseStatementNumbering", () => {
         theorem: { relation: "page" },
         definition: { relation: "page" },
         lemma: { relation: "page" },
-      })?.axiom,
-    ).toEqual({ relation: "book" });
+      }),
+    ).toMatchObject({
+      axiom: { relation: "book" },
+      corollary: { relation: "share", with: "theorem" },
+      example: { relation: "sub" },
+      solution: { relation: "book" },
+    });
   });
 
   test("reads an own counter of an older file by the within it stored", () => {

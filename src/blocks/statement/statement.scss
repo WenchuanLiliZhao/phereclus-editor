@@ -23,6 +23,7 @@
   font-family: var(--scale-family);
   font-size: var(--scale-body);
   font-weight: 700;
+  font-style: normal;
   font-variant-caps: small-caps;
   line-height: var(--scale-body-line-height);
   letter-spacing: 0.04em;
@@ -109,6 +110,18 @@
 [data-live-reading] .ProseMirror [data-statement] > [data-statement-name] + p {
   margin-top: 0;
   text-indent: 0;
+}
+
+[data-statement][data-statement-body="italic"] {
+  font-style: italic;
+}
+
+[data-live-reading] .ProseMirror [data-statement][data-statement-body="italic"] > p {
+  font-style: italic;
+}
+
+[data-statement][data-statement-body="italic"] .tiptap-mathematics-render {
+  font-style: normal;
 }
 
 /* A reference whose statement is not on a page of the sidebar. */

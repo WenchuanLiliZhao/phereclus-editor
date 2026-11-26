@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { defaultNumbering, defaultStatementNumbering, type BookStyle } from "../../src/numbering/index.ts";
+import { defaultNumbering, defaultStatementNumbering, statementKinds, type BookStyle } from "../../src/numbering/index.ts";
 import { defaultNotation } from "../../src/notation/notation.ts";
 import { applyNotebookPatch, formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
 
@@ -13,6 +13,7 @@ const fieldNotes = `{
   "style": "mathematics",
   "numbering": {
     "enabled": false,
+    "scheme": "book",
     "mainFrom": null,
     "appendixFrom": null,
     "backFrom": null,
@@ -51,11 +52,43 @@ const fieldNotes = `{
       "relation": "share",
       "with": "theorem"
     },
+    "axiom": {
+      "relation": "book"
+    },
+    "notation": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "proposition": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "corollary": {
+      "relation": "share",
+      "with": "theorem"
+    },
     "lemma": {
       "relation": "share",
       "with": "theorem"
     },
-    "axiom": {
+    "problem": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "example": {
+      "relation": "sub"
+    },
+    "note": {
+      "relation": "sub"
+    },
+    "remark": {
+      "relation": "sub"
+    },
+    "postulation": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "solution": {
       "relation": "book"
     }
   },
@@ -63,8 +96,44 @@ const fieldNotes = `{
     "words": {
       "theorem": "Theorem",
       "definition": "Definition",
+      "axiom": "Axiom",
+      "notation": "Notation",
+      "proposition": "Proposition",
+      "corollary": "Corollary",
       "lemma": "Lemma",
-      "axiom": "Axiom"
+      "problem": "Problem",
+      "example": "Example",
+      "note": "Note",
+      "remark": "Remark",
+      "postulation": "Postulation",
+      "solution": "Solution"
+    },
+    "voices": {
+      "theorem": "normal",
+      "definition": "normal",
+      "axiom": "normal",
+      "notation": "normal",
+      "proposition": "normal",
+      "corollary": "normal",
+      "lemma": "normal",
+      "problem": "normal",
+      "example": "normal",
+      "note": "normal",
+      "remark": "normal",
+      "postulation": "normal",
+      "solution": "normal"
+    },
+    "faces": {
+      "proof": {
+        "titleItalic": true,
+        "titleBold": false,
+        "body": "normal"
+      },
+      "paragraph": {
+        "titleItalic": false,
+        "titleBold": true,
+        "body": "normal"
+      }
     },
     "environments": [],
     "forms": [],
@@ -260,6 +329,7 @@ describe("notebook metadata", () => {
     const text = formatNotebook({
       ...created,
       statements: {
+        ...defaultStatementNumbering(),
         theorem: { relation: "page" },
         definition: { relation: "sub" },
         lemma: { relation: "share", with: "theorem" },
@@ -269,7 +339,7 @@ describe("notebook metadata", () => {
     const stored = JSON.parse(text) as {
       statements: { theorem: object; definition: object; lemma: object; axiom: object };
     };
-    expect(Object.keys(stored.statements)).toEqual(["theorem", "definition", "lemma", "axiom"]);
+    expect(Object.keys(stored.statements)).toEqual([...statementKinds]);
     expect(Object.keys(stored.statements.theorem)).toEqual(["relation"]);
     expect(Object.keys(stored.statements.definition)).toEqual(["relation"]);
     expect(Object.keys(stored.statements.lemma)).toEqual(["relation", "with"]);
@@ -289,7 +359,7 @@ describe("notebook metadata", () => {
           lemma: { relation: "share", with: "theorem" },
         },
         notation: {
-          environments: [{ id: "remark", label: "Remark", description: "", counter: { relation: "own" } }],
+          environments: [{ id: "aside", label: "Aside", description: "", counter: { relation: "own" } }],
           macros: [],
         },
       }),

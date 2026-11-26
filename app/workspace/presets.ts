@@ -21,7 +21,7 @@ import userAgentsText from "./template/user-AGENTS.md?raw";
 import userRulesText from "./template/user-rules-AGENTS.md?raw";
 
 /** The revision of the files this editor writes. */
-export const PRESETS_REV = 4;
+export const PRESETS_REV = 6;
 
 /** The directory of the workspace record, the same directory `create.ts` names. */
 const RECORD_DIR = ".phereclus";
@@ -83,6 +83,8 @@ export function presetsRecordText(rev: number): string {
  * Revision 1 is the templates before the person's registry moved out of `AGENTS.md`.
  * Revision 3 records the page skill after a footnote became a node.
  * Revision 4 points the root `AGENTS.md` at the skill and rule directories, and adds `AGENTS.md` under `.agents/skills/phereclus/` and `.agents/rules/phereclus/`.
+ * Revision 5 records the page skill after a table could be inserted and merged.
+ * Revision 6 records the workspace, notebook, and page skills after the preset statements and their faces.
  * The entry for `PRESETS_REV` is the templates this editor writes.
  */
 export const PRESET_HISTORY: readonly { rev: number; sha256: Readonly<Record<string, string>> }[] = [
@@ -124,6 +126,30 @@ export const PRESET_HISTORY: readonly { rev: number; sha256: Readonly<Record<str
       ".agents/skills/phereclus/workspace/SKILL.md": "e3d638ae12b459ef3b1cb04f8d85ac98cad5f2f883347b255a602b082105c9fa",
       ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
       ".agents/skills/phereclus/page/SKILL.md": "f7ee10f1ed4e6d12522e771846efdd5dcf5018114cb53d031c433d5b0578071d",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+      ".agents/rules/phereclus/AGENTS.md": "6c52ba1f8f1b964ce3dabaedfe3ccfc52bf675e182e78a890a4e552849914ef5",
+    },
+  },
+  {
+    rev: 5,
+    sha256: {
+      "AGENTS.md": "28a01855e23dce857eaf264522966269e611da4b92d625908a01f96c9e2ffc06",
+      ".agents/skills/phereclus/AGENTS.md": "3bfc24d960925340f64294c0c5098ecc8d874f006d8d3c03782caef5522abb99",
+      ".agents/skills/phereclus/workspace/SKILL.md": "b06e61ccda5c53fd369309443b789da05adce65a442d7aed6173345a5c5737fe",
+      ".agents/skills/phereclus/notebook/SKILL.md": "97fb9f9865d43205e7f7974753c84ec7458be2c3e6fb1d912837bee886d07277",
+      ".agents/skills/phereclus/page/SKILL.md": "667fb8c86ff19511bbdaa9125477f53682752cb9f0c997923f63dc5c4f8255f0",
+      ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
+      ".agents/rules/phereclus/AGENTS.md": "6c52ba1f8f1b964ce3dabaedfe3ccfc52bf675e182e78a890a4e552849914ef5",
+    },
+  },
+  {
+    rev: 6,
+    sha256: {
+      "AGENTS.md": "28a01855e23dce857eaf264522966269e611da4b92d625908a01f96c9e2ffc06",
+      ".agents/skills/phereclus/AGENTS.md": "3bfc24d960925340f64294c0c5098ecc8d874f006d8d3c03782caef5522abb99",
+      ".agents/skills/phereclus/workspace/SKILL.md": "df78ae9a820f61ea5e548331e478c5bfaf62c49260c617467fbb9471a59f8b0a",
+      ".agents/skills/phereclus/notebook/SKILL.md": "ec7e24d5cb442f6e0432afd1deba3f6a6a2e1b0fc95234a12bf16dd2552f5b20",
+      ".agents/skills/phereclus/page/SKILL.md": "051ffcd7f43df81417e5a47b045ac74f78a08722464aef1c80c690338a2519ee",
       ".agents/skills/phereclus/figures/SKILL.md": "1dc14eb6b12461a5a665d70318d7ab6f2e5f2bed602be4f4ca3e22b537e26307",
       ".agents/rules/phereclus/AGENTS.md": "6c52ba1f8f1b964ce3dabaedfe3ccfc52bf675e182e78a890a4e552849914ef5",
     },

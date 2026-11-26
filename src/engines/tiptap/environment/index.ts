@@ -7,6 +7,7 @@
 import type { Editor } from "@tiptap/core";
 import { type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { formKindSet } from "../../../notation/notation.ts";
 import { placeBlock } from "../shared/place.ts";
 import { holds } from "../shared/transaction.ts";
 
@@ -39,6 +40,7 @@ function environmentTransaction(
     range,
     insertAfter: (selection) => !(selection instanceof TextSelection),
     opens: false,
+    continues: true,
     land: caretInBody,
   });
 }
@@ -57,7 +59,7 @@ export function insertEnvironment(
   const head = editor.state.schema.nodes.environmentHead;
   const paragraph = editor.state.schema.nodes.paragraph;
   if (!type || !head || !paragraph) return null;
-  if (allowed ? !allowed.has(kind) : kind !== "proof") return null;
+  if (allowed ? !allowed.has(kind) : !formKindSet([]).has(kind)) return null;
   const tr = environmentTransaction(editor.state, type, head, paragraph, kind, range);
   if (!tr) return null;
   editor.view.dispatch(tr);

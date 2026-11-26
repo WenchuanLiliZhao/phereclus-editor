@@ -1,14 +1,15 @@
 /* An environment in the reading.
 
-   The head is italic and run in, and a period follows it unless the head
-   already ends in punctuation. The gap after the head is a labelsep. The
-   space above and below is the topsep amsthm gives a proof, six tenths of
-   the body size. The body is roman. A paragraph inside takes the voice of a
-   paragraph of the sheet, because the package writes that voice only for a
-   direct child of the editor. */
+   The head runs in, and a period follows it unless the head already ends in
+   punctuation. The gap after the head is a labelsep. Italic, bold, and the
+   body come from the folder. Until that face is published the head is italic
+   and the body is roman. Paragraph's head is bold and roman even before the
+   face is published. The space above and below is the same gap a statement
+   takes. A paragraph inside takes the voice of a paragraph of the sheet,
+   because the package writes that voice only for a direct child of the editor. */
 
 [data-environment] {
-  margin-block: calc(0.6 * var(--scale-body));
+  margin-block: var(--article-group-gap);
 }
 
 [data-environment]:first-child {
@@ -29,6 +30,27 @@
 
 [data-environment-head] .tiptap-mathematics-render {
   font-style: normal;
+}
+
+[data-environment-kind="paragraph"] > [data-environment-head] {
+  font-weight: 700;
+  font-style: normal;
+}
+
+[data-environment][data-title-italic="true"] > [data-environment-head] {
+  font-style: italic;
+}
+
+[data-environment][data-title-italic="false"] > [data-environment-head] {
+  font-style: normal;
+}
+
+[data-environment][data-title-bold="true"] > [data-environment-head] {
+  font-weight: 700;
+}
+
+[data-environment][data-title-bold="false"] > [data-environment-head] {
+  font-weight: var(--scale-weight);
 }
 
 /* A formula at the end of the head leaves a break so the caret has a line.
@@ -86,4 +108,16 @@
 [data-live-reading] .ProseMirror [data-environment] > [data-environment-head] + p {
   margin-top: 0;
   text-indent: 0;
+}
+
+[data-environment][data-environment-body="italic"] {
+  font-style: italic;
+}
+
+[data-live-reading] .ProseMirror [data-environment][data-environment-body="italic"] > p {
+  font-style: italic;
+}
+
+[data-environment][data-environment-body="italic"] .tiptap-mathematics-render {
+  font-style: normal;
 }

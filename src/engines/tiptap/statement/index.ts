@@ -4,6 +4,7 @@
  * The number is not stored on the node.
  */
 
+import { isStatementKind } from "../../../numbering/index.ts";
 import type { Editor } from "@tiptap/core";
 import { type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -34,7 +35,7 @@ export function caretInBody(state: EditorState): boolean {
 function isKind(value: unknown, allowed?: ReadonlySet<string>): value is string {
   if (typeof value !== "string" || value.length === 0) return false;
   if (allowed) return allowed.has(value);
-  return value === "theorem" || value === "definition" || value === "lemma" || value === "axiom";
+  return isStatementKind(value);
 }
 
 function runsOf(node: DocNode): { name: NameRun[]; nameText: string } {
@@ -139,6 +140,7 @@ function statementTransaction(
     range,
     insertAfter: (selection) => !(selection instanceof TextSelection),
     opens: false,
+    continues: true,
     land: caretInName,
   });
 }

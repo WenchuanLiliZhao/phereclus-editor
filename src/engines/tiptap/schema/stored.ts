@@ -1,7 +1,7 @@
 /**
  * The document handed to the host.
- * A paragraph stores `opens` only when it is true, so a body that never
- * opened a paragraph is not rewritten. A statement stores `aliases` only
+ * A paragraph stores `opens` only when it is true, and `continues` only when
+ * it is true, so a body that never set either is not rewritten. A statement stores `aliases` only
  * when the list is not empty. A block stores `comments` only when the list
  * is not empty. A list stores a label, a face, or a continuation only when
  * one is set.
@@ -26,6 +26,7 @@ function storedNode(node: JSONContent): JSONContent {
   if (!next.attrs) return next;
   const attrs = { ...next.attrs };
   if (next.type === "paragraph" && attrs.opens === false) delete attrs.opens;
+  if (next.type === "paragraph" && attrs.continues === false) delete attrs.continues;
   if (next.type === "statement") {
     const aliases = aliasesOf(attrs.aliases);
     if (aliases.length === 0) delete attrs.aliases;
@@ -42,6 +43,12 @@ function storedNode(node: JSONContent): JSONContent {
   if (next.type === "orderedList") {
     if (attrs.font == null) delete attrs.font;
     if (attrs.resume !== true) delete attrs.resume;
+  }
+  if (next.type === "tableCell" || next.type === "tableHeader") {
+    if (attrs.colspan === 1) delete attrs.colspan;
+    if (attrs.rowspan === 1) delete attrs.rowspan;
+    if (attrs.colwidth == null) delete attrs.colwidth;
+    if (attrs.align == null) delete attrs.align;
   }
   if (next.type === "figure") {
     const form = figureForm(attrs.form);

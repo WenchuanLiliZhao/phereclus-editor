@@ -1,0 +1,121 @@
+/* A table in the reading.
+
+   The table of the guide's Markup page: no vertical rule and no ground on its rows, and one rule
+   under the head parts the head from the body. The head is furniture, at the caption step in the sans
+   and in the secondary ink. The cells are the reading, and the words of the first and the last column
+   begin and end where the reading does. The decorations of the table mark where a cell stands in the
+   grid, because a cell under a span is not the first child of its row. The table keeps to the nine
+   cells, because the column of the notes holds the comments beside it. */
+
+[data-live-reading] .ProseMirror .tableWrapper {
+  margin-block: var(--article-group-gap);
+}
+
+[data-live-reading] .ProseMirror > .tableWrapper:first-child {
+  margin-top: 0;
+}
+
+[data-live-reading] .ProseMirror > .tableWrapper:last-child {
+  margin-bottom: 0;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper > table {
+  width: 100%;
+  border-collapse: collapse;
+  outline: none;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td) {
+  --cell-start: var(--sp-3);
+  --cell-end: var(--sp-3);
+  padding-block: var(--sp-2);
+  padding-inline: var(--cell-start) var(--cell-end);
+  border: 0;
+  text-align: start;
+  vertical-align: baseline;
+  outline: none;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td)[data-start] {
+  --cell-start: 0px;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td)[data-end] {
+  --cell-end: 0px;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper th {
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  font-weight: normal;
+  font-style: normal;
+  line-height: var(--scale-caption-line-height);
+  color: var(--color-text-secondary);
+}
+
+/* A header that ends the head stands on its foot, so a header that spans the rows of the head
+   shares the last line of the head with the headers beside it. */
+
+[data-live-reading] .ProseMirror .tableWrapper th[data-rule="head"] {
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+[data-live-reading] .ProseMirror .tableWrapper th[data-rule="group"] {
+  /* Departs from the spec. The table of the guide draws one rule, under the head. A header that spans the columns of the row beneath it draws a rule under its own words, as a rule trimmed to a group in a printed table does, so the reader sees which columns it names. Inside the spec the head would draw only the rule at its foot, and a merged header would not show its reach. */
+  background-image: linear-gradient(var(--color-border-primary), var(--color-border-primary));
+  background-repeat: no-repeat;
+  background-position: var(--cell-start) 100%;
+  background-size: calc(100% - var(--cell-start) - var(--cell-end)) 1px;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper td {
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+  color: var(--color-text-primary);
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td) > p {
+  margin: 0;
+  text-indent: 0;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td) > p + p {
+  margin-top: var(--sp-2);
+}
+
+/* The guides of the table being edited.
+
+   An empty cell shows nothing of its edge in the reading. While the caret is in the table, the inner edges
+   are drawn as dashed hairlines, so the cells and their spans can be seen. The outer edge stays undrawn,
+   because the words of the first and the last column stand at the edge of the reading. */
+
+/* The reading keeps the hairline of each inner edge in a clear ink, so that drawing the guides
+   does not move the cells. */
+
+[data-live-reading] .ProseMirror .tableWrapper > table > tbody > tr > :is(th, td):not([data-end]) {
+  border-inline-end: 1px solid transparent;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper > table > tbody > tr > :is(th, td):not([data-last], [data-rule="head"]) {
+  border-bottom: 1px solid transparent;
+}
+
+[data-live-reading] .ProseMirror .tableWrapper[data-editing] > table > tbody > tr > :is(th, td):not([data-end]) {
+  /* Departs from the spec. The table of the guide draws no vertical rule. The table being edited draws its inner edges as a dashed hairline, so that a cell is found before it holds words. Inside the spec an empty cell would have no visible place, and a merged cell no visible reach. */
+  border-inline-end: 1px dashed var(--color-border-primary);
+}
+
+[data-live-reading] .ProseMirror .tableWrapper[data-editing] > table > tbody > tr > :is(th, td):not([data-last], [data-rule="head"]) {
+  /* Departs from the spec. The table of the guide draws no rule between its rows. The table being edited draws the edge between two rows as a dashed hairline, for the reason given above. Inside the spec only the rule under the head would be drawn. */
+  border-bottom: 1px dashed var(--color-border-primary);
+}
+
+[data-live-reading] .ProseMirror .tableWrapper :is(th, td).selectedCell {
+  background-color: var(--color-bg-secondary);
+}

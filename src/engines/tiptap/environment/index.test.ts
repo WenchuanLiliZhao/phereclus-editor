@@ -62,7 +62,7 @@ describe("environments", () => {
   });
 
   test("a notebook form supplies the word of an empty head", () => {
-    bindFormLabels([{ id: "remark", label: "Remark", description: "" }]);
+    bindFormLabels([{ id: "remark", label: "Remark", description: "", titleItalic: true, titleBold: false, body: "normal" }]);
     const editor = editorWith({
       type: "doc",
       content: [
@@ -99,5 +99,38 @@ describe("environments", () => {
     expect(parent.name).toBe("environmentHead");
     expect(insertQed(head, "step", { from, to: from + 1 })).toBe(false);
     head.destroy();
+  });
+});
+
+function press(editor: Editor, key: string): boolean {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  return editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, event)) === true;
+}
+
+function caretIn(editor: Editor, type: string) {
+  let pos = -1;
+  editor.state.doc.descendants((node, position) => {
+    if (pos >= 0) return false;
+    if (node.type.name !== type) return;
+    pos = position + node.nodeSize - 1;
+    return false;
+  });
+  if (pos < 0) throw new Error(`No ${type}.`);
+  editor.commands.setTextSelection(pos);
+}
+
+describe("environment keys", () => {
+  test("Enter in the last paragraph stays, and Enter on the empty paragraph leaves", () => {
+    const editor = editorWith(proofDoc());
+    caretIn(editor, "paragraph");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("environment");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).not.toBe("environment");
+    expect(editor.state.doc.child(0).type.name).toBe("environment");
+    expect(editor.state.doc.child(0).textContent).toBe("Body");
+    editor.commands.undo();
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("environment");
+    editor.destroy();
   });
 });

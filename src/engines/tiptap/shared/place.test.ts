@@ -10,6 +10,7 @@ import type { Node as ProseNode } from "@tiptap/pm/model";
 import { describe, expect, test } from "vitest";
 import { tiptapExtensions } from "../schema/index.ts";
 import { selectedNode } from "./transaction.ts";
+import { insertBlockquote } from "../quote/index.ts";
 import { placeBlock } from "./place.ts";
 
 function editorWith(content: JSONContent) {
@@ -55,6 +56,21 @@ describe("placeBlock", () => {
         { type: "blockMath" },
         { type: "paragraph", attrs: { opens: false }, content: [{ type: "text", text: "b" }] },
       ],
+    });
+    editor.destroy();
+  });
+
+  test("a quotation that splits a paragraph with text on both sides continues the right half", () => {
+    const editor = editorWith(paragraph("ab"));
+    editor.commands.setTextSelection(2);
+    expect(insertBlockquote(editor)).not.toBeNull();
+    const content = editor.getJSON().content ?? [];
+    expect(content.map((node) => node.type)).toEqual(["paragraph", "blockquote", "paragraph"]);
+    expect(content[0]).toMatchObject({ content: [{ type: "text", text: "a" }] });
+    expect(content[2]).toMatchObject({
+      type: "paragraph",
+      attrs: { continues: true },
+      content: [{ type: "text", text: "b" }],
     });
     editor.destroy();
   });

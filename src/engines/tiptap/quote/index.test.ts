@@ -232,3 +232,81 @@ describe("insertBlockquote", () => {
     editor.destroy();
   });
 });
+
+function press(editor: Editor, key: string): boolean {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+  return editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, event)) === true;
+}
+
+describe("quotation keys", () => {
+  test("Enter in the last paragraph stays, and Enter on the empty paragraph leaves", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [{ type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "Quoted" }] }] }],
+    });
+    caretIn(editor, "paragraph");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("blockquote");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).not.toBe("blockquote");
+    expect(editor.state.doc.child(0).type.name).toBe("blockquote");
+    expect(editor.state.doc.child(0).textContent).toBe("Quoted");
+    expect(editor.state.doc.child(1).type.name).toBe("paragraph");
+    editor.commands.undo();
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("blockquote");
+    editor.destroy();
+  });
+
+  test("the only paragraph stays, and a quotation inside a statement leaves only the quotation", () => {
+    const alone = editorWith({ type: "doc", content: [{ type: "blockquote", content: [{ type: "paragraph" }] }] });
+    caretIn(alone, "paragraph");
+    expect(press(alone, "Enter")).toBe(true);
+    expect(alone.state.doc.child(0).childCount).toBe(1);
+    expect(alone.state.selection.$from.depth).toBe(1);
+    alone.destroy();
+
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "t" },
+          content: [
+            { type: "statementName" },
+            { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "Quoted" }] }] },
+          ],
+        },
+      ],
+    });
+    caretIn(editor, "paragraph");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("blockquote");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("statement");
+    const statement = editor.state.doc.child(0);
+    expect(statement.child(1).type.name).toBe("blockquote");
+    expect(statement.child(1).textContent).toBe("Quoted");
+    expect(statement.child(2).type.name).toBe("paragraph");
+    expect(statement.childCount).toBe(3);
+    editor.destroy();
+  });
+
+  test("Enter on an empty paragraph that is not last stays in the quotation", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "blockquote",
+          content: [{ type: "paragraph" }, { type: "paragraph", content: [{ type: "text", text: "End" }] }],
+        },
+      ],
+    });
+    caretIn(editor, "paragraph");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.doc.child(0).type.name).toBe("blockquote");
+    expect(editor.state.doc.child(0).childCount).toBe(3);
+    expect(editor.state.doc.child(0).textContent).toBe("End");
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("blockquote");
+    editor.destroy();
+  });
+});

@@ -1,22 +1,10 @@
 /**
  * The mathematics style.
- * It spells a structured number and offers the presets a mathematics book starts from.
+ * It spells a structured number and names the schemes a mathematics book uses.
  * A statement number is the parts joined by a point. It does not require pages to be numbered.
  */
 
-import {
-  appendixRules,
-  bookMainRules,
-  bookWithPartsMainRules,
-  type NumberingSettings,
-  type NumeralFormat,
-  type PageNumber,
-  type Preset,
-  type PresetName,
-  type StatementKind,
-  type StatementNumber,
-  type Style,
-} from "../settings.ts";
+import type { NumeralFormat, PageNumber, StatementKind, StatementNumber, Style } from "../settings.ts";
 
 const romanPairs: readonly (readonly [number, string])[] = [
   [1000, "M"],
@@ -76,8 +64,17 @@ function formatNumber(number: PageNumber, join: string): string {
 const statementLabels: Record<StatementKind, string> = {
   theorem: "Theorem",
   definition: "Definition",
-  lemma: "Lemma",
   axiom: "Axiom",
+  notation: "Notation",
+  proposition: "Proposition",
+  corollary: "Corollary",
+  lemma: "Lemma",
+  problem: "Problem",
+  example: "Example",
+  note: "Note",
+  remark: "Remark",
+  postulation: "Postulation",
+  solution: "Solution",
 };
 
 function formatStatementNumber(number: StatementNumber): string {
@@ -88,71 +85,21 @@ function formatStatementNumber(number: StatementNumber): string {
 }
 
 function statementLabel(kind: string): string {
-  if (kind === "theorem" || kind === "definition" || kind === "lemma" || kind === "axiom") return statementLabels[kind];
+  if (Object.prototype.hasOwnProperty.call(statementLabels, kind)) return statementLabels[kind as StatementKind];
   return kind;
 }
 
-function sameRules(left: NumberingSettings["main"], right: NumberingSettings["main"]): boolean {
-  if (left.length !== right.length) return false;
-  return left.every((rule, index) => {
-    const other = right[index];
-    return (
-      other !== undefined &&
-      rule.format === other.format &&
-      rule.shownBelow === other.shownBelow &&
-      rule.restarts === other.restarts
-    );
-  });
-}
-
-function copyRules(rules: typeof bookMainRules): typeof bookMainRules {
-  return rules.map((rule) => ({ format: rule.format, shownBelow: rule.shownBelow, restarts: rule.restarts }));
-}
-
-const presets: readonly Preset[] = [
-  {
-    name: "book-with-parts",
-    label: "Book with parts",
-    join: ".",
-    main: copyRules(bookWithPartsMainRules),
-    appendix: copyRules(appendixRules),
-  },
-  {
-    name: "book",
-    label: "Book",
-    join: ".",
-    main: copyRules(bookMainRules),
-    appendix: copyRules(appendixRules),
-  },
-  {
-    name: "lecture-notes",
-    label: "Lecture notes",
-    join: ".",
-    main: copyRules(bookMainRules),
-    appendix: copyRules(appendixRules),
-  },
+const schemes: Style["schemes"] = [
+  { name: "parts", label: "Book with parts" },
+  { name: "book", label: "Book" },
+  { name: "article", label: "Article" },
 ];
-
-/**
- * The preset whose level rules and joiner match `settings`.
- * Book and lecture notes share those rules, and book is the earlier name,
- * so a match on the shared rules is book. Boundaries and `enabled` are ignored.
- */
-function matchingPreset(settings: NumberingSettings): PresetName | "custom" {
-  for (const preset of presets) {
-    if (preset.join === settings.join && sameRules(preset.main, settings.main) && sameRules(preset.appendix, settings.appendix)) {
-      return preset.name;
-    }
-  }
-  return "custom";
-}
 
 export const mathematics: Style = {
   id: "mathematics",
-  presets,
+  schemes,
   formatNumeral,
   formatNumber,
   formatStatementNumber,
   statementLabel,
-  matchingPreset,
 };

@@ -5,14 +5,19 @@
 
 import { describe, expect, test } from "vitest";
 import {
+  appendixLevels,
+  defaultLevelRule,
   defaultNumbering,
   numberTree,
   parseNumbering,
+  schemeLevels,
   styleOf,
+  withScheme,
+  type LevelRule,
+  type NumberingScheme,
   type NumberingSettings,
   type NumberNode,
   type PageNumber,
-  type PresetName,
 } from "./index.ts";
 import { appendixRules, bookMainRules, bookWithPartsMainRules } from "./settings.ts";
 
@@ -52,16 +57,9 @@ const book: readonly NumberNode[] = [
   { id: "bibliography", children: [] },
 ];
 
-const partRules = [
-  { format: "Roman", shownBelow: true, restarts: false },
-  { format: "arabic", shownBelow: true, restarts: true },
-  { format: "arabic", shownBelow: true, restarts: true },
-] as const satisfies NumberingSettings["main"];
+const partRules = bookWithPartsMainRules;
 
-const letteredAppendix = [
-  { format: "Alph", shownBelow: true, restarts: false },
-  { format: "arabic", shownBelow: true, restarts: true },
-] as const satisfies NumberingSettings["appendix"];
+const letteredAppendix = appendixRules;
 
 function idsOf(nodes: readonly NumberNode[]): string[] {
   const ids: string[] = [];
@@ -116,6 +114,7 @@ function spellMap(
 function cloneSettings(settings: NumberingSettings): NumberingSettings {
   return {
     enabled: settings.enabled,
+    scheme: settings.scheme,
     mainFrom: settings.mainFrom,
     appendixFrom: settings.appendixFrom,
     backFrom: settings.backFrom,
@@ -124,6 +123,11 @@ function cloneSettings(settings: NumberingSettings): NumberingSettings {
     appendix: settings.appendix.map((rule) => ({ ...rule })),
     unnumbered: [...settings.unnumbered],
   };
+}
+
+function rulesOf(scheme: NumberingScheme, range: "main" | "appendix"): LevelRule[] {
+  const names = range === "main" ? schemeLevels[scheme] : appendixLevels[scheme];
+  return names.map((name) => defaultLevelRule(scheme, range, name));
 }
 
 function stored(patch: Record<string, unknown> = {}): Record<string, unknown> {
@@ -137,21 +141,6 @@ function stored(patch: Record<string, unknown> = {}): Record<string, unknown> {
     appendix: letteredAppendix.map((rule) => ({ ...rule })),
     unnumbered: ["plane", "note", "plane", "arc", "note"],
     ...patch,
-  };
-}
-
-function presetSettings(name: PresetName): NumberingSettings {
-  const preset = mathematics.presets.find((item) => item.name === name);
-  if (preset === undefined) throw new Error(`The preset ${name} is missing.`);
-  return {
-    enabled: true,
-    mainFrom: null,
-    appendixFrom: null,
-    backFrom: null,
-    join: preset.join,
-    main: preset.main.map((rule) => ({ ...rule })),
-    appendix: preset.appendix.map((rule) => ({ ...rule })),
-    unnumbered: [],
   };
 }
 
@@ -384,6 +373,95 @@ describe("numberTree", () => {
     for (const id of idsOf(book)) blank[id] = null;
     expect(spellMap(book, settings, numbers)).toEqual(blank);
   });
+
+  test("numbers a book with parts from the scheme defaults", () => {
+    const roots: readonly NumberNode[] = [
+      {
+        id: "P1",
+        children: [
+          {
+            id: "C1",
+            children: [{ id: "S1", children: [{ id: "D1", children: [] }] }],
+          },
+          { id: "C2", children: [] },
+        ],
+      },
+      {
+        id: "P2",
+        children: [{ id: "C3", children: [{ id: "S2", children: [] }] }],
+      },
+      { id: "App", children: [{ id: "AS1", children: [] }] },
+    ];
+    const settings = numbering({
+      scheme: "parts",
+      appendixFrom: "App",
+      main: rulesOf("parts", "main"),
+      appendix: rulesOf("parts", "appendix"),
+    });
+    expect(spelled(roots, settings)).toEqual({
+      P1: "I",
+      C1: "1",
+      S1: "1.1",
+      D1: null,
+      C2: "2",
+      P2: "II",
+      C3: "3",
+      S2: "3.1",
+      App: "A",
+      AS1: "A.1",
+    });
+  });
+
+  test("numbers a book from the scheme defaults and leaves a deeper page blank", () => {
+    const roots: readonly NumberNode[] = [
+      {
+        id: "C1",
+        children: [
+          {
+            id: "S1",
+            children: [{ id: "D1", children: [{ id: "E1", children: [] }] }],
+          },
+          { id: "S2", children: [] },
+        ],
+      },
+      { id: "C2", children: [{ id: "S3", children: [] }] },
+    ];
+    const settings = numbering({
+      scheme: "book",
+      main: rulesOf("book", "main"),
+      appendix: rulesOf("book", "appendix"),
+    });
+    expect(spelled(roots, settings)).toEqual({
+      C1: "1",
+      S1: "1.1",
+      D1: null,
+      E1: null,
+      S2: "1.2",
+      C2: "2",
+      S3: "2.1",
+    });
+  });
+
+  test("numbers an article from the scheme defaults", () => {
+    const roots: readonly NumberNode[] = [
+      { id: "S1", children: [{ id: "D1", children: [] }] },
+      { id: "S2", children: [] },
+      { id: "App", children: [{ id: "X", children: [] }] },
+    ];
+    const settings = numbering({
+      scheme: "article",
+      appendixFrom: "App",
+      main: rulesOf("article", "main"),
+      appendix: rulesOf("article", "appendix"),
+    });
+    expect(spelled(roots, settings)).toEqual({
+      S1: "1",
+      D1: null,
+      S2: "2",
+      App: "A",
+      X: null,
+    });
+  });
 });
 
 describe("parseNumbering", () => {
@@ -391,6 +469,7 @@ describe("parseNumbering", () => {
     const input = stored();
     expect(parseNumbering(input)).toEqual({
       ...input,
+      scheme: "parts",
       unnumbered: ["plane", "note", "arc"],
     });
     expect(input.unnumbered).toEqual(["plane", "note", "plane", "arc", "note"]);
@@ -426,12 +505,16 @@ describe("parseNumbering", () => {
   test("accepts an appendix with no levels", () => {
     expect(parseNumbering(stored({ appendix: [], unnumbered: [] }))).toEqual({
       enabled: true,
+      scheme: "parts",
       mainFrom: "curves",
       appendixFrom: "linear",
       backFrom: "bibliography",
       join: ".",
       main: partRules.map((rule) => ({ ...rule })),
-      appendix: [],
+      appendix: [
+        defaultLevelRule("parts", "appendix", "chapter"),
+        defaultLevelRule("parts", "appendix", "section"),
+      ],
       unnumbered: [],
     });
   });
@@ -445,6 +528,7 @@ describe("parseNumbering", () => {
   test("reads a page numbering that has no statement fields", () => {
     expect(parseNumbering(stored())).toEqual({
       enabled: true,
+      scheme: "parts",
       mainFrom: "curves",
       appendixFrom: "linear",
       backFrom: "bibliography",
@@ -458,21 +542,125 @@ describe("parseNumbering", () => {
   });
 
   test("supplies the book rules while leaving pages unnumbered", () => {
-    const bookPreset = mathematics.presets.find((preset) => preset.name === "book");
-    expect(bookPreset).toBeDefined();
-    if (bookPreset === undefined) return;
-    expect(defaultNumbering()).toEqual({
+    const numbering = defaultNumbering();
+    expect(numbering).toEqual({
       enabled: false,
+      scheme: "book",
       mainFrom: null,
       appendixFrom: null,
       backFrom: null,
       join: ".",
-      main: bookPreset.main,
-      appendix: bookPreset.appendix,
+      main: bookMainRules,
+      appendix: appendixRules,
       unnumbered: [],
     });
-    expect(bookPreset.main).toEqual(bookMainRules);
-    expect(bookPreset.appendix).toEqual(appendixRules);
+    expect(numbering.main).toEqual([
+      defaultLevelRule("book", "main", "chapter"),
+      defaultLevelRule("book", "main", "section"),
+    ]);
+    expect(numbering.appendix).toEqual([
+      defaultLevelRule("book", "appendix", "chapter"),
+      defaultLevelRule("book", "appendix", "section"),
+    ]);
+    expect(numbering.main[0]).not.toBe(bookMainRules[0]);
+    expect(numbering.appendix[0]).not.toBe(appendixRules[0]);
+    const edited = numbering.main[0];
+    if (edited === undefined) throw new Error("The book has no chapter rule.");
+    edited.format = "roman";
+    expect(bookMainRules[0]?.format).toBe("arabic");
+    expect(defaultNumbering().main[0]?.format).toBe("arabic");
+  });
+
+  test("infers the scheme from the length of main when scheme is omitted or unknown", () => {
+    const rules = [
+      { format: "roman" as const, shownBelow: false, restarts: false },
+      { format: "arabic" as const, shownBelow: false, restarts: false },
+      { format: "alph" as const, shownBelow: false, restarts: false },
+      { format: "Alph" as const, shownBelow: false, restarts: true },
+    ];
+    const appendix = [
+      { format: "roman" as const, shownBelow: false, restarts: true },
+      { format: "alph" as const, shownBelow: false, restarts: true },
+    ];
+    const base = {
+      enabled: true,
+      mainFrom: null,
+      appendixFrom: null,
+      backFrom: null,
+      join: ".",
+      appendix,
+      unnumbered: [] as string[],
+    };
+    const kept = {
+      enabled: true,
+      mainFrom: null,
+      appendixFrom: null,
+      backFrom: null,
+      join: ".",
+      unnumbered: [] as string[],
+    };
+
+    expect(parseNumbering({ ...base, main: rules.slice(0, 1) })).toEqual({
+      ...kept,
+      scheme: "article",
+      main: rules.slice(0, 1),
+      appendix: appendix.slice(0, 1),
+    });
+    expect(parseNumbering({ ...base, main: rules.slice(0, 2) })).toEqual({
+      ...kept,
+      scheme: "book",
+      main: rules.slice(0, 2),
+      appendix,
+    });
+    expect(parseNumbering({ ...base, main: rules.slice(0, 3) })).toEqual({
+      ...kept,
+      scheme: "parts",
+      main: rules.slice(0, 3),
+      appendix,
+    });
+    expect(parseNumbering({ ...base, main: rules })).toEqual({
+      ...kept,
+      scheme: "parts",
+      main: rules.slice(0, 3),
+      appendix,
+    });
+    expect(parseNumbering({ ...base, scheme: "lecture-notes", main: rules.slice(0, 2) })).toEqual(
+      parseNumbering({ ...base, main: rules.slice(0, 2) }),
+    );
+  });
+
+  test("fits a stated scheme by position and pads a missing level", () => {
+    const chapter = { format: "roman" as const, shownBelow: false, restarts: true };
+    const section = { format: "alph" as const, shownBelow: false, restarts: false };
+    const extra = { format: "Alph" as const, shownBelow: true, restarts: true };
+    const appendix = letteredAppendix.map((rule) => ({ ...rule }));
+    const base = {
+      enabled: true,
+      mainFrom: "curves",
+      appendixFrom: "linear",
+      backFrom: "bibliography",
+      join: ".",
+      unnumbered: ["note"],
+    };
+
+    expect(parseNumbering({ ...base, scheme: "book", main: [chapter, section, extra], appendix })).toEqual({
+      ...base,
+      scheme: "book",
+      main: [chapter, section],
+      appendix,
+    });
+    expect(parseNumbering({ ...base, scheme: "book", main: [chapter], appendix })).toEqual({
+      ...base,
+      scheme: "book",
+      main: [chapter, defaultLevelRule("book", "main", "section")],
+      appendix,
+    });
+    expect(parseNumbering({ ...base, scheme: "book", main: [chapter, section], appendix: appendix.slice(0, 1) })).toEqual({
+      ...base,
+      scheme: "book",
+      main: [chapter, section],
+      appendix: [appendix[0], defaultLevelRule("book", "appendix", "section")],
+    });
   });
 });
 
@@ -538,89 +726,70 @@ describe("mathematics style", () => {
     expect(mathematics.formatNumber(chapter, settings.join)).toBe("1");
   });
 
-  test("lists the three mathematics presets in order", () => {
-    expect(mathematics.presets.map((preset) => [preset.name, preset.label, preset.join])).toEqual([
-      ["book-with-parts", "Book with parts", "."],
-      ["book", "Book", "."],
-      ["lecture-notes", "Lecture notes", "."],
+  test("names the three schemes", () => {
+    expect(mathematics.schemes).toEqual([
+      { name: "parts", label: "Book with parts" },
+      { name: "book", label: "Book" },
+      { name: "article", label: "Article" },
     ]);
-    expect(mathematics.presets[0]?.main).toEqual(bookWithPartsMainRules);
-    expect(mathematics.presets[0]?.appendix).toEqual(appendixRules);
-    expect(mathematics.presets[2]?.main).toEqual(bookMainRules);
-    expect(mathematics.presets[2]?.appendix).toEqual(appendixRules);
   });
 
-  test("matches the earliest preset with the same rules and joiner", () => {
-    expect(mathematics.matchingPreset(presetSettings("book-with-parts"))).toBe("book-with-parts");
-    expect(mathematics.matchingPreset(presetSettings("book"))).toBe("book");
-    expect(mathematics.matchingPreset(presetSettings("lecture-notes"))).toBe("book");
-    expect(mathematics.matchingPreset({ ...presetSettings("book"), join: "-" })).toBe("custom");
-    expect(
-      mathematics.matchingPreset({
-        ...presetSettings("book-with-parts"),
-        enabled: false,
-        mainFrom: "curves",
-        appendixFrom: "linear",
-        backFrom: "bibliography",
-      }),
-    ).toBe("book-with-parts");
-    expect(
-      mathematics.matchingPreset({
-        ...presetSettings("book"),
-        enabled: false,
-        mainFrom: "chapter",
-        appendixFrom: "appendix",
-        backFrom: "back",
-      }),
-    ).toBe("book");
-  });
+  test("keeps a level whose name survives and fills a new name from the default", () => {
+    const chapter = { format: "Roman" as const, shownBelow: true, restarts: false };
+    const section = defaultLevelRule("book", "main", "section");
+    const appendixChapter = defaultLevelRule("book", "appendix", "chapter");
+    const appendixSection = defaultLevelRule("book", "appendix", "section");
+    const input: NumberingSettings = {
+      enabled: true,
+      scheme: "book",
+      mainFrom: "C1",
+      appendixFrom: "App",
+      backFrom: "Back",
+      join: ".",
+      main: [chapter, section],
+      appendix: [appendixChapter, appendixSection],
+      unnumbered: ["U"],
+    };
+    const before = cloneSettings(input);
+    const parts = withScheme(input, "parts");
+    expect(parts).toEqual({
+      ...before,
+      scheme: "parts",
+      main: [defaultLevelRule("parts", "main", "part"), chapter, section],
+      appendix: [appendixChapter, appendixSection],
+    });
+    expect(parts.main[1]).not.toBe(chapter);
+    expect(parts.main[2]).not.toBe(section);
+    expect(parts.appendix[0]).not.toBe(appendixChapter);
+    expect(parts.appendix[1]).not.toBe(appendixSection);
+    expect(parts.main).not.toBe(input.main);
+    expect(parts.appendix).not.toBe(input.appendix);
+    expect(parts.unnumbered).not.toBe(input.unnumbered);
 
-  test("leaves the default rules in place when a copy of a preset is edited", () => {
-    const before = defaultNumbering();
-    const mainBefore = bookMainRules.map((rule) => ({ ...rule }));
-    const partsBefore = bookWithPartsMainRules.map((rule) => ({ ...rule }));
-    const appendixBefore = appendixRules.map((rule) => ({ ...rule }));
-    for (const preset of mathematics.presets) {
-      const applied: NumberingSettings = {
-        ...before,
-        enabled: true,
-        mainFrom: "chapter",
-        appendixFrom: "appendix",
-        backFrom: "bibliography",
-        join: preset.join,
-        main: preset.main.map((rule) => ({ ...rule })),
-        appendix: preset.appendix.map((rule) => ({ ...rule })),
-        unnumbered: ["note"],
-      };
-      for (const rule of applied.main) {
-        rule.format = "roman";
-        rule.shownBelow = false;
-        rule.restarts = true;
-      }
-      for (const rule of applied.appendix) {
-        rule.format = "alph";
-        rule.shownBelow = false;
-        rule.restarts = true;
-      }
-      applied.join = "-";
-    }
-    expect(defaultNumbering()).toEqual(before);
-    expect(bookMainRules).toEqual(mainBefore);
-    expect(bookWithPartsMainRules).toEqual(partsBefore);
-    expect(appendixRules).toEqual(appendixBefore);
-    const fresh = defaultNumbering();
-    const [partsPreset, bookPreset, notesPreset] = mathematics.presets;
-    if (partsPreset === undefined || bookPreset === undefined || notesPreset === undefined) {
-      throw new Error("The mathematics presets are missing.");
-    }
-    expect(fresh.main[0]).not.toBe(bookMainRules[0]);
-    expect(fresh.appendix[0]).not.toBe(appendixRules[0]);
-    expect(partsPreset.main[0]).not.toBe(bookWithPartsMainRules[0]);
-    expect(bookPreset.main[0]).not.toBe(bookMainRules[0]);
-    expect(notesPreset.main[0]).not.toBe(bookMainRules[0]);
-    expect(partsPreset.appendix[0]).not.toBe(appendixRules[0]);
-    expect(bookPreset.appendix[0]).not.toBe(appendixRules[0]);
-    expect(notesPreset.appendix[0]).not.toBe(appendixRules[0]);
+    const partsChapter = parts.main[1];
+    const partsSection = parts.main[2];
+    const partsAppendixChapter = parts.appendix[0];
+    const partsAppendixSection = parts.appendix[1];
+    const article = withScheme(parts, "article");
+    expect(article).toEqual({
+      ...before,
+      scheme: "article",
+      main: [section],
+      appendix: [appendixSection],
+    });
+    expect(article.main[0]).not.toBe(partsSection);
+    expect(article.appendix[0]).not.toBe(partsAppendixSection);
+    expect(article.appendix[0]).not.toEqual(defaultLevelRule("article", "appendix", "section"));
+
+    expect(input.main[0]).toBe(chapter);
+    expect(input.main[1]).toBe(section);
+    expect(input.appendix[0]).toBe(appendixChapter);
+    expect(input.appendix[1]).toBe(appendixSection);
+    expect(input).toEqual(before);
+    expect(parts.main[1]).toBe(partsChapter);
+    expect(parts.main[2]).toBe(partsSection);
+    expect(parts.appendix[0]).toBe(partsAppendixChapter);
+    expect(parts.appendix[1]).toBe(partsAppendixSection);
   });
 
   test("joins statement parts with a point and names the preset kinds", () => {

@@ -11,6 +11,62 @@
             "text": "This notebook holds the elements of the reading, so their styles can be checked against the sheet."
           }
         ]
+      },
+      {
+        "type": "statement",
+        "attrs": {
+          "kind": "theorem",
+          "id": "1TN9yH3lrRh0UriYSRt9y"
+        },
+        "content": [
+          {
+            "type": "statementName",
+            "content": [
+              {
+                "type": "text",
+                "text": "sss"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "sss"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "environment",
+        "attrs": {
+          "kind": "proof"
+        },
+        "content": [
+          {
+            "type": "environmentHead"
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "ssss"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "ssssssss"
+          }
+        ]
       }
     ]
   }

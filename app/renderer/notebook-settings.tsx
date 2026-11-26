@@ -18,19 +18,22 @@ import {
   type NumberingSettings,
   type NumberNode,
   type NumeralFormat,
-  type Preset,
   type StatementCounter,
   type StatementKind,
   type StatementNumbering,
+  statementKinds,
 } from "../../src/numbering/index.ts";
 import { spellLabel, type ListFont } from "../../src/notation/lists.ts";
 import {
   builtinEnvironments,
   builtinForms,
+  defaultProofFace,
   presetMarks,
   statementWord,
+  type BodyVoice,
   type BuiltinEnvironment,
   type CustomEnvironment,
+  type FormFace,
   type NotebookForm,
   type NotebookMacro,
   type NotebookNotation,
@@ -48,6 +51,8 @@ function carry(
 ): NotebookNotation {
   return {
     words: notation.words,
+    voices: notation.voices,
+    faces: notation.faces,
     environments: patch.environments ?? notation.environments,
     forms: patch.forms ?? notation.forms,
     macros: patch.macros ?? notation.macros,
@@ -58,7 +63,6 @@ function carry(
 /** What the notebook settings view is given. The window owns the saved value. */
 export type NotebookSettingsViewProps = {
   title: string;
-  style: BookStyle;
   settings: NumberingSettings;
   tree: readonly PageNode[];
   onSettings: (next: NumberingSettings) => void;
@@ -95,15 +99,6 @@ function nextSettings(settings: NumberingSettings, patch: Partial<NumberingSetti
   };
 }
 
-/** The preset's joiner and rules, each rule in a new object. The preset is not changed. */
-function applyPreset(settings: NumberingSettings, preset: Preset): NumberingSettings {
-  return nextSettings(settings, {
-    join: preset.join,
-    main: preset.main.map(copyRule),
-    appendix: preset.appendix.map(copyRule),
-  });
-}
-
 function shownTitle(title: string): string {
   return title.length === 0 ? UNTITLED_TITLE : title;
 }
@@ -132,47 +127,6 @@ function NativeCheck({
       />
       {name}
     </label>
-  );
-}
-
-function PresetField({
-  style,
-  settings,
-  onSettings,
-}: {
-  style: BookStyle;
-  settings: NumberingSettings;
-  onSettings: (next: NumberingSettings) => void;
-}) {
-  const numbering = styleOf(style);
-  // Lecture notes uses the book's rules, so the match reports book.
-  const matched = numbering.matchingPreset(settings);
-  const label = numbering.presets.find((preset) => preset.name === matched)?.label ?? "Custom";
-  return (
-    <div className={styles.field}>
-      <span className={styles.fieldName}>Preset</span>
-      <Dropdown
-        size="medium"
-        items={[
-          ...numbering.presets.map((preset) => ({
-            key: preset.name,
-            label: preset.label,
-            selected: preset.name === matched,
-            onSelect: () => onSettings(applyPreset(settings, preset)),
-          })),
-          {
-            key: "custom",
-            label: "Custom",
-            selected: matched === "custom",
-          },
-        ]}
-        trigger={
-          <Button type="button" variant="outlined" size="medium" aria-label="Preset">
-            {label}
-          </Button>
-        }
-      />
-    </div>
   );
 }
 
@@ -307,12 +261,7 @@ function replaceCounter(
   kind: StatementKind,
   counter: StatementCounter,
 ): StatementNumbering {
-  return {
-    theorem: kind === "theorem" ? counter : statements.theorem,
-    definition: kind === "definition" ? counter : statements.definition,
-    lemma: kind === "lemma" ? counter : statements.lemma,
-    axiom: kind === "axiom" ? counter : statements.axiom,
-  };
+  return { ...statements, [kind]: counter };
 }
 
 function releaseCounter(counter: StatementCounter, id: string): StatementCounter {
@@ -398,7 +347,7 @@ function schematicLine(statements: StatementNumbering, notation: NotebookNotatio
   const style: BookStyle = "mathematics";
   const numbering: NumberingSettings = { ...defaultNumbering(), enabled: true };
   const environments = notation.environments;
-  const order = ["theorem", "lemma", "definition", "axiom", ...environments.map((item) => item.id)];
+  const order = [...builtinEnvironments.map((item) => item.id), ...environments.map((item) => item.id)];
   const occurrences = order.map((kind) => ({
     id: kind,
     kind,
@@ -466,20 +415,12 @@ function StatementSettings({
   }
 
   function removeCustom(id: string) {
-    const released: StatementNumbering = {
-      theorem: releaseCounter(statements.theorem, id),
-      definition: releaseCounter(statements.definition, id),
-      lemma: releaseCounter(statements.lemma, id),
-      axiom: releaseCounter(statements.axiom, id),
-    };
-    if (
-      released.theorem !== statements.theorem ||
-      released.definition !== statements.definition ||
-      released.lemma !== statements.lemma ||
-      released.axiom !== statements.axiom
-    ) {
-      onStatements(released);
+    let released = statements;
+    for (const kind of statementKinds) {
+      const counter = releaseCounter(released[kind], id);
+      if (counter !== released[kind]) released = { ...released, [kind]: counter };
     }
+    if (released !== statements) onStatements(released);
     onNotation(
       carry(notation, {
         environments: environments
@@ -500,10 +441,12 @@ function StatementSettings({
           key={item.id}
           item={item}
           word={notation.words[item.id]}
+          body={notation.voices[item.id]}
           current={statements[item.id]}
           choices={counterChoices(statements, notation, item.id)}
           notation={notation}
           onWord={(word) => onNotation({ ...notation, words: { ...notation.words, [item.id]: word } })}
+          onBody={(body) => onNotation({ ...notation, voices: { ...notation.voices, [item.id]: body } })}
           onCounter={(counter) => onStatements(replaceCounter(statements, item.id, counter))}
         />
       ))}
@@ -527,7 +470,7 @@ function StatementSettings({
             carry(notation, {
               environments: [
                 ...environments,
-                { id, label: freshStatementLabel(id), description: "", counter: { relation: "share", with: "theorem" } },
+                { id, label: freshStatementLabel(id), description: "", counter: { relation: "share", with: "theorem" }, body: "normal" },
               ],
             }),
           );
@@ -624,18 +567,22 @@ function freshStatementLabel(id: string): string {
 function PresetStatementRow({
   item,
   word,
+  body,
   current,
   choices,
   notation,
   onWord,
+  onBody,
   onCounter,
 }: {
   item: BuiltinEnvironment;
   word: string;
+  body: BodyVoice;
   current: StatementCounter;
   choices: { key: string; label: string; counter: StatementCounter }[];
   notation: NotebookNotation;
   onWord: (word: string) => void;
+  onBody: (body: BodyVoice) => void;
   onCounter: (counter: StatementCounter) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -666,6 +613,7 @@ function PresetStatementRow({
         notation={notation}
         onSelect={onCounter}
       />
+      <BodyMenu name={item.label} body={body} onBody={onBody} />
     </div>
   );
 }
@@ -717,6 +665,7 @@ function CustomStatementRow({
         notation={notation}
         onSelect={(counter) => onChange({ ...item, counter })}
       />
+      <BodyMenu name={item.label} body={item.body} onBody={(body) => onChange({ ...item, body })} />
       <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
         Remove
       </Button>
@@ -821,6 +770,79 @@ function MacroRow({
   );
 }
 
+const BODY_VOICES: { key: string; label: string; body: BodyVoice }[] = [
+  { key: "normal", label: "Normal", body: "normal" },
+  { key: "italic", label: "Italic", body: "italic" },
+];
+
+const TITLE_STYLES: { key: string; label: string; italic: boolean }[] = [
+  { key: "italic", label: "Italic", italic: true },
+  { key: "roman", label: "Roman", italic: false },
+];
+
+const TITLE_WEIGHTS: { key: string; label: string; bold: boolean }[] = [
+  { key: "bold", label: "Bold", bold: true },
+  { key: "regular", label: "Regular", bold: false },
+];
+
+function BodyMenu({ name, body, onBody }: { name: string; body: BodyVoice; onBody: (body: BodyVoice) => void }) {
+  const shown = BODY_VOICES.find((row) => row.body === body)?.label ?? "Normal";
+  return (
+    <Dropdown
+      size="medium"
+      items={BODY_VOICES.map((row) => ({
+        key: row.key,
+        label: row.label,
+        selected: row.body === body,
+        onSelect: () => onBody(row.body),
+      }))}
+      trigger={
+        <Button type="button" variant="outlined" size="medium" aria-label={`${name} body`}>
+          {shown}
+        </Button>
+      }
+    />
+  );
+}
+
+function FaceMenus({ name, face, onFace }: { name: string; face: FormFace; onFace: (face: FormFace) => void }) {
+  const style = TITLE_STYLES.find((row) => row.italic === face.titleItalic)?.label ?? "Italic";
+  const weight = TITLE_WEIGHTS.find((row) => row.bold === face.titleBold)?.label ?? "Regular";
+  return (
+    <>
+      <Dropdown
+        size="medium"
+        items={TITLE_STYLES.map((row) => ({
+          key: row.key,
+          label: row.label,
+          selected: row.italic === face.titleItalic,
+          onSelect: () => onFace({ ...face, titleItalic: row.italic }),
+        }))}
+        trigger={
+          <Button type="button" variant="outlined" size="medium" aria-label={`${name} title style`}>
+            {style}
+          </Button>
+        }
+      />
+      <Dropdown
+        size="medium"
+        items={TITLE_WEIGHTS.map((row) => ({
+          key: row.key,
+          label: row.label,
+          selected: row.bold === face.titleBold,
+          onSelect: () => onFace({ ...face, titleBold: row.bold }),
+        }))}
+        trigger={
+          <Button type="button" variant="outlined" size="medium" aria-label={`${name} title weight`}>
+            {weight}
+          </Button>
+        }
+      />
+      <BodyMenu name={name} body={face.body} onBody={(body) => onFace({ ...face, body })} />
+    </>
+  );
+}
+
 function freshFormId(forms: readonly NotebookForm[]): string {
   const used = new Set(forms.map((item) => item.id));
   if (!used.has("environment")) return "environment";
@@ -871,6 +893,7 @@ function CustomFormRow({
         value={item.description}
         onChange={(event) => onChange({ ...item, description: event.target.value })}
       />
+      <FaceMenus name={item.label} face={item} onFace={(face) => onChange({ ...item, ...face })} />
       <Button type="button" variant="outlined" size="medium" onClick={onRemove}>
         Remove
       </Button>
@@ -889,13 +912,22 @@ function EnvironmentSettings({
     <div className={styles.group}>
       <div className={styles.groupName}>Environments</div>
       <p className={styles.line}>
-        An environment is unnumbered. The head is italic, and a period follows it unless the head already ends with
-        punctuation. The text continues on that line. Proof is preset. A head typed in the text replaces the name.
+        An environment is unnumbered. Its title may be italic, bold, or both, and its body may be italic or the voice of
+        the sheet. A period follows the head unless the head already ends with punctuation. The text continues on that
+        line. Proof and Paragraph are preset. A head typed in the text replaces the name.
       </p>
       {builtinForms.map((item) => (
         <div key={item.id} className={styles.entry}>
           <span className={styles.fieldName}>{item.label}</span>
           <p className={styles.accountCopy}>{item.description}</p>
+          <FaceMenus
+            name={item.label}
+            face={item.id === "paragraph" ? notation.faces.paragraph : notation.faces.proof}
+            onFace={(face) => {
+              if (item.id !== "proof" && item.id !== "paragraph") return;
+              onNotation({ ...notation, faces: { ...notation.faces, [item.id]: face } });
+            }}
+          />
         </div>
       ))}
       {notation.forms.map((item, index) => (
@@ -916,7 +948,7 @@ function EnvironmentSettings({
           const id = freshFormId(notation.forms);
           onNotation(
             carry(notation, {
-              forms: [...notation.forms, { id, label: freshFormLabel(id), description: "" }],
+              forms: [...notation.forms, { id, label: freshFormLabel(id), description: "", ...defaultProofFace() }],
             }),
           );
         }}
@@ -1135,7 +1167,6 @@ export function WorkspaceNotationSettings({
 
 export function NotebookSettingsView({
   title,
-  style,
   settings,
   tree,
   onSettings,
@@ -1154,7 +1185,6 @@ export function NotebookSettingsView({
             />
             {settings.enabled ? (
               <>
-                <PresetField style={style} settings={settings} onSettings={onSettings} />
                 <RootMenu
                   name="Main matter begins at"
                   tree={tree}

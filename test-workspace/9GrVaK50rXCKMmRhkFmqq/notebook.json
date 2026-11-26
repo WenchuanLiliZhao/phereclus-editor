@@ -43,11 +43,43 @@
       "relation": "share",
       "with": "theorem"
     },
+    "axiom": {
+      "relation": "book"
+    },
+    "notation": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "proposition": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "corollary": {
+      "relation": "share",
+      "with": "theorem"
+    },
     "lemma": {
       "relation": "share",
       "with": "theorem"
     },
-    "axiom": {
+    "problem": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "example": {
+      "relation": "sub"
+    },
+    "note": {
+      "relation": "sub"
+    },
+    "remark": {
+      "relation": "sub"
+    },
+    "postulation": {
+      "relation": "share",
+      "with": "theorem"
+    },
+    "solution": {
       "relation": "book"
     }
   },
@@ -55,8 +87,44 @@
     "words": {
       "theorem": "Theorem",
       "definition": "Definition",
+      "axiom": "Axiom",
+      "notation": "Notation",
+      "proposition": "Proposition",
+      "corollary": "Corollary",
       "lemma": "Lemma",
-      "axiom": "Axiom"
+      "problem": "Problem",
+      "example": "Example",
+      "note": "Note",
+      "remark": "Remark",
+      "postulation": "Postulation",
+      "solution": "Solution"
+    },
+    "voices": {
+      "theorem": "normal",
+      "definition": "normal",
+      "axiom": "normal",
+      "notation": "normal",
+      "proposition": "normal",
+      "corollary": "normal",
+      "lemma": "normal",
+      "problem": "normal",
+      "example": "normal",
+      "note": "normal",
+      "remark": "normal",
+      "postulation": "normal",
+      "solution": "normal"
+    },
+    "faces": {
+      "proof": {
+        "titleItalic": true,
+        "titleBold": false,
+        "body": "normal"
+      },
+      "paragraph": {
+        "titleItalic": false,
+        "titleBold": true,
+        "body": "normal"
+      }
     },
     "environments": [],
     "forms": [],

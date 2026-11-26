@@ -5,11 +5,11 @@
 
 import { describe, expect, test } from "vitest";
 import { defaultStatementNumbering, numberStatements } from "../numbering/index.ts";
-import { defaultListLabels } from "./lists.ts";
 import {
   bindCustomLabels,
   bindFormLabels,
   bindStatementWords,
+  defaultNotation,
   defaultStatementWords,
   environmentWord,
   formWord,
@@ -23,10 +23,10 @@ describe("parseNotation", () => {
     expect(
       parseNotation({
         environments: [
-          { id: "proposition", label: " Proposition ", description: "A claim." },
+          { id: "claim", label: " Proposition ", description: "A claim." },
           { id: "theorem", label: "Theorem", description: "A built-in name." },
           { id: "Proposition", label: "Proposition", description: "" },
-          { id: "proposition", label: "Later", description: "The first id stands." },
+          { id: "claim", label: "Later", description: "The first id stands." },
           { id: "remark", label: "  ", description: "A blank name." },
           { label: "Remark", description: "" },
         ],
@@ -38,11 +38,9 @@ describe("parseNotation", () => {
         ],
       }),
     ).toEqual({
-      words: defaultStatementWords(),
-      environments: [{ id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "share", with: "theorem" } }],
-      forms: [],
+      ...defaultNotation(),
+      environments: [{ id: "claim", label: "Proposition", description: "A claim.", counter: { relation: "share", with: "theorem" }, body: "normal" }],
       macros: [{ name: "R", arguments: 0, definition: "\\mathbb{R}", description: "The reals." }],
-      lists: defaultListLabels(),
     });
     expect(parseNotation({ environments: [] })).toBeNull();
     expect(parseNotation(null)).toBeNull();
@@ -51,17 +49,15 @@ describe("parseNotation", () => {
         environments: [],
         macros: [{ name: "qed", definition: "\\blacksquare", description: "Taken." }],
         forms: [
-          { id: "remark", label: " Remark ", description: "A note." },
+          { id: "aside", label: " Remark ", description: "A note." },
           { id: "proof", label: "Proof", description: "The preset stands apart." },
-          { id: "remark", label: "Later", description: "The first id stands." },
+          { id: "paragraph", label: "Paragraph", description: "The other preset stands apart." },
+          { id: "aside", label: "Later", description: "The first id stands." },
         ],
       }),
     ).toEqual({
-      words: defaultStatementWords(),
-      environments: [],
-      forms: [{ id: "remark", label: "Remark", description: "A note." }],
-      macros: [],
-      lists: defaultListLabels(),
+      ...defaultNotation(),
+      forms: [{ id: "aside", label: "Remark", description: "A note.", titleItalic: true, titleBold: false, body: "normal" }],
     });
     expect(parseNotation({ environments: [], macros: [] })?.forms).toEqual([]);
   });
@@ -84,11 +80,8 @@ describe("macroPreface", () => {
         macros: [{ name: "norm", definition: "\\lVert #1 \\rVert", description: "A norm." }],
       }),
     ).toEqual({
-      words: defaultStatementWords(),
-      environments: [],
-      forms: [],
+      ...defaultNotation(),
       macros: [{ name: "norm", arguments: 1, definition: "\\lVert #1 \\rVert", description: "A norm." }],
-      lists: defaultListLabels(),
     });
   });
 });
@@ -96,15 +89,15 @@ describe("macroPreface", () => {
 describe("a custom environment", () => {
   test("shares theorem's register when no counter is stored, and its word is the label", () => {
     const environments = [
-      { id: "proposition", label: "Proposition", description: "A claim.", counter: { relation: "share" as const, with: "theorem" } },
+      { id: "claim", label: "Proposition", description: "A claim.", counter: { relation: "share" as const, with: "theorem" }, body: "normal" as const },
     ];
-    expect(statementKindSet(environments).has("proposition")).toBe(true);
+    expect(statementKindSet(environments).has("claim")).toBe(true);
     expect(statementKindSet(environments).has("theorem")).toBe(true);
     const numbers = numberStatements(
       [
-        { id: "p1", kind: "proposition", pageId: "page", chain: ["page"] },
+        { id: "p1", kind: "claim", pageId: "page", chain: ["page"] },
         { id: "t1", kind: "theorem", pageId: "page", chain: ["page"] },
-        { id: "p2", kind: "proposition", pageId: "page", chain: ["page"] },
+        { id: "p2", kind: "claim", pageId: "page", chain: ["page"] },
       ],
       [{ id: "page", children: [] }],
       defaultStatementNumbering(),
@@ -112,11 +105,11 @@ describe("a custom environment", () => {
     expect(numbers.get("p1")?.parts).toEqual([1]);
     expect(numbers.get("t1")?.parts).toEqual([2]);
     expect(numbers.get("p2")?.parts).toEqual([3]);
-    expect(environmentWord("proposition")).toBe("");
+    expect(environmentWord("claim")).toBe("");
     bindCustomLabels(environments);
-    expect(environmentWord("proposition")).toBe("Proposition");
+    expect(environmentWord("claim")).toBe("Proposition");
     expect(environmentWord("theorem")).toBe("Theorem");
-    expect(environmentWord("note")).toBe("");
+    expect(environmentWord("conjecture")).toBe("");
     bindCustomLabels([]);
     bindStatementWords({ ...defaultStatementWords(), theorem: "Satz" });
     expect(environmentWord("theorem")).toBe("Satz");
@@ -135,7 +128,7 @@ describe("a custom environment", () => {
   test("reads an own counter as the caller says, and a book or page counter as stored", () => {
     const stored = {
       environments: [
-        { id: "remark", label: "Remark", description: "", counter: { relation: "own" } },
+        { id: "aside", label: "Remark", description: "", counter: { relation: "own" } },
         { id: "claim", label: "Claim", description: "", counter: { relation: "book" } },
       ],
       macros: [],
@@ -154,15 +147,15 @@ describe("a custom environment", () => {
     const numbers = numberStatements(
       [
         { id: "t1", kind: "theorem", pageId: "page", chain: ["page"] },
-        { id: "p1", kind: "proposition", pageId: "page", chain: ["page"] },
-        { id: "c1", kind: "corollary", pageId: "page", chain: ["page"] },
+        { id: "p1", kind: "claim", pageId: "page", chain: ["page"] },
+        { id: "c1", kind: "aside", pageId: "page", chain: ["page"] },
       ],
       [{ id: "page", children: [] }],
       defaultStatementNumbering(),
       undefined,
       [
-        { id: "proposition", counter: { relation: "share", with: "theorem" } },
-        { id: "corollary", counter: { relation: "sub" } },
+        { id: "claim", counter: { relation: "share", with: "theorem" } },
+        { id: "aside", counter: { relation: "sub" } },
       ],
     );
     expect(numbers.get("t1")?.parts).toEqual([1]);
@@ -174,9 +167,10 @@ describe("a custom environment", () => {
 describe("an environment", () => {
   test("uses Proof until a notebook form supplies another word", () => {
     expect(formWord("proof")).toBe("Proof");
-    expect(formWord("remark")).toBe("");
-    bindFormLabels([{ id: "remark", label: "Remark", description: "" }]);
-    expect(formWord("remark")).toBe("Remark");
+    expect(formWord("paragraph")).toBe("Paragraph");
+    expect(formWord("aside")).toBe("");
+    bindFormLabels([{ id: "aside", label: "Remark", description: "", titleItalic: true, titleBold: false, body: "normal" }]);
+    expect(formWord("aside")).toBe("Remark");
     expect(formWord("proof")).toBe("Proof");
     bindFormLabels([]);
   });

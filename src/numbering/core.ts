@@ -6,24 +6,31 @@
  */
 
 import {
+  appendixLevels,
   appendixRules,
   bookMainRules,
+  defaultLevelRule,
+  schemeLevels,
+  type ExtraStatementCounter,
+  type LevelName,
   type LevelRule,
   type MatterRange,
+  type NumberingScheme,
   type NumberingSettings,
   type NumberNode,
   type NumberPart,
   type NumeralFormat,
   type PageNumber,
-  type ExtraStatementCounter,
   type StatementCounter,
   type StatementKind,
   type StatementNumber,
   type StatementNumbering,
   type StatementOccurrence,
+  statementKinds,
 } from "./settings.ts";
 
 const numeralFormats: readonly NumeralFormat[] = ["arabic", "roman", "Roman", "alph", "Alph"];
+const numberingSchemes: readonly NumberingScheme[] = ["parts", "book", "article"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -33,12 +40,51 @@ function isFormat(value: unknown): value is NumeralFormat {
   return typeof value === "string" && numeralFormats.some((format) => format === value);
 }
 
+function copyRule(rule: LevelRule): LevelRule {
+  return { format: rule.format, shownBelow: rule.shownBelow, restarts: rule.restarts };
+}
+
 function copyRules(rules: readonly LevelRule[]): LevelRule[] {
-  return rules.map((rule) => ({
-    format: rule.format,
-    shownBelow: rule.shownBelow,
-    restarts: rule.restarts,
-  }));
+  return rules.map((rule) => copyRule(rule));
+}
+
+function isScheme(value: unknown): value is NumberingScheme {
+  return numberingSchemes.some((scheme) => scheme === value);
+}
+
+/**
+ * A scheme named in the file, or one inferred from the length of `main`.
+ * One level is an article, two is a book, and three or more is parts.
+ */
+function schemeFrom(value: unknown, mainLength: number): NumberingScheme {
+  if (isScheme(value)) return value;
+  if (mainLength === 1) return "article";
+  if (mainLength === 2) return "book";
+  return "parts";
+}
+
+/**
+ * Keep the leading rules and drop the rest. A missing level takes the scheme's default.
+ * The fit is by position. The names only choose the default of a level the file does not hold.
+ */
+function fitRules(rules: readonly LevelRule[], scheme: NumberingScheme, range: MatterRange): LevelRule[] {
+  const names = range === "main" ? schemeLevels[scheme] : appendixLevels[scheme];
+  return names.map((name, index) => {
+    const rule = rules[index];
+    if (rule === undefined) return defaultLevelRule(scheme, range, name);
+    return rule;
+  });
+}
+
+function rulesByName(names: readonly LevelName[], rules: readonly LevelRule[]): Map<LevelName, LevelRule> {
+  const found = new Map<LevelName, LevelRule>();
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index];
+    const rule = rules[index];
+    if (name === undefined || rule === undefined) continue;
+    found.set(name, rule);
+  }
+  return found;
 }
 
 function parseRule(value: unknown): LevelRule | null {
@@ -83,6 +129,11 @@ function parseUnnumbered(value: unknown): string[] | null {
  * Read a numbering value.
  * The result is null when a field is missing or ill-typed, or when `main`
  * has no level. An empty `main` is not a second way to turn numbering off.
+ * `scheme` may be omitted. A missing scheme, or a value other than `parts`,
+ * `book`, or `article`, is inferred from the length of `main`: one level is an
+ * article, two is a book, and three or more is parts. `main` and `appendix`
+ * are then fitted to that scheme by position. Extra levels are dropped, and a
+ * missing level takes `defaultLevelRule`. An empty `appendix` is filled.
  */
 export function parseNumbering(value: unknown): NumberingSettings | null {
   if (!isRecord(value)) return null;
@@ -95,13 +146,54 @@ export function parseNumbering(value: unknown): NumberingSettings | null {
   const appendix = parseRules(value.appendix, true);
   const unnumbered = parseUnnumbered(value.unnumbered);
   if (main === null || appendix === null || unnumbered === null) return null;
-  return { enabled: value.enabled, mainFrom, appendixFrom, backFrom, join: value.join, main, appendix, unnumbered };
+  const scheme = schemeFrom(value.scheme, main.length);
+  return {
+    enabled: value.enabled,
+    scheme,
+    mainFrom,
+    appendixFrom,
+    backFrom,
+    join: value.join,
+    main: fitRules(main, scheme, "main"),
+    appendix: fitRules(appendix, scheme, "appendix"),
+    unnumbered,
+  };
+}
+
+/**
+ * The same numbering under `scheme`.
+ * A level whose name the previous scheme had keeps that rule, in a new object.
+ * A name the previous scheme did not have takes `defaultLevelRule`.
+ * The appendix is mapped by the appendix names. `enabled`, the boundaries,
+ * `join`, and `unnumbered` stay. The input and its rule objects are not changed.
+ */
+export function withScheme(settings: NumberingSettings, scheme: NumberingScheme): NumberingSettings {
+  const main = rulesByName(schemeLevels[settings.scheme], settings.main);
+  const appendix = rulesByName(appendixLevels[settings.scheme], settings.appendix);
+  return {
+    enabled: settings.enabled,
+    scheme,
+    mainFrom: settings.mainFrom,
+    appendixFrom: settings.appendixFrom,
+    backFrom: settings.backFrom,
+    join: settings.join,
+    main: schemeLevels[scheme].map((name) => {
+      const rule = main.get(name);
+      return rule === undefined ? defaultLevelRule(scheme, "main", name) : copyRule(rule);
+    }),
+    appendix: appendixLevels[scheme].map((name) => {
+      const rule = appendix.get(name);
+      return rule === undefined ? defaultLevelRule(scheme, "appendix", name) : copyRule(rule);
+    }),
+    unnumbered: [...settings.unnumbered],
+  };
 }
 
 /** Numbering for a notebook that does not store one. Pages are not numbered. */
 export function defaultNumbering(): NumberingSettings {
   return {
     enabled: false,
+    scheme: "book",
     mainFrom: null,
     appendixFrom: null,
     backFrom: null,
@@ -227,11 +319,18 @@ export function numberTree(
   return numbers;
 }
 
-const statementKinds: readonly StatementKind[] = ["theorem", "definition", "lemma", "axiom"];
+const statementKindSet = new Set<string>(statementKinds);
 
 /** Whether `kind` is one of the preset statements. */
 export function isStatementKind(kind: string): kind is StatementKind {
-  return kind === "theorem" || kind === "definition" || kind === "lemma" || kind === "axiom";
+  return statementKindSet.has(kind);
+}
+
+/** A fresh copy of each preset counter, in the order the settings list them. */
+export function formatStatementNumbering(statements: StatementNumbering): StatementNumbering {
+  const formatted = {} as { -readonly [K in StatementKind]: StatementCounter };
+  for (const kind of statementKinds) formatted[kind] = copyCounter(statements[kind]);
+  return formatted;
 }
 
 /** The register of the pages that have no number. It differs from every page id. */
@@ -323,8 +422,9 @@ function shareRepeats(settings: StatementNumbering): boolean {
  * Read a statement-numbering value.
  * The result is null when theorem, definition, or lemma is missing, when a
  * counter is ill-typed, or when a share walks back onto a kind it has already
- * visited. A missing axiom is the default axiom, so a file written before
- * axiom existed is still read. Unknown keys are ignored.
+ * visited. A missing preset other than those three is the default for that
+ * kind, so a file written before the kind existed is still read. Unknown keys
+ * are ignored.
  * `own` and `within` are read as `legacyOwn` states.
  * A sub may still name `of`. That name is ignored. The sub continues under the
  * previous statement that is not a sub.
@@ -334,32 +434,43 @@ export function parseStatementNumbering(value: unknown): StatementNumbering | nu
   if (!isRecord(value)) return null;
   if (!("theorem" in value) || !("definition" in value) || !("lemma" in value)) return null;
   const own = legacyOwn(value);
-  const theorem = parseCounter(value.theorem, "theorem", own);
-  const definition = parseCounter(value.definition, "definition", own);
-  const lemma = parseCounter(value.lemma, "lemma", own);
-  const axiom = "axiom" in value ? parseCounter(value.axiom, "axiom", own) : defaultStatementNumbering().axiom;
-  if (theorem === null || definition === null || lemma === null || axiom === null) return null;
-  const settings: StatementNumbering = { theorem, definition, lemma, axiom };
+  const defaults = defaultStatementNumbering();
+  const settings = {} as { -readonly [K in StatementKind]: StatementCounter };
+  for (const kind of statementKinds) {
+    if (!(kind in value)) {
+      settings[kind] = copyCounter(defaults[kind]);
+      continue;
+    }
+    const counter = parseCounter(value[kind], kind, own);
+    if (counter === null) return null;
+    settings[kind] = counter;
+  }
   if (shareRepeats(settings)) return null;
-  return {
-    theorem: copyCounter(theorem),
-    definition: copyCounter(definition),
-    lemma: copyCounter(lemma),
-    axiom: copyCounter(axiom),
-  };
+  return formatStatementNumbering(settings);
 }
 
 /**
  * Statement numbering for a folder that does not store one. Each call returns a new object.
- * Theorem begins with the page number. Definition and lemma share its register.
- * Axiom runs through the book.
+ * Theorem begins with the page number. Definition, notation, proposition, corollary, lemma,
+ * problem, and postulation share its register. Axiom and solution run through the book.
+ * Example, note, and remark continue under the previous statement.
  */
 export function defaultStatementNumbering(): StatementNumbering {
+  const share = (): StatementCounter => ({ relation: "share", with: "theorem" });
   return {
     theorem: { relation: "page" },
-    definition: { relation: "share", with: "theorem" },
-    lemma: { relation: "share", with: "theorem" },
+    definition: share(),
     axiom: { relation: "book" },
+    notation: share(),
+    proposition: share(),
+    corollary: share(),
+    lemma: share(),
+    problem: share(),
+    example: { relation: "sub" },
+    note: { relation: "sub" },
+    remark: { relation: "sub" },
+    postulation: share(),
+    solution: { relation: "book" },
   };
 }
 
@@ -370,17 +481,53 @@ function pagePrefix(page: PageNumber | null): { values: number[]; formats: Numer
   return { values: shown.map((part) => part.value), formats: shown.map((part) => part.format) };
 }
 
+type StatementHost = {
+  key: string;
+  lead: { values: number[]; formats: NumeralFormat[] };
+};
+
+/**
+ * The host of a page-relation statement.
+ * The walk starts at the end of `chain`, which is the page, and moves toward the root.
+ * An id in `unnumbered` is the shared register, with no prefix.
+ * Otherwise the first id whose page number is present is the host. The prefix is that page's number, and the register key is that id.
+ * When no id has a number, the shared register is used and there is no prefix.
+ * A page that is merely deeper than the numbered levels therefore keeps the nearest numbered ancestor.
+ * A page that is unnumbered, or that has an unnumbered ancestor, keeps the shared register instead.
+ */
+function hostOf(
+  chain: readonly string[],
+  pages: ReadonlyMap<string, PageNumber | null>,
+  unnumbered: ReadonlySet<string>,
+): StatementHost {
+  for (let index = chain.length - 1; index >= 0; index -= 1) {
+    const id = chain[index];
+    if (id === undefined) continue;
+    if (unnumbered.has(id)) return { key: unnumberedKey, lead: pagePrefix(null) };
+    const page = pages.get(id) ?? null;
+    if (page !== null) return { key: id, lead: pagePrefix(page) };
+  }
+  return { key: unnumberedKey, lead: pagePrefix(null) };
+}
+
 /**
  * The number of each statement in `occurrences`, in the order given.
  * Shares are resolved before a register steps.
- * A statement through the book has one register and no prefix.
- * A statement within the page begins with that page's number, as the page shows
- * it, and its register begins again on each numbered page. On a page without a
- * number there is no prefix, and one register runs through every such page.
+ * A statement through the book has one register and no prefix. It ignores the host.
+ * A statement on a page takes its host from `chain`, which lists the ancestor
+ * ids and then the page id. The walk starts at the page. An id in `unnumbered`
+ * selects the shared register and no prefix. Otherwise the first id with a
+ * page number is the host: that number is the prefix, and the register key is
+ * that id. When no id has a number, the shared register is used and there is
+ * no prefix. A page that is only deeper than the rules therefore keeps a
+ * numbered ancestor. An unnumbered ancestor does not.
  * A sub does not step a register. It continues under the previous statement
  * that is not a sub, as that number and then 1, 2, 3, until a statement that is
- * not a sub appears. Before any such statement, the parent is the page number
- * followed by 0. A repeated id keeps the later number.
+ * not a sub appears. Before any such statement, the parent is the host's
+ * number followed by 0.
+ * When numbering is absent or disabled, a page relation has no prefix and uses
+ * the shared register.
+ * A repeated id keeps the later number.
  * The introduction is a separate call, with its own registers.
  */
 export function numberStatements(
@@ -393,18 +540,21 @@ export function numberStatements(
   const active = numbering !== undefined && numbering.enabled ? numbering : null;
   const pages = active === null ? null : numberTree(roots, active);
   const join = active?.join;
+  const unnumbered = new Set(active?.unnumbered ?? []);
   const registers = new Map<string, number>();
   const numbers = new Map<string, StatementNumber>();
   let previous: { parts: readonly number[]; formats: readonly NumeralFormat[] } | null = null;
   let subCount = 0;
   for (const occurrence of occurrences) {
-    const page = pages?.get(occurrence.pageId) ?? null;
     const owner = resolveOwner(occurrence.kind, settings, extras);
     const relation = counterOf(settings, owner, extras).relation;
+    const host =
+      pages === null
+        ? { key: unnumberedKey, lead: pagePrefix(null) }
+        : hostOf(occurrence.chain, pages, unnumbered);
     if (relation === "sub") {
       subCount += 1;
-      const lead = pagePrefix(page);
-      const base = previous ?? { parts: [...lead.values, 0], formats: [...lead.formats, "arabic"] };
+      const base = previous ?? { parts: [...host.lead.values, 0], formats: [...host.lead.formats, "arabic"] };
       numbers.set(occurrence.id, {
         kind: occurrence.kind,
         parts: [...base.parts, subCount],
@@ -414,8 +564,8 @@ export function numberStatements(
       continue;
     }
 
-    const lead = relation === "book" ? pagePrefix(null) : pagePrefix(page);
-    const key = relation === "book" ? "" : page === null ? unnumberedKey : occurrence.pageId;
+    const lead = relation === "book" ? pagePrefix(null) : host.lead;
+    const key = relation === "book" ? "" : host.key;
     const register = `${owner}\0${key}`;
     const value = (registers.get(register) ?? 0) + 1;
     registers.set(register, value);
