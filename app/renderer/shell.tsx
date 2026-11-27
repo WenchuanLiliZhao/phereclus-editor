@@ -6,7 +6,9 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ellipsis } from "lucide-react";
-import { Button, Dropdown, type ButtonProps, type DirectoryItem } from "phereclus";
+import { Button, type ButtonProps } from "../../src/components/button";
+import { Dropdown } from "../../src/components/dropdown";
+import type { DirectoryItem } from "../../src/components/directory";
 import {
   BODY_VERSION,
   UNTITLED_TITLE,

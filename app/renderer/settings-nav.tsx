@@ -6,7 +6,9 @@
 
 import { useState, type JSX, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ListRow, Masthead, Pane, PaneGroup, Sheet } from "phereclus";
+import { ListRow } from "../../src/components/list-row";
+import { Masthead, Sheet } from "../../src/combinations/sheet";
+import { Pane, PaneGroup } from "../../src/combinations/basic-layout";
 import styles from "./settings-nav.module.scss";
 
 /** One page of a settings surface. The id is stable. The title is the row. */

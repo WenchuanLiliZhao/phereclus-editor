@@ -3,7 +3,7 @@
  */
 
 import { createRoot } from "react-dom/client";
-import "phereclus/style.css";
+import "../../src/style/index.scss";
 import { Shell } from "./shell.tsx";
 import "./global.scss";
 

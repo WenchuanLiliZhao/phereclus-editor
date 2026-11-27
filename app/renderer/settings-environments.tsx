@@ -4,7 +4,8 @@
  */
 
 import { useState } from "react";
-import { Button, Dropdown } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Dropdown } from "../../src/components/dropdown";
 import { builtinForms, defaultProofFace, presetMarks, type FormFace, type NotebookForm, type NotebookNotation } from "../../src/notation/notation.ts";
 import { BodyMenu, carry } from "./settings-form.tsx";
 import styles from "./notebook-settings.module.scss";

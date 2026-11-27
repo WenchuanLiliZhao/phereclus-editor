@@ -1,0 +1,157 @@
+@use "./box" as row;
+
+/* List row.
+
+   The icon, the word, and the menu of one row.
+   The icon and the word are placed as they are in a medium button that begins with an icon,
+   so a button and a row in one column begin together.
+   The menu mark keeps its place, and it is drawn while the pointer is on the row box, while a keyboard
+   focus is inside that box, or while the menu is open.
+   Hover and focus are read from the row box, which carries data-line, and not from this row alone. */
+
+/* The row.
+
+   The icon, the word, and the menu in one line. The face is the face of a control, so the icon
+   is read at that size. */
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  font-weight: inherit;
+  line-height: var(--control-height-medium);
+  color: inherit;
+}
+
+/* The icon box.
+
+   The slot of a button. The gap after it is the space a button leaves between an icon and its word,
+   less the pad the word keeps, so the word begins where that button's word begins. */
+
+.slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--control-height-medium);
+  margin-inline-end: calc(var(--control-icon-gap-medium) - var(--control-label-pad));
+}
+
+button.slot {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The glyphs of a disclosure.
+
+   They share one box, so the box does not change when the glyph changes. The disclosure glyph
+   is drawn when the pointer is on the row box, or when a keyboard focus is inside that box.
+   A click leaves the row focused, and that focus does not keep the glyph. */
+
+.glyphs {
+  display: grid;
+  place-items: center;
+}
+
+.given,
+.chevron {
+  grid-area: 1 / 1;
+  display: inline-flex;
+}
+
+.chevron {
+  opacity: 0;
+}
+
+.turned {
+  transform: rotate(90deg);
+}
+
+/* The word.
+
+   The label of a button, and it takes the rest of the row. */
+
+.word {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--control-label-pad);
+  overflow: hidden;
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  font-weight: inherit;
+  letter-spacing: 0.02857em;
+  line-height: var(--control-height-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The menu.
+
+   The mark keeps its place. It is drawn while the pointer is on the row box, while a keyboard focus
+   is inside that box, or while the menu is open. A click leaves the row focused, and that focus
+   does not keep the mark. */
+
+.menu {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.actions {
+  opacity: 0;
+}
+
+/* A row that is itself the line.
+
+   A list draws the box around the row. A command has no list, so the row draws the box,
+   and the pointer on any part of it presses the word. */
+
+.line {
+  @include row.box;
+  @include row.ink;
+  cursor: pointer;
+}
+
+/* The row box in use.
+
+   The disclosure glyph replaces the icon, and the menu mark is drawn.
+   Each is read from the box that carries data-line, not from this row alone.
+   The keyboard draws them through :focus-visible, so a click, which leaves a focus the pointer
+   does not show, does not keep them after the pointer leaves. */
+
+.row {
+  [data-line]:hover &,
+  [data-line]:has(:focus-visible) &,
+  &[data-line]:hover,
+  &[data-line]:has(:focus-visible) {
+    .given {
+      opacity: 0;
+    }
+
+    .chevron {
+      opacity: 1;
+    }
+  }
+
+  [data-line]:hover &,
+  [data-line]:has(:focus-visible) &,
+  [data-line][data-menu-open] &,
+  &[data-line]:hover,
+  &[data-line]:has(:focus-visible),
+  &[data-line][data-menu-open] {
+    .actions {
+      opacity: 1;
+    }
+  }
+}

@@ -1,0 +1,672 @@
+/* Prose.
+
+   The voices a sheet gives to the matter of a reading, written once for the bare tags of its flow
+   and for the same matter when it arrives as markup. */
+
+@use "kicker/voice" as kicker;
+@use "paragraph";
+
+/* The inline marks.
+
+   The marks a line of the reading may carry. A struck word is the deletion, and also the strike the editor writes. */
+
+@mixin marks {
+  em {
+    font-family: var(--font-serif-italic);
+    font-style: italic;
+  }
+
+  strong {
+    font-weight: 700;
+    font-style: normal;
+  }
+
+  em strong,
+  strong em {
+    font-family: var(--font-serif-italic);
+    font-style: italic;
+    font-weight: 700;
+  }
+
+  del,
+  s {
+    color: var(--color-text-secondary);
+    text-decoration: line-through;
+  }
+
+  a {
+    color: var(--color-accent);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--color-text-primary);
+  }
+
+  code {
+    hyphens: manual;
+  }
+}
+
+/* A run-in heading.
+
+   A heading that runs into the first line of the paragraph after it, as the title of a part does. It floats
+   beside that paragraph, it takes the space between two groups inside its own box, as the paragraph does, and a
+   full stop closes it. Every run-in heading is set at the body step and its leading, so it shares the baseline of
+   the line it runs into whatever face or form it takes. */
+
+@mixin run-in($root, $heading, $reading) {
+  #{$root} > #{$heading} {
+    float: left;
+    margin-top: var(--article-group-gap);
+    margin-right: 0.5em;
+    font-size: var(--scale-body);
+    line-height: var(--scale-body-line-height);
+  }
+
+  #{$root} > #{$heading}::after {
+    content: ".";
+  }
+
+  #{$root} > #{$heading} + #{$reading} {
+    margin-top: 0;
+    padding-top: var(--article-group-gap);
+  }
+
+  #{$root} > #{$heading}:first-child {
+    margin-top: 0;
+  }
+
+  #{$root} > #{$heading}:first-child + #{$reading} {
+    padding-top: 0;
+  }
+
+  @include alone($root, $heading, $reading);
+}
+
+/* A run-in heading that no paragraph follows.
+
+   A run-in heading is written to be followed by a paragraph of the reading, and a page is asked to write it so.
+   This is the fallback for a heading that is not. The heading floats so that it can run in. Beside matter that is not
+   a paragraph, the float would stand against that matter: a list, a block of code, or a specimen would wrap around
+   the heading or be drawn beside it, and a heading written last would hang past the end of the flow.
+
+   The test is made on the heading itself, with :has(), because the heading is the element that must change and the
+   only way CSS can read what follows an element is from that element. Where the next element is not a bare paragraph
+   of the reading, or where nothing follows, the heading no longer floats: it stands on a line of its own and keeps the
+   space above it. The full stop is dropped, because a heading that stands alone does not run into a sentence. A
+   paragraph that carries a class, or that is set apart, is not the reading, so it is not the paragraph a heading runs
+   into, and the heading stands alone before it too. The rule outweighs the rule that floats the heading, so it holds
+   whatever order the two are written in. */
+
+@mixin alone($root, $heading, $reading) {
+  #{$root} > #{$heading}:not(:has(+ #{$reading})) {
+    float: none;
+    margin-right: 0;
+  }
+
+  #{$root} > #{$heading}:not(:has(+ #{$reading}))::after {
+    content: none;
+  }
+}
+
+/* The matter after a heading that stands alone.
+
+   A heading names the matter after it, so it stands nearer to that matter than to the matter before it. The room is
+   the room a paragraph keeps after a block. A heading after it is not the matter it names and keeps its own room.
+   The rule is written outside the scope of the voice, so that it reaches a component or a figure that follows the
+   heading, which carries a class; it is the one room of that component the sheet sets. */
+
+@mixin after-alone($root, $heading, $reading) {
+  #{$root} > #{$heading}:not(:has(+ #{$reading})) + :not(h1, h2, h3, h4, h5, h6) {
+    margin-top: var(--sp-3);
+  }
+}
+
+/* A section.
+
+   The section holds its heading and the matter that belongs to it. The band is the margin of the section,
+   and the heading is a kicker that keeps no margin of its own. The section sets nothing that would stop
+   that margin from collapsing with the matter before it, after it, or at its end. A section placed first
+   or last keeps no margin at that end. */
+
+@mixin section($root) {
+  #{$root} > [data-section] {
+    margin-block: var(--band);
+  }
+
+  #{$root} > [data-section]:first-child {
+    margin-top: 0;
+  }
+
+  #{$root} > [data-section]:last-child {
+    margin-bottom: 0;
+  }
+
+  #{$root} > [data-section] > h2 {
+    margin: 0;
+    @include kicker.voice;
+  }
+}
+
+/* A part.
+
+   The part holds its title and the matter that belongs to it. The room before the part is its margin.
+   The part is an inline block at the full width of its parent, so that margin adds to the margin of the
+   block before it, as the margin of the floated title did when the title was a sibling of that block.
+   The title keeps no margin of its own and runs into the first paragraph. Where no paragraph of the
+   reading follows, the title stands on a line of its own and the stop that closed it is dropped.
+   A paragraph after the part takes the same room as its own margin and opens without an indent.
+   A part placed first keeps no margin before it. */
+
+@mixin para($root, $reading) {
+  #{$root} > [data-para] {
+    display: inline-block;
+    width: 100%;
+    vertical-align: top;
+    margin-top: var(--article-group-gap);
+  }
+
+  #{$root} > [data-para]:first-child {
+    margin-top: 0;
+  }
+
+  #{$root} > [data-para] + #{$reading} {
+    margin-top: var(--article-group-gap);
+    text-indent: 0;
+  }
+
+  #{$root} > [data-para] > h3 {
+    float: left;
+    margin: 0 0.5em 0 0;
+    font-family: var(--scale-family);
+    font-size: var(--scale-body);
+    font-weight: 700;
+    font-style: normal;
+    font-variant-caps: small-caps;
+    line-height: var(--scale-body-line-height);
+    letter-spacing: 0.04em;
+    color: var(--color-text-primary);
+  }
+
+  #{$root} > [data-para] > h3::after {
+    content: ".";
+  }
+
+  #{$root} > [data-para] > h3 + #{$reading} {
+    margin-top: 0;
+  }
+
+  @include alone("#{$root} > [data-para]", h3, $reading);
+}
+
+/* The flow.
+
+   The voices of the blocks that stand in the reading. The root is the element that holds them, and the reading is the
+   selector of a paragraph of the reading there. Where the root is the flow of a sheet, the first block keeps no space
+   above it and the last none below, as a heading placed first keeps none, so a sheet shown inside a frame stands at
+   one inset above and below. */
+
+@mixin flow($root, $reading: "p", $ends: false) {
+  /* The title.
+
+     The heading that opens the reading. */
+
+  /* Departs from the spec. The reading of a sheet was a section and a subsection. These headings add a title in the flow and three run-in ranks under the title of a part. A rule inside the spec would have kept only the heading of a section and the title of a part. */
+
+  #{$root} > h1 {
+    margin-top: var(--band);
+    font-family: var(--scale-family);
+    font-size: var(--scale-heading);
+    font-weight: normal;
+    font-style: normal;
+    line-height: var(--scale-heading-line-height);
+    color: var(--color-text-emph);
+  }
+
+  #{$root} > h1:first-child {
+    margin-top: 0;
+  }
+
+  /* The run-in ranks.
+
+     The ranks under the subsection. No step of the scale stands the least ratio under the body, so each rank keeps
+     the body step and the face of the reading, and the ranks are told apart by the form of their letters and by
+     their ink. The subsection takes two signals, the weight and the small capitals. The italic changes the form of
+     every letter and the small capitals only of the lower case, so the italic stands above them. The last rank keeps
+     the roman of the paragraph and is told from it by its lighter ink and its full stop. */
+
+  /* Departs from the spec. The reading of a sheet was a section and a subsection. These headings add a title in the flow and three run-in ranks under the title of a part. A rule inside the spec would have kept only the heading of a section and the title of a part. */
+
+  @include run-in($root, h4, $reading);
+  @include run-in($root, h5, $reading);
+  @include run-in($root, h6, $reading);
+
+  #{$root} > h4 {
+    font-family: var(--font-serif-italic);
+    font-weight: normal;
+    font-style: italic;
+    color: var(--color-text-primary);
+  }
+
+  #{$root} > h5 {
+    font-family: var(--scale-family);
+    font-weight: normal;
+    font-style: normal;
+    font-variant-caps: small-caps;
+    letter-spacing: 0.04em;
+    color: var(--color-text-primary);
+  }
+
+  #{$root} > h6 {
+    font-family: var(--scale-family);
+    font-weight: normal;
+    font-style: normal;
+    color: var(--color-text-secondary);
+  }
+
+  /* The quotation.
+
+     A passage set in from the reading, in the roman of that reading. A passage set inside it is set in once more. */
+
+  #{$root} blockquote {
+    @include paragraph.voice;
+    font-style: normal;
+    margin-block: var(--article-group-gap);
+    padding-left: var(--article-indent);
+
+    p {
+      @include paragraph.voice;
+    }
+
+    p + p {
+      margin-top: 0;
+      text-indent: var(--article-indent);
+    }
+  }
+
+  /* The lists.
+
+     A list is set in the voice of the reading and keeps the unmarked style of the page. Its marker hangs in the indent,
+     so the words of an item start where an indented paragraph starts, and it does not change the line. Items that hold
+     a paragraph stand apart, and a run of paragraphs in an item follows the paragraph of the reading. */
+
+  #{$root} ul,
+  #{$root} ol {
+    @include paragraph.voice;
+    margin-block: var(--article-group-gap);
+    padding-left: var(--article-indent);
+    list-style: none;
+  }
+
+  #{$root} :is(ul, ol) :is(ul, ol) {
+    margin-block: 0;
+  }
+
+  #{$root} li {
+    position: relative;
+  }
+
+  #{$root} ol {
+    counter-reset: item;
+  }
+
+  #{$root} ol > li {
+    counter-increment: item;
+  }
+
+  #{$root} ul > li::before,
+  #{$root} ol > li::before {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 0.5em);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+  }
+
+  #{$root} ul > li::before {
+    content: "\2022";
+  }
+
+  #{$root} ol > li::before {
+    content: counter(item) ".";
+  }
+
+  #{$root} li:has(> p) + li:has(> p) {
+    margin-top: var(--article-group-gap);
+  }
+
+  #{$root} li > p {
+    @include paragraph.voice;
+  }
+
+  #{$root} li > p + p {
+    margin-top: 0;
+    text-indent: var(--article-indent);
+  }
+
+  /* The preformatted block.
+
+     A block set in the mono face, on the paper inside a faint edge, which scrolls when a line runs past the measure.
+     It is the box of a code block without the bar, for code whose language is not named, and it holds no control, so
+     its corner is square. The code inside it gives up the ground and the padding of a token in the line. */
+
+  #{$root} > pre {
+    margin-block: var(--article-group-gap);
+    padding: var(--sp-3) var(--sp-4);
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: var(--scale-box-text);
+    line-height: var(--scale-box-text-line-height);
+    font-variant-ligatures: none;
+    white-space: pre;
+    hyphens: manual;
+    tab-size: 4;
+    color: var(--color-text-primary);
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border-primary);
+
+    code {
+      display: block;
+      width: max-content;
+      max-width: none;
+      font-size: 1em;
+      padding: 0;
+      background: none;
+    }
+  }
+
+  /* The rule.
+
+     A rule across the measure of the reading. */
+
+  #{$root} > hr {
+    margin-block: var(--article-group-gap);
+    border: 0;
+    border-top: 1px solid var(--color-border-primary);
+  }
+
+  /* The line.
+
+     The marks a line of the reading may carry, and a picture that stands in that line at the height of its capitals. */
+
+  #{$root} p,
+  #{$root} li,
+  #{$root} blockquote {
+    @include marks;
+  }
+
+  #{$root} p > img {
+    height: 1cap;
+    width: auto;
+    vertical-align: baseline;
+  }
+
+  /* The ends of the flow. */
+
+  @if $ends {
+    #{$root} > :is(p, blockquote, ul, ol, pre, hr):first-child {
+      margin-top: 0;
+    }
+
+    #{$root} > :is(blockquote, ul, ol, pre, hr):last-child {
+      margin-bottom: 0;
+    }
+  }
+}
+
+/* The reading the editor holds.
+
+   The editor's root carries a class, so the scope of the voice stops before it. These are the same
+   elements the sheet gives the flow, written again at that root. The heading is the heading of a
+   section. An item keeps a paragraph even when it holds one line, so that paragraph is the line. */
+
+@mixin live($root) {
+  #{$root} > p {
+    @include paragraph.voice;
+    margin-top: var(--sp-3);
+  }
+
+  #{$root} > p + p {
+    margin-top: 0;
+    text-indent: var(--article-indent);
+  }
+
+  #{$root} > :is(ul:not([data-type="taskList"]), ol) + p {
+    margin-top: 0;
+  }
+
+  #{$root} h2 {
+    margin: 0;
+    @include kicker.voice;
+  }
+
+  #{$root} > h2 {
+    margin-top: var(--band);
+  }
+
+  #{$root} > h2:first-child {
+    margin-top: 0;
+  }
+
+  #{$root} blockquote {
+    @include paragraph.voice;
+    font-style: normal;
+    margin-block: var(--article-group-gap);
+    padding-left: var(--article-indent);
+
+    p {
+      @include paragraph.voice;
+    }
+
+    p + p {
+      margin-top: 0;
+      text-indent: var(--article-indent);
+    }
+  }
+
+  /* Departs from the spec. The Markup page sets a list apart by the room of a line, indents by the paragraph indent, and draws the mark in the secondary ink. The editor follows the outer skip and the left margin of a list in a LaTeX book at ten point, and the mark keeps the ink and the face of the item. An item has no margin of its own. A rule inside the spec would keep the line, the paragraph indent, and the secondary ink. */
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) {
+    --list-skip: 0.8em;
+    --list-parsep: 0.4em;
+    --list-left: 2.5em;
+    @include paragraph.voice;
+    margin-block: var(--list-skip);
+    padding-left: var(--list-left);
+    list-style: none;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) {
+    --list-skip: 0.8em;
+    --list-parsep: 0.2em;
+    --list-left: 2.2em;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) {
+    --list-skip: 0.4em;
+    --list-parsep: 0;
+    --list-left: 1.87em;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) {
+    --list-skip: 0.2em;
+    --list-left: 1.7em;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) :is(ul:not([data-type="taskList"]), ol) {
+    --list-left: 1em;
+  }
+
+  #{$root} :is(ul, ol) ul[data-type="taskList"] {
+    margin-block: 0;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) > li {
+    /* The item's own margin stays none. A child margin stays inside the item, so it cannot collapse out and read as the item's margin. */
+    display: flow-root;
+    margin: 0;
+  }
+
+  #{$root} li {
+    position: relative;
+  }
+
+  #{$root} ol {
+    counter-reset: item;
+  }
+
+  #{$root} ol > li {
+    counter-increment: item;
+  }
+
+  #{$root} ul:not([data-type="taskList"]) > li::before,
+  #{$root} ol > li::before {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 0.5em);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Departs from the spec. The Markup page draws one bullet. A bullet list in the editor takes the marks of a markdown list: a filled circle, then a hollow circle, then a square, and the depth counts bullet lists only. A rule inside the spec would keep the one bullet. */
+
+  #{$root} ul:not([data-type="taskList"]) > li::before {
+    content: "\2022";
+  }
+
+  #{$root} ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+    content: "\25e6";
+  }
+
+  #{$root} ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) > li::before {
+    content: "\25aa";
+  }
+
+  #{$root} ol > li::before {
+    content: counter(item) ".";
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) > li[data-mark]::before {
+    content: attr(data-mark);
+  }
+
+  #{$root} li[data-mark-font="bold"]::before {
+    font-weight: 700;
+  }
+
+  #{$root} li[data-mark-font="italic"]::before {
+    font-family: var(--font-serif-italic);
+    font-style: italic;
+  }
+
+  #{$root} li[data-mark-font="upright"]::before {
+    font-family: var(--scale-family);
+    font-style: normal;
+    font-weight: var(--scale-weight);
+  }
+
+  #{$root} li > p {
+    @include paragraph.voice;
+    margin: 0;
+  }
+
+  #{$root} :is(ul:not([data-type="taskList"]), ol) > li > p + p {
+    margin-top: var(--list-parsep);
+    text-indent: 0;
+  }
+
+  #{$root} ul[data-type="taskList"] li > p + p {
+    text-indent: var(--article-indent);
+  }
+
+  #{$root} ul[data-type="taskList"] li:has(> p + p) + li {
+    margin-top: var(--article-group-gap);
+  }
+
+  #{$root} > hr {
+    margin-block: var(--article-group-gap);
+    border: 0;
+    border-top: 1px solid var(--color-border-primary);
+  }
+
+  #{$root} > :is(blockquote, ul, ol, hr):first-child {
+    margin-top: 0;
+  }
+
+  #{$root} > :is(blockquote, ul, ol, hr):last-child {
+    margin-bottom: 0;
+  }
+
+  #{$root} :is(p, li, blockquote, h2) {
+    @include marks;
+  }
+
+  /* A display the editor holds.
+
+     The editor sets a block formula as its own block, not inside a paragraph. The skip is the one
+     a display keeps in the reading. A paragraph that follows the formula is not the next paragraph
+     of a run, so the sheet does not take back its space; the editor does. */
+
+  @include paragraph.formula;
+}
+
+/* The table.
+
+   A table of the reading set apart from the sheet. Its cells set their own type, and a line in a cell carries the
+   marks of the reading. The cells at either side keep no inset there, so the words of the table begin and end
+   where the reading does. */
+
+@mixin table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: var(--article-group-gap);
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  caption {
+    padding-bottom: var(--sp-3);
+    font-family: var(--font-sans);
+    font-size: var(--scale-caption);
+    line-height: var(--scale-caption-line-height);
+    text-align: start;
+    color: var(--color-text-secondary);
+  }
+
+  th,
+  td {
+    padding: var(--sp-2) var(--sp-3);
+    text-align: start;
+    vertical-align: baseline;
+  }
+
+  :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+
+  :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
+
+  th {
+    font-family: var(--font-sans);
+    font-size: var(--scale-caption);
+    font-weight: normal;
+    font-style: normal;
+    line-height: var(--scale-caption-line-height);
+    color: var(--color-text-secondary);
+    border-bottom: 1px solid var(--color-border-primary);
+  }
+
+  td {
+    @include paragraph.voice;
+    @include marks;
+  }
+}

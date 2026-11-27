@@ -9,7 +9,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { commitTags, Tags } from "phereclus";
+import { commitTags, Tags } from "../../../components/tags";
 import { bindStatementPanel, readStatementNumbers } from "../../../blocks/statement/numbers.ts";
 import { aliasesOf, readStatementTargets } from "../../../blocks/statement/targets.ts";
 import { environmentWord } from "../../../notation/notation.ts";

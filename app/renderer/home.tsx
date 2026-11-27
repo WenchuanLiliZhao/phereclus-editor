@@ -6,7 +6,9 @@
 
 import type { JSX } from "react";
 import { Folder } from "lucide-react";
-import { Kicker, List, ListRow, Masthead, MastheadDate, Sheet } from "phereclus";
+import { Kicker, Masthead, MastheadDate, Sheet } from "../../src/combinations/sheet";
+import { List } from "../../src/components/list";
+import { ListRow } from "../../src/components/list-row";
 import { UNTITLED_TITLE, type AssetSummary, type NotebookSummary, type OpenAppMenu } from "../contract.ts";
 import { Shelf } from "../../src/components/shelf/index.tsx";
 import { OpenIn } from "./open-in.tsx";

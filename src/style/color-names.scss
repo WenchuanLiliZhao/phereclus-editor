@@ -1,0 +1,113 @@
+/* Color names.
+
+   The names read by ../pages/names/content.tsx.
+   Each name takes a variable from the color scale.
+   The light names are the names of the document. The dark names serve a region in reverse.
+   A text name takes the transparent step, so the letter is drawn over the paper of its region.
+   A red region takes the text at the steps of the reverse, and it is not given a text color of its own.
+   The other names that the red does not share with the reverse are a use stated on the Theme page, and this sheet does not give them a third value.
+   A name that is faint on black takes a step closer to the ink, and a rule takes a step closer still.
+   The second voice takes a step closer when the step it has on the page is the third voice on black.
+   The emph is the full ink in both regions, for a large title, so that title exchanges the paper and the ink without remainder.
+   The reading ink stands short of the full ink in both regions.
+   The first data ink takes the same step as the emph.
+   Of the card, the accent takes the red. The other pigments are not named.
+   The shade is the occlusion of a menu. It takes the ink of the light page, and a region does not give it another value.
+   The regions are the regions of the color sheet, so a class sets the scale and the names together. */
+
+/* The light names.
+
+   The names as the page is set. */
+
+@mixin light-names {
+  --color-bg-primary: var(--gray-0);
+  --color-bg-pale: var(--gray-2);
+  --color-bg-secondary: var(--gray-4);
+  --color-text-emph: var(--gray-100-trans);
+  --color-text-primary: var(--gray-88-trans);
+  --color-text-secondary: var(--gray-48-trans);
+  --color-text-tertiary: var(--gray-32-trans);
+  --color-text-negative: var(--gray-24-trans);
+  --color-border-primary: var(--rule-8);
+  --color-border-darken: var(--rule-14);
+  --color-shadow: var(--shadow-ink);
+  --color-accent: var(--red);
+  --color-accent-1: var(--red-1);
+  --color-accent-2: var(--red-2);
+  --color-accent-3: var(--red-3);
+  --color-accent-4: var(--red-4);
+  --ink-1: var(--gray-100);
+  --ink-2: var(--gray-56);
+  --ink-3: var(--gray-40);
+  --ink-4: var(--gray-24);
+  --ink-5: var(--gray-16);
+}
+
+/* The dark names.
+
+   The same names, read from the dark scale inside a region in reverse. */
+
+@mixin dark-names {
+  --color-bg-primary: var(--gray-0);
+  --color-bg-pale: var(--gray-4);
+  --color-bg-secondary: var(--gray-6);
+  --color-text-emph: var(--gray-100-trans);
+  --color-text-primary: var(--gray-88-trans);
+  --color-text-secondary: var(--gray-56-trans);
+  --color-text-tertiary: var(--gray-48-trans);
+  --color-text-negative: var(--gray-40-trans);
+  --color-border-primary: var(--rule-16);
+  --color-border-darken: var(--rule-24);
+  --color-shadow: var(--shadow-ink);
+  --color-accent: var(--red);
+  --color-accent-1: var(--red-1);
+  --color-accent-2: var(--red-2);
+  --color-accent-3: var(--red-3);
+  --color-accent-4: var(--red-4);
+  --ink-1: var(--gray-100);
+  --ink-2: var(--gray-56);
+  --ink-3: var(--gray-40);
+  --ink-4: var(--gray-32);
+  --ink-5: var(--gray-24);
+}
+
+/* The document, and a light region.
+
+   Light is the names of the document, and of any element that carries the light class. */
+
+:root,
+.light {
+  @include light-names;
+}
+
+/* A dark region.
+
+   An element that carries the dark class, and what it contains, uses the dark names.
+   The class is set on a part of a page, never on the document. */
+
+.dark {
+  @include dark-names;
+}
+
+/* A red region.
+
+   The backgrounds and the text, at the steps of the reverse.
+   The text is the transparent step, so the red is not given a text color of its own.
+   The rest are a use, stated on the Theme page, and they are not given another value here. */
+
+@mixin red-names {
+  --color-bg-primary: var(--gray-0);
+  --color-bg-pale: var(--gray-4);
+  --color-bg-secondary: var(--gray-6);
+  --color-text-emph: var(--gray-100-trans);
+  --color-text-primary: var(--gray-88-trans);
+  --color-text-secondary: var(--gray-56-trans);
+  --color-text-tertiary: var(--gray-48-trans);
+  --color-text-negative: var(--gray-40-trans);
+  --color-shadow: var(--shadow-ink);
+  --ink-1: var(--gray-100);
+}
+
+.red {
+  @include red-names;
+}

@@ -1,0 +1,33 @@
+/* Row box.
+
+   The box of one row: the height of a medium control, the inset, and the ground under the pointer.
+   The mixin cannot emit an HTML attribute. The element which includes the mixin carries the attribute data-line. */
+
+/* The box.
+
+   The height, the inset, and the ground under the pointer. */
+
+@mixin box {
+  min-height: var(--control-height-medium);
+  padding: 0 var(--control-inset-medium);
+
+  &:hover {
+    background: var(--color-bg-pale);
+  }
+}
+
+/* The ink of a line of the contents.
+
+   At rest the ink is the secondary ink, and the weight is the weight of that line.
+   The pointer gives the primary ink. The corner is the base radius, the corner that line takes.
+   A flat list leaves this mixin out. */
+
+@mixin ink {
+  border-radius: var(--radius);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+
+  &:hover {
+    color: var(--color-text-primary);
+  }
+}

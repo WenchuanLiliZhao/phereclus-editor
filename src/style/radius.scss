@@ -1,0 +1,14 @@
+/* Radius.
+
+   The one corner of the system, the reach of the rule that draws a corner from it, and the round end of a pill.
+   Every other corner follows the base by the functions of concentric.scss, and is not written here.
+   The reach is the room at which a follower no longer takes anything from the corner it follows. It is a step
+   of space, because it is compared with the room between two boxes.
+   The round end is a half circle at any height. It is longer than any box it rounds, so the browser
+   draws each end as half the height. */
+
+:root {
+  --radius: 6px;
+  --radius-reach: var(--sp-5);
+  --radius-round: 9999px;
+}

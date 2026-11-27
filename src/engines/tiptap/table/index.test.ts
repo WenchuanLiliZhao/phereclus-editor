@@ -6,7 +6,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import { DOMParser, type Node as ProseNode } from "@tiptap/pm/model";
 import { CellSelection } from "@tiptap/pm/tables";
-import type { DropdownEntry } from "phereclus";
+import type { DropdownEntry } from "../../../components/dropdown";
 import { describe, expect, test } from "vitest";
 import { checkDoc } from "../../../document/check.ts";
 import type { DocNode } from "../../../document/node.ts";

@@ -1,0 +1,95 @@
+/* Contents.
+
+   The lines of the open section. The pane scrolls them, and the menu's panel scrolls them.
+   A line is the width of what holds it. Its ground, when it has one, is that width.
+   The line's inset is the inset of the medium control. A nested line begins one step further in. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The lines.
+
+   Each line is the height of the medium control, and the width of what holds it.
+   The line's inset is the inset of the medium control.
+   The lines stand a little apart, so that the ground of one does not meet the next.
+   The open page holds a ground on that whole line. A line under the pointer holds a quieter one. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* A line that holds a line.
+
+   The row stays the width of the list, so the ground of an open page still covers the whole line.
+   The word of a line held inside begins one step in from the word of the line that holds it,
+   and a line held under that one begins one step in again.
+   The two stand at the distance one line stands from the next. */
+
+.list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.list .list .link {
+  padding-left: calc(var(--control-inset-medium) + var(--sp-4));
+}
+
+.list .list .list .link {
+  padding-left: calc(var(--control-inset-medium) + var(--sp-4) + var(--sp-4));
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--control-height-medium);
+  min-width: 0;
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--scale-box-text);
+  font-weight: 500;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-secondary);
+  border-radius: var(--radius);
+}
+
+.link:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-pale);
+}
+
+.link[aria-current="page"],
+.link[aria-current="page"]:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-secondary);
+}
+
+/* The word.
+
+   It takes the width the end leaves, and a word that does not fit ends in an ellipsis. */
+
+.chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The end of a line.
+
+   Whatever the line is given stands here, and it keeps its size when the word does not fit. */
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+}

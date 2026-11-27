@@ -1,0 +1,90 @@
+/* Navigation.
+
+   The bar at the top of the frame. It does not scroll.
+   Its controls are the medium size, and the bar centres on them.
+   Its padding is a step of space. The bar is the anchor, so nothing beneath it moves it. */
+
+.nav {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+  /* Departs from the spec. The inset of the bar is written in the body step. This padding takes the steps of space. A rule inside the spec would set the bar from the body step and from the frame inset. */
+  padding: var(--sp-4) var(--frame-inset);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+/* The opening of the bar.
+
+   The name, then the sections. The gap is the room between two words, less the inset a word keeps
+   before its ink, so the mark's ink and the words stand at one room.
+   On a narrow frame the menu control stands where the sections stood. */
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--control-inset-medium) + var(--control-label-pad) + var(--sp-1));
+  min-width: 0;
+}
+
+/* The name.
+
+   The site's name, set in the reading face, or the site's mark in its place. The name may shrink before the controls do. */
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--scale-family);
+  line-height: var(--scale-line-height);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A mark in place of the name.
+
+   A drawing is not a run of text and is not cut short. A drawing whose ink stands inside its box
+   carries its own adjustment, and the part of the box it moves past the link is left visible. */
+
+.name[data-mark] {
+  display: flex;
+  overflow: visible;
+}
+
+.name:hover {
+  color: var(--color-accent);
+}
+
+/* The sections.
+
+   One medium control after another. The open section keeps a ground.
+   The gap takes the correction the face leaves, read in the browser, so that the ink of one word stands
+   from the next as the first word stands from the mark. The first box does not move, so the menu control
+   that takes the place of the sections on a narrow frame begins where they began. */
+
+.items {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--sp-1) + var(--word-room, 0px));
+  min-width: 0;
+}
+
+.items .item[aria-current="page"],
+.items .item[aria-current="page"]:hover {
+  background: var(--color-bg-secondary);
+}
+
+/* The close of the bar.
+
+   What the site adds. */
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}

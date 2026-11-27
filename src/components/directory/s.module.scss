@@ -1,0 +1,144 @@
+/* Directory.
+
+   The list, the row, and the marks of a drag.
+   Rows of one depth begin together, and a child's icon begins where its parent's word begins.
+   The line is the place between rows. The marked row is the row that will hold the carried row. */
+
+@use "../list-row/box" as row;
+
+/* The list.
+
+   The inset and the step of a depth are read from the list when a row is carried.
+   Neighbouring rows stand one step of space apart.
+   The list stands in the flow with the same room above and below. */
+
+.list {
+  --pad: var(--control-inset-medium);
+  --indent: calc(var(--icon-size) + var(--control-icon-gap-medium));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  position: relative;
+  width: 100%;
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--color-text-primary);
+}
+
+.list[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+/* A group of rows, and the place of one row in the list.
+
+   Each stands in a column, and neighbouring rows stand one step of space apart. */
+
+.list [role="group"],
+.list [role="treeitem"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+/* A row.
+
+   The box a list uses, indented for the depth. The element carries data-line, which the mixin cannot write.
+   The ink mixin brings the ink, the weight, and the corner of a line of the contents.
+   The current row takes the primary ink and the secondary ground, and the pointer does not replace that ground.
+   While a row is carried, a hovered row keeps no pale ground unless it is the row that will hold the carried row.
+   That marked row keeps its ground over the pale ground of the box. */
+
+.row {
+  @include row.box;
+  @include row.ink;
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--pad) + var(--depth, 0) * var(--indent));
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+
+  &[aria-current="page"] {
+    color: var(--color-text-primary);
+    background: var(--color-bg-secondary);
+  }
+
+  &[aria-current="page"]:hover {
+    background: var(--color-bg-secondary);
+  }
+}
+
+.list[data-dragging="true"] .row:hover:not([data-drop="inside"]) {
+  background: transparent;
+}
+
+.row[data-source="true"] {
+  opacity: 0.4;
+}
+
+.row[data-drop="inside"] {
+  background: var(--color-accent-3);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+
+  &:hover {
+    background: var(--color-accent-3);
+  }
+}
+
+/* The matter.
+
+   It takes the rest of the row. What it holds may be anything. */
+
+.matter {
+  min-width: 0;
+  flex: 1;
+}
+
+/* The line.
+
+   A mark of the gap, from the matter of the depth it names to the inset at the end of the list.
+   It begins where that depth's matter begins, and it is heavier than a hairline, so it is not read as a rule of the list. */
+
+.line {
+  position: absolute;
+  z-index: 1;
+  right: var(--pad);
+  height: 2px;
+  margin-top: -1px;
+  background: var(--color-accent);
+  pointer-events: none;
+}
+
+/* The preview.
+
+   The matter of the carried row, lifted off the list and kept with the pointer.
+   It takes the shade of a menu, and it does not take the pointer.
+   The matter takes its own width, so a row that asks for the width of its container still wraps its word. */
+
+.preview {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: var(--control-height-medium);
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+  pointer-events: none;
+}
+
+.preview > * {
+  width: max-content;
+}

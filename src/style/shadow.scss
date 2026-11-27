@@ -1,0 +1,8 @@
+/* Shadow.
+
+   The shade a menu casts. The lengths follow the light on the Shadow page,
+   and the ink is the shade named with the colors. */
+
+:root {
+  --shadow-menu: 0 calc(var(--sp-1) / 2) calc(var(--sp-1) * 2) 0 var(--color-shadow);
+}

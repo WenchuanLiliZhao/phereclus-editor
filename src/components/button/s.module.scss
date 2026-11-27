@@ -1,0 +1,112 @@
+/* Button.
+
+   The box of a button, its sizes, and its variants. */
+
+/* The box.
+
+   The height is the height of the size. The line of the label and the slot of an icon are given the same height,
+   so the box has no inset above or below its label, and the height is read from the name of the size alone.
+   The edge of an outlined button is drawn inside the box and adds nothing to it.
+   The corner is the base radius, and it is the same at every size. */
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--button-gap);
+  height: var(--button-height);
+  padding: 0 var(--button-inset);
+  font-family: var(--control-family);
+  font-size: var(--button-text);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0.02857em;
+  text-transform: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-radius: var(--radius);
+  color: var(--color-text-primary);
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The label and the icon.
+
+   The label takes a small inset of its own, so that the word does not touch an icon beside it. */
+
+.label {
+  display: block;
+  padding: 0 var(--control-label-pad);
+  line-height: var(--button-height);
+}
+
+.slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--button-height);
+}
+
+/* The sizes.
+
+   Each size takes its height, its label, its inset, and the space between an icon and its word
+   from the control mixin of the scale. The label already keeps its pad from the icon, so the gap is that space
+   less the pad. */
+
+@each $size in (small, medium, large) {
+  .#{$size} {
+    --button-height: var(--control-height-#{$size});
+    --button-text: var(--control-text-#{$size});
+    --button-inset: var(--control-inset-#{$size});
+    --button-gap: calc(var(--control-icon-gap-#{$size}) - var(--control-label-pad));
+  }
+}
+
+/* An icon alone.
+
+   The button is as wide as it is tall. */
+
+.only {
+  width: var(--button-height);
+  padding: 0;
+}
+
+/* The variants. */
+
+.ghost:hover {
+  background: var(--color-bg-pale);
+}
+
+.outlined {
+  box-shadow: inset 0 0 0 1px var(--color-border-primary);
+}
+
+.outlined:hover {
+  background: var(--color-bg-pale);
+}
+
+.contained {
+  color: var(--color-bg-primary);
+  background: var(--color-text-primary);
+}
+
+.contained:hover {
+  background: var(--color-accent);
+}
+
+/* Disabled.
+
+   A disabled button takes the quietest ink and does not answer the pointer. */
+
+.button:disabled {
+  color: var(--color-text-negative);
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.contained:disabled {
+  color: var(--color-text-negative);
+  background: var(--color-bg-secondary);
+}

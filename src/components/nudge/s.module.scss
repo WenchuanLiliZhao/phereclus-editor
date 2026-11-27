@@ -1,0 +1,22 @@
+/* Nudge.
+
+   A span without size. Its margin, on the side of what follows it, is the whole of the adjustment. */
+
+/* The nudge.
+
+   It does not grow or shrink, so the length written is the length taken. */
+
+.nudge {
+  display: block;
+  flex: none;
+  width: 0;
+  height: 0;
+}
+
+.nudge[data-nudge="inline"] {
+  margin-inline-end: var(--nudge);
+}
+
+.nudge[data-nudge="block"] {
+  margin-block-end: var(--nudge);
+}

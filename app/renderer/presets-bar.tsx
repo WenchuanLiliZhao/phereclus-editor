@@ -4,7 +4,7 @@
  */
 
 import type { JSX } from "react";
-import { Button } from "phereclus";
+import { Button } from "../../src/components/button";
 import type { PresetReport, PresetState } from "../contract.ts";
 import { Callout } from "../../src/components/callout/index.tsx";
 import styles from "./presets-bar.module.scss";

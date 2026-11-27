@@ -1,0 +1,47 @@
+/* Concentric.
+
+   The corners that follow the base. A corner is an arc about a centre, and two corners are read as one
+   when they share it, so the band between two boxes keeps its width around the corner.
+   A follower does not take the whole of that rule at every room. Its centre is drawn toward the centre of
+   the other corner by a share of the room, and the share decays as the room grows: it is whole where the two
+   edges touch, and none at the reach, beyond which the rule has no effect and the follower keeps its own corner.
+   The room is measured from edge to edge, as the eye reads it, so a border of the box is a part of it.
+   The sheet writes nothing of its own. A stylesheet takes it where it draws a follower, and the follower
+   carries the corner it is given. The rule and its reasons are on the Radius page. */
+
+/* The share.
+
+   A number from one, at no room, to none, at the reach and beyond. It falls slowly at first, so a tight band
+   is all but concentric, and it reaches none without a step, so the corner meets the base without a break.
+   The ratio of the room to the reach is a ratio of two lengths. A browser need not divide one length by
+   another, so the ratio is taken as the tangent of the angle the two lengths make. */
+
+@function share($room, $reach: var(--radius-reach)) {
+  $t: clamp(0, tan(atan2(#{$room}, #{$reach})), 1);
+  @return calc(1 - #{$t} * #{$t} * (3 - 2 * #{$t}));
+}
+
+/* The shift.
+
+   The length by which the corner of a follower departs from the corner it follows. */
+
+@function shift($room, $reach: var(--radius-reach)) {
+  @return calc(#{$room} * #{share($room, $reach)});
+}
+
+/* Around.
+
+   The corner of a box that holds a rounded box at a room. */
+
+@function around($room, $inner: var(--radius), $reach: var(--radius-reach)) {
+  @return calc(#{$inner} + #{shift($room, $reach)});
+}
+
+/* Within.
+
+   The corner of a ground inside a box that keeps its own corner. Where the shift is as long as that corner,
+   the ground is square. */
+
+@function within($room, $outer: var(--radius), $reach: var(--radius-reach)) {
+  @return max(0px, calc(#{$outer} - #{shift($room, $reach)}));
+}

@@ -1,0 +1,31 @@
+/* Readout.
+
+   A grid of measures. The name is furniture, and the value is set in tabular figures. */
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  margin-top: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout dt {
+  font-size: var(--scale-caption);
+  font-weight: 600;
+  line-height: var(--scale-caption-line-height);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-negative);
+}
+
+.readout dd {
+  margin-top: 2px;
+}
+
+.off {
+  color: var(--color-accent);
+}

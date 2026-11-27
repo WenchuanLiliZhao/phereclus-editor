@@ -1,0 +1,117 @@
+/* Sample rows.
+
+   The rows of a run, their name and aside in the furniture, and the samples between them. */
+
+/* The run.
+
+   The widths of the name and of the aside are shared by every run. */
+
+.rows {
+  --rows-name: calc(5 * var(--sp-6));
+  --rows-aside: calc(4 * var(--sp-6));
+  width: 100%;
+}
+
+/* A row.
+
+   The cells meet at the centre of the row, unless the run names another alignment.
+   The rule parts a row from the one before it, and the frame of the specimen bounds the first and the last. */
+
+.row {
+  display: grid;
+  grid-template-columns: var(--rows-columns);
+  column-gap: var(--sp-5);
+  align-items: center;
+  padding: var(--sp-4) 0;
+}
+
+.rows[data-align="baseline"] .row {
+  align-items: baseline;
+}
+
+.rows[data-align="last baseline"] .row {
+  align-items: last baseline;
+}
+
+.row:first-child {
+  padding-top: 0;
+}
+
+.row:last-child {
+  padding-bottom: 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-border-primary);
+}
+
+/* The heads. */
+
+.heads {
+  padding-bottom: var(--sp-3);
+  font-size: var(--scale-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+/* The name, its notes, and the aside.
+
+   The name is set in the furniture, its notes and the aside under it in a lighter ink. */
+
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  line-height: 1.4;
+  color: var(--color-text-negative);
+  font-variant-numeric: tabular-nums;
+}
+
+.name b {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.mark {
+  font-weight: 500;
+  color: var(--color-accent);
+}
+
+.aside {
+  text-align: right;
+}
+
+/* A sample.
+
+   One line, faded at the end when it runs past its cell.
+   The line is a flex line, so the cell is the box of what it holds. A control in the cell
+   keeps to that box: it does not join a reading line, and the leading of such a line does not
+   hang below it. Letters and an icon in the cell stand on one baseline. */
+
+.sample {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  line-height: var(--scale-line-height);
+  white-space: nowrap;
+  overflow-x: clip;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--sp-7)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--sp-7)), transparent);
+}
+
+/* A narrow reading.
+
+   The cells of a row stand one above another, the name first. */
+
+:global([data-view~="narrow"]) .row {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--sp-2);
+}
+
+:global([data-view~="narrow"]) .aside {
+  text-align: left;
+}

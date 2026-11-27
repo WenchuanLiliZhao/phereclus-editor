@@ -1,0 +1,19 @@
+/* Kicker voice.
+
+   The voice of a label of one line, written once, for the kicker and for a heading that a sheet sets as one. */
+
+/* The voice.
+
+   A single line of furniture. It takes the caption step, and it may be set in capitals with tracking,
+   because the leading of the scale does not govern a single line. */
+
+@mixin voice {
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  font-weight: 600;
+  font-style: normal;
+  line-height: var(--scale-line-height);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}

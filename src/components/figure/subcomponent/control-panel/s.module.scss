@@ -1,0 +1,51 @@
+/* Control panel.
+
+   The row or the column, and the dashed hairline that parts it from the plate. */
+
+/* The strip.
+
+   A row shares one line, and the controls wrap when the row runs out of room.
+   The inset at the sides is the inset of the article, so the controls begin where the plate begins. */
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--article-pad);
+}
+
+.panel[data-place="top"] {
+  border-bottom: 1px dashed var(--color-border-primary);
+}
+
+.panel[data-place="bottom"] {
+  border-top: 1px dashed var(--color-border-primary);
+}
+
+/* The column.
+
+   The start and the end pack their controls from the head of the plate and keep to one column.
+   A column that grows past the plate is set along the bottom by the figure.
+   The outer inset is the inset of the article, and it holds the control inside the frame. */
+
+.panel[data-place="start"],
+.panel[data-place="end"] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: max-content;
+  padding-block: var(--article-pad);
+}
+
+.panel[data-place="start"] {
+  padding-inline-start: var(--article-pad);
+  padding-inline-end: var(--sp-3);
+  border-inline-end: 1px dashed var(--color-border-primary);
+}
+
+.panel[data-place="end"] {
+  padding-inline-start: var(--sp-3);
+  padding-inline-end: var(--article-pad);
+  border-inline-start: 1px dashed var(--color-border-primary);
+}

@@ -7,7 +7,9 @@
 
 import { useRef, useState, type JSX, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Ellipsis, Plus } from "lucide-react";
-import { Button, Dropdown, Icon, type ButtonProps, type DropdownEntry } from "phereclus";
+import { Button, type ButtonProps } from "../button";
+import { Dropdown, type DropdownEntry } from "../dropdown";
+import { Icon } from "../icon";
 import styles from "./s.module.scss";
 
 /* One cover the shelf is given. */

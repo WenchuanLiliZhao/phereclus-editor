@@ -1,0 +1,69 @@
+/* Pop.
+
+   The veil, the panel, and the control that closes them. */
+
+/* The layer.
+
+   The row has a size of its own, so the panel can take a share of it. A percentage of an automatic height would not resolve, and the panel would grow with its note. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: var(--sp-5);
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg-primary);
+  opacity: 0.72;
+  cursor: pointer;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(30 * var(--scale-body)), 100%);
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--sp-5);
+  overflow: hidden;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+}
+
+/* The matter.
+
+   The panel keeps the inset, and this element scrolls inside it. The wheel stays in the window. */
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.close {
+  flex: none;
+  align-self: flex-end;
+  margin-bottom: var(--sp-4);
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background: none;
+  cursor: pointer;
+}
+
+.close:hover,
+.close:focus-visible {
+  color: var(--color-accent);
+}

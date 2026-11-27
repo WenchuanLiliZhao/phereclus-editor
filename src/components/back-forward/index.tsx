@@ -5,7 +5,7 @@
    The pair does not know what the entries are. */
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button, type ButtonProps } from "phereclus";
+import { Button, type ButtonProps } from "../button";
 import styles from "./s.module.scss";
 
 export function BackForward({

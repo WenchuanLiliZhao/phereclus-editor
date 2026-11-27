@@ -1,0 +1,317 @@
+/* Face.
+
+   The faces the guide may set, and the faces a declared language adds to them: its own faces
+   for Han and kana, and a face that takes the fullwidth marks the Latin faces also hold. */
+
+@use "sass:list";
+@use "sass:map";
+@use "sass:meta";
+@use "sass:string";
+@use "scale";
+
+/* The Latin faces.
+
+   They stand after the marks face of a declared language, and they open the stack where no
+   language is declared. A Latin letter, a figure, and a mark the Latin faces hold, apart from
+   the fullwidth marks the marks face takes, are set in one Latin face on a page of any language. */
+
+$latin-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial;
+$latin-serif: "Iowan Old Style", Palatino, "Palatino Linotype", "Times New Roman", Times;
+$latin-mono: ui-monospace, "Geist Mono", "SF Mono", Menlo, Consolas;
+
+/* The faces of a language.
+
+   Each language names the tags it is declared by, and its faces for the furniture, for the reading, and for
+   the office of the italic. Each list runs from the face of the Mac to the faces of other systems, and then to
+   the open faces that serve them all. Each language takes a Kai of its own, drawn in its own forms, and the
+   reading face follows it in the stack of the italic. A tag that names a region is read as the script that region writes. The plain tag of Chinese stands first,
+   so that the tags of the Traditional script, which it also matches, are read after it. */
+
+$languages: (
+  "zh-Hans": (
+    tags: (zh, zh-Hans, zh-CN, zh-SG),
+    sans: ("PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC"),
+    serif: ("Songti SC", STSong, SimSun, "Source Han Serif SC", "Noto Serif CJK SC"),
+    italic: ("Kaiti SC", STKaiti, KaiTi),
+  ),
+  "zh-Hant": (
+    tags: (zh-Hant, zh-TW, zh-HK, zh-MO),
+    sans: ("PingFang TC", "Microsoft JhengHei", "Source Han Sans TC", "Noto Sans CJK TC"),
+    serif: ("Songti TC", "LiSong Pro", PMingLiU, "Source Han Serif TC", "Noto Serif CJK TC"),
+    italic: ("Kaiti TC", BiauKai, DFKai-SB),
+  ),
+  "ja": (
+    tags: (ja),
+    sans: ("Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", YuGothic, Meiryo, "Source Han Sans JP", "Noto Sans CJK JP"),
+    serif: ("Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Source Han Serif JP", "Noto Serif CJK JP"),
+    italic: (YuKyokasho, "UD Digi Kyokasho N-R", HGSeikaishotaiPRO, "Klee One"),
+  ),
+);
+
+/* The fullwidth marks.
+
+   A Latin face holds several of them, and the browser would take those from the Latin face,
+   which draws them on their side in a vertical line. Each language and each office therefore
+   has a face that stands before the Latin faces and holds only these marks, taken from the
+   same faces the office already uses, in the same order. The ranges are the CJK punctuation,
+   the vertical forms, the compatibility forms, and the halfwidth and fullwidth forms.
+   A curved quotation mark, a dash, an ellipsis, and a middle dot stand outside the ranges,
+   and they stay with the Latin faces. The italic continues into the reading face, as its
+   stack does, so a missing Kai does not give the marks to a Latin face. A bold is declared
+   only for a face that has one. The name local() is given is the full name or the PostScript name. */
+
+$marks-range: string.unquote("U+3000-303F, U+FE10-FE1F, U+FE30-FE4F, U+FF00-FFEF");
+
+$marks: (
+  "zh-Hans": (
+    "Sans": (
+      style: normal,
+      regular: (
+        "PingFang SC Regular", "PingFangSC-Regular",
+        "Hiragino Sans GB W3", "HiraginoSansGB-W3",
+        "Microsoft YaHei", "MicrosoftYaHei",
+        "Source Han Sans SC", "SourceHanSansSC-Regular",
+        "Noto Sans CJK SC", "NotoSansCJKsc-Regular",
+      ),
+      bold: (
+        "PingFang SC Semibold", "PingFangSC-Semibold",
+        "Hiragino Sans GB W6", "HiraginoSansGB-W6",
+        "Microsoft YaHei Bold", "MicrosoftYaHeiBold",
+        "Source Han Sans SC Bold", "SourceHanSansSC-Bold",
+        "Noto Sans CJK SC Bold", "NotoSansCJKsc-Bold",
+      ),
+    ),
+    "Serif": (
+      style: normal,
+      regular: (
+        "Songti SC Regular", "STSongti-SC-Regular",
+        "STSong",
+        "SimSun",
+        "Source Han Serif SC", "SourceHanSerifSC-Regular",
+        "Noto Serif CJK SC", "NotoSerifCJKsc-Regular",
+      ),
+      bold: (
+        "Songti SC Bold", "STSongti-SC-Bold",
+        "Source Han Serif SC Bold", "SourceHanSerifSC-Bold",
+        "Noto Serif CJK SC Bold", "NotoSerifCJKsc-Bold",
+      ),
+    ),
+    "Italic": (
+      style: italic,
+      regular: (
+        "Kaiti SC Regular", "STKaitiSC-Regular",
+        "STKaiti",
+        "KaiTi",
+      ),
+      bold: (
+        "Kaiti SC Bold", "STKaitiSC-Bold",
+      ),
+    ),
+  ),
+  "zh-Hant": (
+    "Sans": (
+      style: normal,
+      regular: (
+        "PingFang TC Regular", "PingFangTC-Regular",
+        "Microsoft JhengHei", "MicrosoftJhengHei",
+        "Source Han Sans TC", "SourceHanSansTC-Regular",
+        "Noto Sans CJK TC", "NotoSansCJKtc-Regular",
+      ),
+      bold: (
+        "PingFang TC Semibold", "PingFangTC-Semibold",
+        "Microsoft JhengHei Bold", "MicrosoftJhengHeiBold",
+        "Source Han Sans TC Bold", "SourceHanSansTC-Bold",
+        "Noto Sans CJK TC Bold", "NotoSansCJKtc-Bold",
+      ),
+    ),
+    "Serif": (
+      style: normal,
+      regular: (
+        "Songti TC Regular", "STSongti-TC-Regular",
+        "LiSong Pro", "LiSongPro",
+        "PMingLiU",
+        "Source Han Serif TC", "SourceHanSerifTC-Regular",
+        "Noto Serif CJK TC", "NotoSerifCJKtc-Regular",
+      ),
+      bold: (
+        "Songti TC Bold", "STSongti-TC-Bold",
+        "Source Han Serif TC Bold", "SourceHanSerifTC-Bold",
+        "Noto Serif CJK TC Bold", "NotoSerifCJKtc-Bold",
+      ),
+    ),
+    "Italic": (
+      style: italic,
+      regular: (
+        "Kaiti TC Regular", "STKaitiTC-Regular",
+        "BiauKai",
+        "DFKai-SB",
+      ),
+      bold: (
+        "Kaiti TC Bold", "STKaitiTC-Bold",
+      ),
+    ),
+  ),
+  "ja": (
+    "Sans": (
+      style: normal,
+      regular: (
+        "Hiragino Sans W4", "HiraginoSans-W4",
+        "Hiragino Kaku Gothic ProN W3", "HiraKakuProN-W3",
+        "Yu Gothic Regular", "YuGothic-Regular",
+        "Yu Gothic Medium", "YuGothic-Medium",
+        "YuGothic Medium", "YuGo-Medium",
+        "Meiryo",
+        "Source Han Sans JP", "SourceHanSansJP-Regular",
+        "Noto Sans CJK JP", "NotoSansCJKjp-Regular",
+      ),
+      bold: (
+        "Hiragino Sans W6", "HiraginoSans-W6",
+        "Hiragino Kaku Gothic ProN W6", "HiraKakuProN-W6",
+        "Yu Gothic Bold", "YuGothic-Bold",
+        "YuGothic Bold", "YuGo-Bold",
+        "Meiryo Bold",
+        "Source Han Sans JP Bold", "SourceHanSansJP-Bold",
+        "Noto Sans CJK JP Bold", "NotoSansCJKjp-Bold",
+      ),
+    ),
+    "Serif": (
+      style: normal,
+      regular: (
+        "Hiragino Mincho ProN W3", "HiraMinProN-W3",
+        "Yu Mincho Regular", "YuMincho-Regular",
+        "Yu Mincho Medium", "YuMincho-Medium",
+        "YuMincho Medium", "YuMin-Medium",
+        "Source Han Serif JP", "SourceHanSerifJP-Regular",
+        "Noto Serif CJK JP", "NotoSerifCJKjp-Regular",
+      ),
+      bold: (
+        "Hiragino Mincho ProN W6", "HiraMinProN-W6",
+        "Yu Mincho Demibold", "YuMincho-Demibold",
+        "YuMincho Demibold", "YuMin-Demibold",
+        "Source Han Serif JP Bold", "SourceHanSerifJP-Bold",
+        "Noto Serif CJK JP Bold", "NotoSerifCJKjp-Bold",
+      ),
+    ),
+    "Italic": (
+      style: italic,
+      regular: (
+        "YuKyokasho Medium", "YuKyo-Medium",
+        "UD Digi Kyokasho N-R",
+        "HGSeikaishotaiPRO",
+        "Klee One", "KleeOne-Regular",
+      ),
+      bold: (
+        "YuKyokasho Bold", "YuKyo-Bold",
+        "UD Digi Kyokasho N-B",
+        "Klee One SemiBold", "KleeOne-SemiBold",
+      ),
+    ),
+  ),
+);
+
+@function marks-family($language, $role) {
+  @return "Marks #{$language} #{$role}";
+}
+
+@function locals($names) {
+  $src: ();
+  @each $name in $names {
+    $src: list.append($src, string.unquote('local("#{$name}")'), comma);
+  }
+  @return $src;
+}
+
+@mixin marks-face($family, $style, $weight, $names) {
+  @font-face {
+    font-family: $family;
+    font-style: $style;
+    font-weight: $weight;
+    src: locals($names);
+    unicode-range: $marks-range;
+  }
+}
+
+@each $language, $roles in $marks {
+  $serif: map.get($roles, "Serif");
+  @each $role, $faces in $roles {
+    $family: marks-family($language, $role);
+    $style: map.get($faces, style);
+    $regular: map.get($faces, regular);
+    $bold: map.get($faces, bold);
+    @if $role == "Italic" {
+      $regular: list.join($regular, map.get($serif, regular), comma);
+      $bold: list.join($bold, map.get($serif, bold), comma);
+    }
+    @include marks-face($family, $style, 400, $regular);
+    @include marks-face($family, $style, 700, $bold);
+  }
+}
+
+/* The stacks.
+
+   A declared language puts its marks face first, then the Latin faces, then the faces of the
+   language, and the generic family last. The marks face holds only the fullwidth marks, so a
+   Latin letter still comes from a Latin face. The mono takes the sans of the language, and the
+   same marks face, because no face of the mono holds Han or kana. The italic of the serif is a
+   face of its own, so that a language may set the office of the italic in another face; Han and
+   kana are never slanted, and the voice forbids it. */
+
+@function stack($faces...) {
+  $joined: ();
+  @each $part in $faces {
+    @if $part != null and (meta.type-of($part) == "string" or (meta.type-of($part) == "list" and list.length($part) > 0)) {
+      $joined: list.join($joined, $part, comma);
+    }
+  }
+  @return meta.inspect($joined);
+}
+
+@mixin stacks($sans: (), $serif: (), $italic: (), $marks-sans: null, $marks-serif: null, $marks-italic: null) {
+  --font-sans: #{stack($marks-sans, $latin-sans, $sans, sans-serif)};
+  --font-serif: #{stack($marks-serif, $latin-serif, $serif, serif)};
+  --font-serif-italic: #{stack($marks-italic, $latin-serif, $italic, $serif, serif)};
+  --font-mono: #{stack($marks-sans, $latin-mono, $sans, monospace)};
+}
+
+/* The document.
+
+   A page in a language not named here takes the Latin faces alone. */
+
+:root {
+  @include stacks;
+}
+
+/* A declared language.
+
+   The language an element declares, or inherits, chooses the faces, and the letters it holds never do: one
+   character of Han is drawn in a different form in each language. A face of the scale names a stack, and a
+   variable takes the stack where it is written, so the faces of the scale are taken again under the language. */
+
+@each $name, $language in $languages {
+  $selectors: ();
+  @each $tag in map.get($language, tags) {
+    $selectors: list.append($selectors, ":lang(#{$tag})", comma);
+  }
+
+  #{$selectors} {
+    @include stacks(
+      map.get($language, sans),
+      map.get($language, serif),
+      map.get($language, italic),
+      marks-family($name, "Sans"),
+      marks-family($name, "Serif"),
+      marks-family($name, "Italic")
+    );
+    @include scale.faces;
+  }
+}
+
+/* The letters a formula does not hold.
+
+   The formula face holds no Han and no kana, and MathJax sets such a letter in the generic serif, which the
+   browser chooses. It is set instead in the serif of the language, the face of the reading around it. MathJax
+   writes the face on the element itself, so the rule must be important. */
+
+mjx-utext {
+  font-family: MJX-GB-ZERO, var(--font-serif) !important;
+}

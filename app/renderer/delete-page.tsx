@@ -3,7 +3,8 @@
  * Closing the window deletes nothing.
  */
 
-import { Button, Pop } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Pop } from "../../src/components/pop";
 import styles from "./warning.module.scss";
 
 export function DeletePageDialog({

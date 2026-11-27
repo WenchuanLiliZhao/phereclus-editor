@@ -1,0 +1,147 @@
+/* Region table.
+
+   The name column follows the page. A region column draws its ground and its rules in its own region,
+   so the two columns run unbroken from the head to the foot. */
+
+/* The frame of the table.
+
+   A narrow reading scrolls the table sideways rather than crushing its columns. */
+
+.frame {
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-5);
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.wide {
+  width: 34%;
+}
+
+.narrow {
+  width: calc(4 * var(--sp-6));
+}
+
+/* A cell.
+
+   Every cell carries the rule beneath it and the rule at its start. A region cell takes the ground of its region. */
+
+.table th,
+.table td {
+  padding: var(--sp-3) var(--sp-4);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border-primary);
+  border-left: 1px solid var(--color-border-primary);
+}
+
+.table thead th {
+  border-top: 1px solid var(--color-border-primary);
+}
+
+.cell {
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+}
+
+/* The heads. */
+
+.head {
+  font-family: var(--font-mono);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-line-height);
+  color: var(--color-text-secondary);
+}
+
+/* A run of rows.
+
+   The title stands in the name column. The region columns continue past it. */
+
+.group th,
+.group td {
+  padding-top: var(--sp-6);
+}
+
+.title {
+  vertical-align: bottom;
+  font-family: var(--scale-family);
+  font-size: var(--scale-subheading);
+  line-height: var(--scale-line-height);
+  letter-spacing: var(--scale-tracking);
+}
+
+.note {
+  display: block;
+  margin-top: var(--sp-2);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-box-text);
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+/* The name.
+
+   The name, and the use written under it. */
+
+.token {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--scale-box-text);
+  line-height: 1.45;
+}
+
+.use {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--scale-box-text);
+  line-height: 1.4;
+  color: var(--color-text-negative);
+}
+
+/* A swatch.
+
+   The chip and the value it resolves to. */
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.chip {
+  flex: 0 0 auto;
+  width: var(--sp-6);
+  height: var(--sp-6);
+  box-shadow: inset 0 0 0 1px var(--color-border-primary);
+}
+
+.value {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A ramp.
+
+   Every swatch of the row, side by side. */
+
+.ramp {
+  display: grid;
+  height: var(--sp-6);
+  border: 1px solid var(--color-border-primary);
+}
+
+.ramp i {
+  display: block;
+}

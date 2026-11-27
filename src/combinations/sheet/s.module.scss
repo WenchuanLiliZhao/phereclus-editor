@@ -1,0 +1,422 @@
+/* Sheet.
+
+   The measure and the inset of a page, the grid of twelve cells the reading is laid in, the notes beside it,
+   and the voice a sheet gives to the bare tags placed in its flow.
+
+   The grid is derived from a step of the scale: nine cells and their gaps make the measure of the reading,
+   and the last three hold the notes. A variant chooses that step, so the two variants differ in the width
+   of their grid and in nothing else; the reading is set at the body step in both.
+
+   The voice reaches the bare tags of the reading. Its rules are scoped
+   to the sheet and stop at any element that carries a class or is marked `data-isolated`.
+   A sheet inside such an element is a sheet of its own, and its voice applies again inside it.
+   A scope is named by an attribute and not by the class of the sheet, because CSS Modules
+   does not rewrite a class in the prelude of a scope in every case, and a rule it leaves unrewritten is dropped. */
+
+@use "../../style/scale";
+@use "paragraph";
+@use "prose";
+
+/* The measure.
+
+   The sheet takes the width of a page and the inset of that width. When the reading meets the narrow threshold,
+   the stage padding draws in, and the side inset stays the gutter. The flow and the notes share one cell,
+   so the notes lengthen the sheet when they run past the end of the flow. The sheet clips what it holds: the rule
+   of the ninth cell is drawn at the measure, and when the sheet is narrower than that measure the rule would
+   otherwise fall outside it, into the padding of a frame.
+
+   The sheet is as wide as its twelve cells and the insets at its sides, and it is centered in the column.
+   A wider column leaves the same room on both sides. The matter begins at the inset.
+   A part of the flow sets no margin at its start, so the masthead and the reading are left with the sheet.
+   The twelve cells begin there and run to the right: the reading takes the first nine, and the notes the last three.
+   When the sheet cannot hold the twelve, the notes fold away. */
+
+.sheet {
+  --sheet-inset: var(--gutter);
+  --sheet-top: var(--sp-8);
+  position: relative;
+  display: grid;
+  overflow: clip;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+  max-width: calc(var(--article-grid) + 2 * var(--sheet-inset));
+  margin-inline: auto;
+  padding: var(--sheet-top) var(--sheet-inset) var(--sp-9);
+}
+
+/* The top of the sheet.
+
+   The opening stands at one room above and below, so the top keeps that room in every band;
+   only the end of the sheet draws in. */
+
+:global([data-view~="narrow"]) .sheet {
+  padding-bottom: var(--sp-7);
+}
+
+/* A sheet shown inside another.
+
+   A sheet set out as a specimen takes no measure and no inset of its own. The frame around it stands for them,
+   and its cells begin at the left of that frame. */
+
+.sheet .sheet {
+  --sheet-inset: 0px;
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+}
+
+/* The variants.
+
+   An article derives its grid from the body step, as the document does. Documentation derives it from
+   the subheading step, so its reading is wider by the ratio of the two steps, and its type is the article's. */
+
+.sheet[data-sheet="documentation"] {
+  @include scale.grid(var(--scale-subheading));
+}
+
+/* The flow.
+
+   Each element of the flow takes the nine cells of the reading, except a section or a part.
+   The environment is twelve cells wide because a nine-cell box would clip a child marked to bleed.
+   The opening takes the twelve, because its bar
+   is the head of the whole page, notes and all; its title and its deck keep to the nine, as the reading does.
+   An element marked to bleed takes the twelve cells, over the notes, in an article as in documentation.
+   A block of markup stands in the flow as the blocks it holds, so each of them keeps to the nine cells
+   or bleeds as a block of the flow does, and a section or a part there takes the twelve as well.
+   The lists that set the nine cells and the bleed carry no weight, so the class of an element prevails.
+
+   The widths are taken at the flow, because an element set apart takes the scale of the document again,
+   and a width it derived for itself would keep to the cells of an article in any sheet. */
+
+.sheet > [data-flow] {
+  --sheet-nine: var(--article-width);
+  --sheet-twelve: var(--article-grid);
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+:where(
+  .sheet > [data-flow],
+  .sheet > [data-flow] > [data-markup],
+  .sheet > [data-flow] > [data-section],
+  .sheet > [data-flow] > [data-para],
+  .sheet > [data-flow] > [data-section] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section],
+  .sheet > [data-flow] > [data-markup] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section] > [data-para]
+) > * {
+  max-width: var(--sheet-nine);
+}
+
+:where(.sheet > [data-flow], .sheet > [data-flow] > [data-markup]) > :is([data-section], [data-para]),
+:where(.sheet > [data-flow], .sheet > [data-flow] > [data-markup]) > [data-section] > [data-para] {
+  max-width: var(--sheet-twelve);
+}
+
+:where(
+  .sheet > [data-flow],
+  .sheet > [data-flow] > [data-markup],
+  .sheet > [data-flow] > [data-section],
+  .sheet > [data-flow] > [data-para],
+  .sheet > [data-flow] > [data-section] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section],
+  .sheet > [data-flow] > [data-markup] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section] > [data-para]
+) > [data-span="bleed"],
+:where(.sheet > [data-flow]) > header {
+  max-width: var(--sheet-twelve);
+}
+
+/* The voice.
+
+   A section is written as Section. Its heading is a kicker, and the band is the margin above and below
+   the section. A part is written as Para. Its title runs into the first paragraph of the part. The room
+   before the part is the margin of the part, and it adds to the margin of the block before the part.
+   A paragraph after a section or a part returns to the layer above at one band or one group, and it
+   opens without an indent.
+
+   A paragraph is the reading: no space inside a run of paragraphs, and an indent on each paragraph
+   after the first. */
+
+@scope ([data-sheet]) to ([class], [data-isolated]) {
+  $reading: ":where(:scope > [data-flow], :scope > [data-flow] > [data-section], :scope > [data-flow] > [data-para], :scope > [data-flow] > [data-section] > [data-para])";
+
+  #{$reading} > p {
+    @include paragraph.voice;
+    margin-top: var(--sp-3);
+  }
+
+  #{$reading} > p + p {
+    margin-top: 0;
+    text-indent: var(--article-indent);
+  }
+
+  @include prose.section(":where(:scope > [data-flow])");
+  @include prose.para(":where(:scope > [data-flow], :scope > [data-flow] > [data-section])", "p:not([class], [data-isolated])");
+
+  /* The rest of the reading.
+
+     The blocks of a reading other than its sections, its parts, and its paragraphs take the voices written for them. */
+
+  @include prose.flow($reading, "p:not([class], [data-isolated])", true);
+}
+
+/* The live reading.
+
+   A reading the editor holds. The root of the editor carries a class, which the scope of the voice
+   stops at, so the rule stands outside that scope. */
+
+@include prose.live("[data-sheet] [data-live-reading] :global(.ProseMirror)");
+
+/* The matter after a heading that stands alone.
+
+   A run-in heading that no paragraph follows names the matter after it, so that matter stands at the room of a
+   paragraph after a block, nearer the heading than the heading stands to what precedes it. The rule stands outside
+   the scope so that it reaches a component as well as a bare block. The title of a part is set the same way. */
+
+@include prose.after-alone(
+  ":where(.sheet > [data-flow], .sheet > [data-flow] > [data-section], .sheet > [data-flow] > [data-para], .sheet > [data-flow] > [data-section] > [data-para])",
+  ":is(h4, h5, h6):not([class], [data-isolated])",
+  "p:not([class], [data-isolated])"
+);
+@include prose.after-alone(
+  ":where(.sheet > [data-flow] > [data-para], .sheet > [data-flow] > [data-section] > [data-para])",
+  "h3",
+  "p:not([class], [data-isolated])"
+);
+
+/* The ends of markup.
+
+   Markup makes no box of its own, so its first block may be the first block of the flow and its last the last. Such a
+   block keeps no space above or below it at that end, as a block placed directly in the flow keeps none. */
+
+:where(.sheet > [data-flow]) > [data-markup]:first-child > :first-child {
+  margin-top: 0;
+}
+
+:where(.sheet > [data-flow]) > [data-markup]:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+/* The formula.
+
+   A paragraph of the reading may hold formulas set by a preparation script, and they take
+   the setting they take in markup. The formulas carry classes, which the scope of the voice stops at,
+   so the rule stands outside that scope. */
+
+:where(
+  .sheet > [data-flow],
+  .sheet > [data-flow] > [data-section],
+  .sheet > [data-flow] > [data-para],
+  .sheet > [data-flow] > [data-section] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section],
+  .sheet > [data-flow] > [data-markup] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section] > [data-para]
+) > p {
+  @include paragraph.formula;
+}
+
+/* The table.
+
+   A table of the reading is set apart, so the voice of the sheet stops before it and the type of its cells is set again. */
+
+:where(
+  .sheet > [data-flow],
+  .sheet > [data-flow] > [data-section],
+  .sheet > [data-flow] > [data-para],
+  .sheet > [data-flow] > [data-section] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section],
+  .sheet > [data-flow] > [data-markup] > [data-para],
+  .sheet > [data-flow] > [data-markup] > [data-section] > [data-para]
+) > table:not([class]) {
+  @include prose.table;
+}
+
+/* The notes.
+
+   The last three cells, beside the nine. The column passes the pointer to the matter under it,
+   and only a note takes it. When the sheet is too narrow for its twelve cells the notes fold away,
+   and a chosen note is shown in the window. */
+
+.notes {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+  justify-self: start;
+  width: calc(3 * var(--article-col) + 2 * var(--article-gap));
+  margin-left: calc(9 * (var(--article-col) + var(--article-gap)));
+  pointer-events: none;
+}
+
+.sheet[data-folded] .notes :global(.fn) {
+  display: none;
+}
+
+/* The mark.
+
+   The index in the reading, raised from the line without changing its height. The markup brings its own classes,
+   so the classes of the marks and the notes are global. */
+
+.sheet :global(.fn-anchor) {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: top;
+}
+
+.sheet :global(.fn-mark) {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.62em;
+  line-height: 0;
+  position: relative;
+  top: -0.5em;
+  margin-left: 0.12em;
+  color: var(--color-accent);
+  background: none;
+  cursor: pointer;
+}
+
+.sheet :global(.fn-mark.is-selected) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The note.
+
+   A block beside its line. Its padding brings its text top to the text top of that line. */
+
+.notes :global(.fn) {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: 1.4em minmax(0, 1fr);
+  column-gap: 0.3em;
+  padding: var(--fn-pad) 0;
+  font-family: var(--font-sans);
+  font-size: var(--fn-size);
+  font-style: normal;
+  font-weight: 400;
+  line-height: var(--fn-line);
+  color: var(--color-text-negative);
+  pointer-events: auto;
+}
+
+.notes :global(.fn.is-selected) {
+  color: var(--color-text-primary);
+  z-index: 1;
+}
+
+.sheet[data-placed] .notes :global(.fn) {
+  transition: top 0.18s ease;
+}
+
+.notes :global(.fn__index) {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  margin-top: calc((var(--fn-line) - 1) * var(--fn-size) / 2);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--color-accent);
+  background: none;
+  cursor: pointer;
+}
+
+.notes :global(.fn.is-selected .fn__index) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.notes :global(.fn__text) {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.notes :global(.fn__text p) {
+  margin: 0;
+  text-indent: 0;
+}
+
+.notes :global(.fn__text p + p) {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+/* The note in the window.
+
+   The chosen note, in the voice of a note. */
+
+.popIndex {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--color-accent);
+}
+
+.popText {
+  margin-top: var(--sp-4);
+  font-family: var(--font-sans);
+  font-size: var(--fn-size);
+  font-weight: 400;
+  line-height: var(--fn-line);
+  color: var(--color-text-primary);
+}
+
+.popText p {
+  margin: 0;
+  text-indent: 0;
+}
+
+.popText p + p {
+  margin-top: 0;
+  text-indent: var(--article-indent);
+}
+
+/* The guides.
+
+   The twelve cells are washed, and the right edge of the ninth is ruled. Both stand in the cell that the flow
+   and the notes share, so they run the height of whichever is longer. The wash lies under the matter. */
+
+.sheet[data-guides]::before,
+.sheet[data-guides]::after {
+  content: "";
+  position: absolute;
+  grid-row: 1;
+  grid-column: 1;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.sheet[data-guides]::before {
+  left: var(--sheet-inset);
+  right: 0;
+  max-width: var(--article-grid);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--color-accent-4) 0 var(--article-col),
+    transparent var(--article-col) calc(var(--article-col) + var(--article-gap))
+  );
+}
+
+.sheet[data-guides]::after {
+  left: calc(var(--sheet-inset) + var(--article-width));
+  width: 1px;
+  background: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-placed] .notes :global(.fn) {
+    transition: none;
+  }
+}

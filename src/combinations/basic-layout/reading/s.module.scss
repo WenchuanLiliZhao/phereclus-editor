@@ -1,0 +1,47 @@
+/* Reading.
+
+   The reading. This column scrolls, unless the frame is given as one that does not.
+   The window does not. A change in the height of the page does not shift the place of the column.
+   The vertical overscroll stays in the column. The horizontal overscroll is left to the browser,
+   which goes back and forward by it. */
+
+.scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* The page.
+
+   The column is the anchor of the height, and the page follows it: the page takes what the column leaves above
+   the footer, and grows past it when its matter is longer. */
+
+.page {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+/* The footer.
+
+   It takes its own height and stands after the page, so it is at the foot of the column on a short page. */
+
+.footer {
+  flex: none;
+  min-width: 0;
+}
+
+/* A column that does not scroll.
+
+   It stays a column and does not take the wheel. What does not fit is clipped by the frame. */
+
+.scroll[data-unscrollable] {
+  overflow: clip;
+  overscroll-behavior: auto;
+}

@@ -4,7 +4,7 @@
  * and that before one that only contains it.
  */
 
-import type { DropdownEntry, DropdownGroup, DropdownItem } from "phereclus";
+import type { DropdownEntry, DropdownGroup, DropdownItem } from "../../../components/dropdown";
 
 function queryRank(label: string, needle: string): number {
   const text = label.toLowerCase();

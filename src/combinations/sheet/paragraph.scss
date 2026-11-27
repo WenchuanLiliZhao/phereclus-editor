@@ -1,0 +1,45 @@
+/* Paragraph voice.
+
+   The voice of a paragraph of the reading, written once, for the bare paragraphs of a sheet
+   and for the paragraphs of matter that arrives as markup. */
+
+/* The voice.
+
+   The body step with its leading, in the common face and the reading ink.
+   A word is not broken with a hyphen here. That break belongs to the frame, and a long word still
+   breaks as the document breaks it, so the break carries no hyphen. */
+
+@mixin voice {
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+  color: var(--color-text-primary);
+}
+
+/* The formula.
+
+   A formula takes the em of its line. A display stays inside its paragraph and is not indented.
+   A display that finds no break within the measure scrolls across rather than run under the edge of the sheet,
+   which clips it. Its skip is held as padding, inside the box that scrolls, so ink standing above or below the
+   formula's box is not cut away; the space between the display and its lines is the skip as before.
+   That skip is the one LaTeX puts above and below a display, one em at the body step, without the stretch.
+   The box is the formula's height and depth, so the leading of the line is not added around the ink.
+   The formulas arrive with classes of their own, so the selectors inside are global. */
+
+@mixin formula {
+  :global(mjx-container) {
+    font-size: 1em;
+  }
+
+  :global(mjx-container[display="true"]) {
+    overflow: auto clip;
+    margin: 0;
+    padding: var(--article-display-skip) 0;
+    line-height: 0;
+    text-indent: 0;
+  }
+}

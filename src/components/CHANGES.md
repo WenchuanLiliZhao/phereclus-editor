@@ -10,4 +10,4 @@ An entry takes these fields, in this order.
 - Check: the test that proves it, or none yet.
 - Used by: the files that depend on it.
 
-No entry is open. The pane, its rule, and the rows of the page tree are the package's `Pane`, `Directory`, and `ListRow`, and the window uses them as they are.
+No entry is open. The pane, its rule, and the rows of the page tree are `Pane`, `Directory`, and `ListRow`, and the window uses them as they are.

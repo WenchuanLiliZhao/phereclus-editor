@@ -1,0 +1,107 @@
+/* Search.
+
+   The box of the field, its sizes, and the word inside it. */
+
+/* The box.
+
+   The height is the height of the size. The line of the word and the slot of the mark are given that height,
+   so the box has no inset above or below them, and the height is read from the name of the size alone.
+   The edge is drawn inside the box and adds nothing to it.
+   The corner is the base radius, and it is the same at every size.
+   The width is six heights. A parent may set another. */
+
+.search {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--search-gap);
+  width: calc(6 * var(--search-height));
+  height: var(--search-height);
+  padding: 0 var(--search-inset);
+  font-family: var(--control-family);
+  font-size: var(--search-text);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0.02857em;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-border-darken);
+  cursor: text;
+}
+
+.search:focus-within {
+  background: var(--color-bg-pale);
+}
+
+.search:has(:disabled) {
+  color: var(--color-text-negative);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-primary);
+  cursor: not-allowed;
+}
+
+/* A field inside a box that has an edge.
+
+   The box keeps the edge, so the field draws none, and no corner and no ground of its own.
+   It takes the width of the box. Its height and its inset do not change. */
+
+.bare,
+.bare:focus-within,
+.bare:has(:disabled) {
+  width: 100%;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The sizes.
+
+   Each size takes its height, its label, its inset, and the space between the mark and the word
+   from the control mixin of the scale. */
+
+@each $size in (small, medium, large) {
+  .#{$size} {
+    --search-height: var(--control-height-#{$size});
+    --search-text: var(--control-text-#{$size});
+    --search-inset: var(--control-inset-#{$size});
+    --search-gap: var(--control-icon-gap-#{$size});
+  }
+}
+
+/* The mark.
+
+   The slot is the height of the box, so the mark is centred in the line and does not add to the height. */
+
+.slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--search-height);
+}
+
+/* The word.
+
+   It takes the rest of the box. The browser's own mark in a search field is not drawn. */
+
+.field {
+  flex: 1;
+  min-width: 0;
+  height: var(--search-height);
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: var(--search-height);
+  color: inherit;
+  background: transparent;
+}
+
+.field::placeholder {
+  color: var(--color-text-negative);
+}
+
+.field::-webkit-search-decoration,
+.field::-webkit-search-cancel-button,
+.field::-webkit-search-results-button {
+  display: none;
+}

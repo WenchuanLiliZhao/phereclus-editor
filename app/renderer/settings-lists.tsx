@@ -4,7 +4,8 @@
  */
 
 import { useState } from "react";
-import { Button, Dropdown } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Dropdown } from "../../src/components/dropdown";
 import { spellLabel, type ListFont } from "../../src/notation/lists.ts";
 import { referenceInks, type NotebookNotation, type ReferenceInk } from "../../src/notation/notation.ts";
 import styles from "./notebook-settings.module.scss";

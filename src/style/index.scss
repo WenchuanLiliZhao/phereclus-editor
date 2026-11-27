@@ -1,0 +1,69 @@
+/* Style.
+
+   Gathers the styles of the application. The reset is first, and the guide's own styles follow. */
+
+/* The reset.
+
+   The browser's presentation is cleared before any later style. */
+
+@forward "reset";
+
+/* Color.
+
+   The scale of gray, of the rules, and of the red. */
+
+@forward "color";
+
+/* Names.
+
+   The names that take a variable from the scale. */
+
+@forward "color-names";
+
+/* Face.
+
+   The faces the guide may set. */
+
+@forward "face";
+
+/* Scale.
+
+   The sizes, the leading, the common face, and the article. */
+
+@forward "scale";
+
+/* Icon.
+
+   The size of an icon, taken from the text beside it. */
+
+@forward "icon";
+
+/* Radius.
+
+   The base a button takes, and the round end of a pill. */
+
+@forward "radius";
+
+/* The page.
+
+   The width of a sheet, and the spacing the sheets share. */
+
+@forward "page";
+
+/* Shadow.
+
+   The shade of a menu. It follows the page, whose least step it takes, and the names, whose shade it takes. */
+
+@forward "shadow";
+
+/* Motion.
+
+   The time a change takes, and the curve it follows. */
+
+@forward "motion";
+
+/* The document.
+
+   The paper the application is read on. */
+
+@forward "document";

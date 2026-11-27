@@ -1,0 +1,94 @@
+/* Markup.
+
+   The voices of matter that arrives as markup. The markup brings its own classes,
+   so the classes inside it are global. */
+
+@use "../paragraph";
+@use "../prose";
+
+/* The block.
+
+   The markup stands for the blocks it holds and makes no box of its own, so each of them keeps to the nine cells
+   of the sheet, or bleeds, as a block placed directly in the flow does. */
+
+.markup {
+  display: contents;
+}
+
+/* The paragraph.
+
+   The paragraph of the reading. Inside a group the paragraphs have no space between them, and the space
+   between groups is one line of the body. The first paragraph of a group is not indented, and a paragraph
+   the markup marks as indented is. */
+
+.markup p {
+  @include paragraph.voice;
+}
+
+.markup p + p {
+  margin-top: 0;
+}
+
+.markup :global(.pg + .pg) {
+  margin-top: var(--article-group-gap);
+}
+
+.markup :global(.pg p) {
+  margin: 0;
+  text-indent: 0;
+}
+
+.markup :global(.pg p.indent) {
+  text-indent: var(--article-indent);
+}
+
+/* The formula.
+
+   A formula of the markup takes the setting of a formula in any paragraph of the reading. */
+
+.markup {
+  @include paragraph.formula;
+}
+
+/* The reading.
+
+   The voices of a reading, on the blocks that arrive as markup. */
+
+@include prose.flow(".markup");
+@include prose.after-alone(".markup", ":is(h4, h5, h6)", "p");
+@include prose.section(":where(.markup)");
+@include prose.para(":where(.markup, .markup > [data-section])", "p");
+@include prose.after-alone(":where(.markup > [data-para], .markup > [data-section] > [data-para])", "h3", "p");
+
+/* The table.
+
+   A table of the reading is set apart, so its type is set on its cells. */
+
+.markup > table:not([class]) {
+  @include prose.table;
+}
+
+/* The figure.
+
+   A figure stands apart from the reading, the same distance above and below, and nearer than one group
+   stands from the next: it belongs to the reading around it, and the groups part the reading. Its drawing takes the width
+   the figure is given, and its caption takes the caption step in the secondary ink. Only the block margins
+   are written, so the figure sets no margin at its start and keeps the width the flow gives it. */
+
+.markup :global(figure) {
+  margin-block: var(--sp-5);
+}
+
+.markup :global(figure svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.markup :global(figcaption) {
+  margin-top: var(--sp-3);
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-caption-line-height);
+  color: var(--color-text-secondary);
+}

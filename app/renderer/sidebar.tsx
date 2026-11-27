@@ -6,7 +6,11 @@
  */
 
 import { Ellipsis, House, Plus, Settings2 } from "lucide-react";
-import { Button, Directory, Dropdown, ListRow, Pane, PaneGroup, type ButtonProps, type DirectoryItem } from "phereclus";
+import { Button, type ButtonProps } from "../../src/components/button";
+import { Directory, type DirectoryItem } from "../../src/components/directory";
+import { Dropdown } from "../../src/components/dropdown";
+import { ListRow } from "../../src/components/list-row";
+import { Pane, PaneGroup } from "../../src/combinations/basic-layout";
 import { UNTITLED_TITLE, type OpenAppMenu, type PageNode } from "../contract.ts";
 import { pageAddress } from "./address.ts";
 import { copyText } from "./clipboard.ts";

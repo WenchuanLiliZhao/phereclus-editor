@@ -6,7 +6,9 @@
  */
 
 import { useState, type JSX, type KeyboardEvent } from "react";
-import { Button, Dropdown, Pop } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Dropdown } from "../../src/components/dropdown";
+import { Pop } from "../../src/components/pop";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import {
   appendixLevels,

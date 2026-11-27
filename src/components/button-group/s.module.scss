@@ -1,0 +1,56 @@
+/* Button group.
+
+   One edge around the buttons, and a hairline between them.
+   The corner is the corner of a control. The edge is a border inside the height,
+   so a button that fills the group does not cover it. */
+
+/* The box.
+
+   The height is the height of the size, and the border is counted inside it. */
+
+.group {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: var(--group-height);
+  overflow: hidden;
+  vertical-align: middle;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+}
+
+/* The sizes.
+
+   Each size takes its height from the control of that name. */
+
+@each $size in (small, medium, large) {
+  .#{$size} {
+    --group-height: var(--control-height-#{$size});
+  }
+}
+
+/* A button, or the anchor a menu draws around its trigger.
+
+   It fills the height. It draws no edge and no corner of its own: the group holds both,
+   and the overflow of the group clips a ground to that corner. */
+
+.group > * {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.group button {
+  height: auto;
+  align-self: stretch;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The hairline.
+
+   It parts one button from the next, in the same ink as the edge. */
+
+.group > :not(:first-child) {
+  border-inline-start: 1px solid var(--color-border-primary);
+}

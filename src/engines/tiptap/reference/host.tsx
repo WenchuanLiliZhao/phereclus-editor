@@ -8,7 +8,7 @@
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { Dropdown, type DropdownEntry } from "phereclus";
+import { Dropdown, type DropdownEntry } from "../../../components/dropdown";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { bindOpenPage, pageForm, pageRefText } from "../../../blocks/page-ref/index.ts";
 import { readPageTargets } from "../../../blocks/page-ref/targets.ts";

@@ -1,0 +1,74 @@
+/* Document.
+
+   The paper the application is read on, and the voice that matter set apart from a sheet returns to. */
+
+@use "scale";
+
+/* The voice.
+
+   Every inherited property of the running text, written out, so that the page and matter set apart
+   from a sheet begin from the same setting. A long word breaks rather than overflow the paper.
+   An italic is a face drawn as italic, and the browser does not slant a face that has none, so a letter of Han
+   or kana in an italic voice stays upright, in whatever face its language gives the italic. */
+
+@mixin voice {
+  font-family: var(--font-sans);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  font-synthesis-style: none;
+  font-variant: normal;
+  line-height: var(--scale-body-line-height);
+  letter-spacing: var(--scale-tracking);
+  word-spacing: normal;
+  text-transform: var(--scale-case);
+  text-indent: 0;
+  text-align: start;
+  hyphens: manual;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--color-text-primary);
+}
+
+/* The page.
+
+   The document uses the guide's voice and its paper.
+   The running text takes the body step of the scale. */
+
+body {
+  @include voice;
+  background: var(--color-bg-primary);
+}
+
+/* Matter set apart.
+
+   An element marked `data-isolated` stands outside the voice of the sheet around it. The rules of a sheet
+   stop at its edge, and here the inherited setting and the scale are taken again from the document,
+   so that nothing a sheet sets passes into it. The selector carries no weight, so the class
+   of the element itself prevails. */
+
+:where([data-isolated]) {
+  @include scale.values;
+  @include voice;
+}
+
+/* Code.
+
+   A token in the line that holds it.
+   One fraction of that line’s em, a ground set off the page, and padding at the two sides.
+   In a column the ground stays with the token. */
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  line-height: inherit;
+  width: fit-content;
+  max-width: 100%;
+  padding-inline: 0.3em;
+  background: var(--color-bg-secondary);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

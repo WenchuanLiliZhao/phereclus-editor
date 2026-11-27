@@ -1,0 +1,33 @@
+/* Motion.
+
+   The time a change takes, and the curve it follows.
+   The document has one theme, and this sheet does not read the color preference of the system. */
+
+/* The steps.
+
+   Three durations, chosen by the distance a change covers. The ink step, the move step, and the travel step.
+   An entrance decelerates and an exit accelerates, and an exit takes a share of its entrance.
+   The move is the curve of a change that neither enters nor leaves. Nothing overshoots. */
+
+:root {
+  --motion-ink: 140ms;
+  --motion-move: 260ms;
+  --motion-travel: 440ms;
+  --motion-exit-share: 0.6;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* Reduced motion.
+
+   The three durations are none, and the curves stay. Every state still changes.
+   The query is for motion, not for color. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-ink: 0ms;
+    --motion-move: 0ms;
+    --motion-travel: 0ms;
+  }
+}

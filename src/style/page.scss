@@ -1,0 +1,30 @@
+/* Page.
+
+   The width of a sheet, and the spacing the sheets share. */
+
+:root {
+  /* The inset.
+
+     A sheet is as wide as its twelve cells and this inset at each side. The gutter is the side inset. */
+
+  --gutter: clamp(20px, 3vw, 40px);
+
+  /* The spacing.
+
+     The steps of the room between two parts and of the padding of a box, and the band between the sections
+     of a sheet. The band is one of the steps: a room is not written in a unit of the window, because the
+     page would then stand looser in a taller window and its rooms would part from one another.
+     The measures of the reading and the insets of the frame are not taken from here; they are
+     derived from the body step in scale.scss. */
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+  --band: var(--sp-7);
+}

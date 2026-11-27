@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sheet } from "phereclus";
+import { Sheet } from "../combinations/sheet";
 import type { DocNode } from "../document/node.ts";
 import {
   TiptapEditor,

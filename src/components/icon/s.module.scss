@@ -1,0 +1,19 @@
+/* Icon.
+
+   The square of the icon, and its place in the line. */
+
+/* The square.
+
+   The box of the icon is as tall as a capital and as wide as the square, and it stands on the baseline.
+   The drawing covers the width of the box and overflows it by the same amount above and below, so that its
+   middle is the middle of the capitals. Every alignment that reads the box, the baseline of running text
+   and the baseline of a row alike, then places the icon as a capital, and the icon does not open the line. */
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-size);
+  height: 1cap;
+  vertical-align: baseline;
+  overflow: visible;
+}

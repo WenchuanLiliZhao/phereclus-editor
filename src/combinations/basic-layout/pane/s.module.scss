@@ -1,0 +1,239 @@
+/* Pane.
+
+   The column beside the reading. It keeps its width, and the list inside it scrolls, unless the pane is given as one that does not.
+   The line's inset is the inset of the medium control. The scroll subtracts that inset from the frame inset, so a word begins where the bar begins.
+   At its end the pane keeps the step the lines leave for the rule.
+   A foot, when one is given, stands under the scroll and keeps one edge above it. */
+
+/* The column.
+
+   The list inside it scrolls, and the pane itself does not. It opens at a width derived from
+   the body step. The reader may drag the rule at its end, and the pane keeps between a least
+   width and a greatest, both derived the same way. */
+
+.pane {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: calc(var(--contents-rest) * var(--scale-body));
+  min-width: calc(var(--contents-least) * var(--scale-body));
+  max-width: calc(var(--contents-greatest) * var(--scale-body));
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The scroll.
+
+   The list moves inside it. The pane gives the line what the frame inset leaves after the line's own inset.
+   At its end the pane keeps the step the lines leave for the rule. Nothing here is read from the bar.
+   The vertical overscroll stays in the list. The horizontal overscroll is left to the browser,
+   which goes back and forward by it. */
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Departs from the spec. The inset of the frame and the pad of the article are written in the body step. The padding above and below takes a step of space, and the start is the frame inset less the inset of the medium control, so the word begins where the bar begins. A rule inside the spec would set the pane from the article pad and from the frame inset. */
+  padding: var(--sp-4) var(--sp-2) var(--sp-4) calc(var(--frame-inset, var(--sp-5)) - var(--control-inset-medium));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* A pane that does not scroll.
+
+   The list stays in the pane and does not take the wheel. What does not fit is clipped. */
+
+.pane[data-unscrollable],
+.pane[data-unscrollable] .scroll {
+  overflow: clip;
+  overscroll-behavior: auto;
+}
+
+/* The rule.
+
+   The one edge between the pane and the reading, and the control that drags the pane.
+   The hit lies inside the pane, over the room the lines leave at their end.
+   The pointer draws the rule in the accent while it rests on the rule, and while a drag holds.
+   The end of the drag returns the hairline. The keyboard draws the rule in the accent as well. */
+
+.rule {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--sp-2);
+  touch-action: none;
+  cursor: col-resize;
+  user-select: none;
+  border-right: 1px dashed var(--color-border-primary);
+}
+
+/* Departs from the spec. A rule drawn in the red takes the second strength of the accent.
+   This declaration paints the full accent, and the dashed hairline becomes a solid stroke.
+   Inside the spec the hairline would keep its dash and take that second strength. */
+
+.rule:hover,
+.rule:focus-visible,
+.rule[data-dragging] {
+  border-right: 1px solid var(--color-accent);
+}
+
+.rule[data-released]:hover {
+  border-right: 1px dashed var(--color-border-primary);
+}
+
+/* The foot.
+
+   It stands under the scroll, outside the scroll, and it keeps the one edge above it.
+   Its start is the start of the scroll, so a word in the foot begins where a line begins.
+   The room under its ink is read from the room above that ink. Until the ink is read, the room below is the room above the padding. */
+
+.foot {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+  border-top: 1px solid var(--color-border-primary);
+  /* Departs from the spec. The inset of the frame and the pad of the article are written in the body step. The padding above and below takes a step of space, and the start is the frame inset less the inset of the medium control, so the foot begins where the lines begin. A rule inside the spec would set the foot from the article pad and from the frame inset. */
+  padding-top: var(--sp-2);
+  padding-right: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  padding-left: calc(var(--frame-inset, var(--sp-5)) - var(--control-inset-medium));
+}
+
+/* A group.
+
+   The groups stand apart. A child that brings the margin of a sheet block is set flush,
+   so that margin does not stack on the room between the groups.
+   The child after the label, and the child after the head, take the ink gap. The selector prevails over a class on that child. */
+
+.group + .group {
+  margin-top: var(--sp-5);
+}
+
+.group {
+  min-width: 0;
+}
+
+section.group > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+section.group > .label + *,
+section.group > .head + * {
+  margin-top: var(--ink-gap, var(--sp-1));
+}
+
+/* The label.
+
+   Quieter than the lines, and in the third voice. It is the label of the group, and it is a paragraph.
+   A label outside a group keeps the padding a menu corrects on the start side.
+   A label in a group takes the inset of the line. The pane has already subtracted that inset, so the word begins where the line's word begins. */
+
+.label {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  font-weight: bold;
+  line-height: var(--scale-line-height);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+}
+
+.group > .label {
+  padding: 0 var(--control-inset-medium);
+}
+
+/* The head of a group.
+
+   When a heading is given, it stands in place of the caption, and the tools stand at its end.
+   A tool marked to be revealed is drawn under the pointer and under keyboard focus. */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--control-height-medium);
+  padding-inline-start: var(--control-inset-medium);
+  padding-inline-end: var(--sp-1);
+}
+
+.head [data-reveal] {
+  opacity: 0;
+  transition: opacity var(--motion-ink) linear;
+}
+
+.head:hover [data-reveal],
+.head:focus-within [data-reveal] {
+  opacity: 1;
+}
+
+/* The heading.
+
+   The word of the head, in the face of a control, and on one line.
+   The line is the height of the control, so the word fills the row. The paragraph fills the head, and the word is centered in it. */
+
+.heading {
+  display: flex;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  font-weight: 600;
+  line-height: var(--control-height-medium);
+  color: var(--color-text-primary);
+}
+
+/* The word.
+
+   One line, and what does not fit is cut. The press has no border and no ground of its own, and it takes this face.
+   Under the pointer, and under a focus the keyboard shows, the word takes the emphatic ink. */
+
+.headingText,
+.headingPress {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.headingPress {
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  transition: color var(--motion-ink) linear;
+}
+
+.headingPress:hover,
+.headingPress:focus-visible {
+  color: var(--color-text-emph);
+}
+
+/* The tools.
+
+   They stand at the end of the head and do not grow. */
+
+.tools {
+  display: flex;
+  flex: none;
+  gap: var(--sp-1);
+  align-items: center;
+}

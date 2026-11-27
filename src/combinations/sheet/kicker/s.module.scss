@@ -1,0 +1,12 @@
+/* Kicker.
+
+   The label in the voice of one line of furniture. */
+
+@use "voice";
+
+/* The label. */
+
+.kicker {
+  @include voice.voice;
+  margin: 0;
+}

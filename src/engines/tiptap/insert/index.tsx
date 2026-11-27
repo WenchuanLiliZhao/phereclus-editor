@@ -7,7 +7,8 @@
 
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, type EditorState } from "@tiptap/pm/state";
-import { Dropdown, Search, type DropdownEntry } from "phereclus";
+import { Dropdown, type DropdownEntry } from "../../../components/dropdown";
+import { Search } from "../../../components/search";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NotebookNotation } from "../../../notation/notation.ts";
 import { addFootnote, footnoteAllowed } from "../comment/footnote.ts";

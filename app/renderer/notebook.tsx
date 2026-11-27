@@ -6,7 +6,8 @@
  */
 
 import { useRef, type JSX, type KeyboardEvent } from "react";
-import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Masthead, MastheadDate, Sheet } from "../../src/combinations/sheet";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { TiptapEditor, upgradeStatements, type PreviewOf } from "../../src/engines/tiptap/index.ts";

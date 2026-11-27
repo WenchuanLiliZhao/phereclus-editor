@@ -71,8 +71,14 @@ function forbidden(rel: string, target: string): string | null {
   ) {
     return "the harness or a fixture";
   }
-  if (rel.startsWith("src/components/") && !under(target, ["src/components"])) {
-    return "outside a design component";
+  if (starts(rel, "src/style") && !starts(target, "src/style")) {
+    return "another editor module";
+  }
+  if (starts(rel, "src/components") && !under(target, ["src/components", "src/style", "src/combinations"])) {
+    return "outside the design components, the values, and the combinations";
+  }
+  if (starts(rel, "src/combinations") && !under(target, ["src/combinations", "src/style", "src/components"])) {
+    return "outside the combinations, the values, and the design components";
   }
   if (
     rel.startsWith("src/blocks/") &&
@@ -95,15 +101,15 @@ function forbidden(rel: string, target: string): string | null {
   }
   if (
     rel.startsWith("src/numbering/") &&
-    under(target, ["app", "src/engines", "src/document", "src/components", "src/blocks", "src/lab", "fixtures", "src/grammar", "src/notation"])
+    under(target, ["app", "src/engines", "src/document", "src/components", "src/style", "src/combinations", "src/blocks", "src/lab", "fixtures", "src/grammar", "src/notation"])
   ) {
-    return "app, the engine, the document, a design component, a block, the harness, a fixture, the grammar, or the notation";
+    return "app, the engine, the document, a design component, the values, a combination, a block, the harness, a fixture, the grammar, or the notation";
   }
   if (
     rel.startsWith("src/notation/") &&
-    under(target, ["app", "src/engines", "src/document", "src/components", "src/blocks", "src/lab", "fixtures", "src/grammar"])
+    under(target, ["app", "src/engines", "src/document", "src/components", "src/style", "src/combinations", "src/blocks", "src/lab", "fixtures", "src/grammar"])
   ) {
-    return "app, the engine, the document, a design component, a block, the harness, a fixture, or the grammar";
+    return "app, the engine, the document, a design component, the values, a combination, a block, the harness, a fixture, or the grammar";
   }
   if (rel === "app/contract.ts" && target !== "src/document/node" && !starts(target, "src/numbering") && !starts(target, "src/notation")) {
     return "anything other than the document shape, the numbering, or the notation";
@@ -114,6 +120,8 @@ function forbidden(rel: string, target: string): string | null {
       "app/contract",
       "app/renderer",
       "src/components",
+      "src/style",
+      "src/combinations",
       "src/document",
       "src/engines",
       "src/numbering",
@@ -121,7 +129,7 @@ function forbidden(rel: string, target: string): string | null {
       "src/grammar",
     ])
   ) {
-    return "outside the window, the contract, the design components, the document, the engine, the numbering, the notation, and the grammar";
+    return "outside the window, the contract, the design components, the values, the combinations, the document, the engine, the numbering, the notation, and the grammar";
   }
   if (
     rel.startsWith("app/workspace/") &&
@@ -129,6 +137,8 @@ function forbidden(rel: string, target: string): string | null {
       "app/renderer",
       "app/electron",
       "src/components",
+      "src/style",
+      "src/combinations",
       "src/engines",
       "src/blocks",
       "src/lab",
@@ -136,13 +146,13 @@ function forbidden(rel: string, target: string): string | null {
       "fixtures",
     ])
   ) {
-    return "the window, the shell, a design component, the engine, a block, the harness, or the schema check";
+    return "the window, the shell, a design component, the values, a combination, the engine, a block, the harness, or the schema check";
   }
   if (
     rel.startsWith("app/electron/") &&
-    under(target, ["app/renderer", "src/components", "src/engines", "src/blocks", "src/lab", "src/document/check", "fixtures"])
+    under(target, ["app/renderer", "src/components", "src/style", "src/combinations", "src/engines", "src/blocks", "src/lab", "src/document/check", "fixtures"])
   ) {
-    return "the window, a design component, the engine, a block, the harness, or the schema check";
+    return "the window, a design component, the values, a combination, the engine, a block, the harness, or the schema check";
   }
   return null;
 }
@@ -158,6 +168,7 @@ describe("modules", () => {
     ]);
     expect(srcEntries.filter((name) => statSync(join(root, "src", name)).isDirectory()).sort()).toEqual([
       "blocks",
+      "combinations",
       "components",
       "document",
       "engines",
@@ -165,13 +176,20 @@ describe("modules", () => {
       "lab",
       "notation",
       "numbering",
+      "style",
     ]);
 
     const componentRoot = join(root, "src/components");
     for (const name of readdirSync(componentRoot)) {
       const path = join(componentRoot, name);
       if (statSync(path).isDirectory()) {
-        expect(readdirSync(path).sort(), name).toEqual(["index.tsx", "s.module.scss"]);
+        const entries = readdirSync(path);
+        expect(entries, name).toContain("index.tsx");
+        for (const entry of entries) {
+          const child = join(path, entry);
+          if (statSync(child).isDirectory()) continue;
+          expect(entry, name).toMatch(/\.(tsx|ts|scss)$/);
+        }
       } else {
         expect(["AGENTS.md", "CHANGES.md"]).toContain(name);
       }
@@ -181,13 +199,7 @@ describe("modules", () => {
     expect(existsSync(join(root, "src/document/node.ts"))).toBe(true);
     expect(existsSync(join(root, "src/lab/fake-pm.ts"))).toBe(true);
     expect(existsSync(join(root, "app/renderer/tree.ts"))).toBe(true);
-    expect(existsSync(join(root, "src/style"))).toBe(false);
     expect(existsSync(join(root, "app/renderer/sidebar-pane.ts"))).toBe(false);
-    expect(existsSync(join(root, "src/components/button"))).toBe(false);
-    expect(existsSync(join(root, "src/components/directory"))).toBe(false);
-    expect(existsSync(join(root, "src/components/dropdown"))).toBe(false);
-    expect(existsSync(join(root, "src/components/icon"))).toBe(false);
-    expect(existsSync(join(root, "src/components/pop"))).toBe(false);
     expect(existsSync(join(root, "src/util"))).toBe(false);
     expect(existsSync(join(root, "src/mentions.ts"))).toBe(false);
     expect(existsSync(join(root, "src/data/fake-pm.ts"))).toBe(false);

@@ -21,12 +21,5 @@ export default defineConfig({
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.ts", "app/**/*.test.ts"],
-    // The package entry imports its stylesheet. A test that mounts a menu
-    // has to transform that import, or Node refuses the css file.
-    server: {
-      deps: {
-        inline: ["phereclus"],
-      },
-    },
   },
 });

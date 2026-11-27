@@ -4,7 +4,7 @@
  */
 
 import { useState } from "react";
-import { Button } from "phereclus";
+import { Button } from "../../src/components/button";
 import { presetMarks, type NotebookMacro, type NotebookNotation } from "../../src/notation/notation.ts";
 import { carry } from "./settings-form.tsx";
 import styles from "./notebook-settings.module.scss";

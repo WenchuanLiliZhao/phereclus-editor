@@ -4,7 +4,7 @@
  */
 
 import type { Editor } from "@tiptap/core";
-import type { DropdownEntry } from "phereclus";
+import type { DropdownEntry } from "../../../components/dropdown";
 import { addFootnote, footnoteAllowed } from "../comment/footnote.ts";
 import { addComment, commentTarget } from "../comment/index.ts";
 import { insertEnvironment, insertQed, type QedKind } from "../environment/index.ts";

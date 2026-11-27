@@ -1,0 +1,189 @@
+/* Color.
+
+   The scale read by ../pages/color/content.tsx.
+   A step is a variable. Light reads it on white, and dark reads it on black.
+   A transparent step is that index of the ink, and the rest is transparent, so a letter is drawn over the paper.
+   A red region reads the same scale on the red, with white as the ink.
+   The document is light, and the guide has no dark theme.
+   The dark scale and the red scale each serve a region inside a light page, and nothing larger.
+   A class on an element selects the scale for that element and for what it contains. */
+
+@use "sass:map";
+
+/* The red.
+
+   One pigment, the same on the page and in a region in reverse.
+   A paler tone for black is not kept, because black paper is only ever a bounded part of a light page. */
+
+:root {
+  --red: #c1272d;
+}
+
+/* The hues between the red and the blue.
+
+   They complete that stretch of the card. A pigment is the same on the page and in a region in reverse.
+   These pigments are not offices. */
+
+:root {
+  --orange: #cd7111;
+  --yellow: #e3c238;
+  --green: #34893c;
+  --cyan: #169fa5;
+}
+
+/* The blue.
+
+   The second pigment, for a quantity drawn in a figure, and for nothing on the page itself.
+   It follows the red: its lightness is the red's, its hue is the blue that faces the red in a diverging scale,
+   and its chroma stands short of the red's, so the red stays the accent and the two do not vibrate where they meet.
+   Like the red, it is the same on the page and in a region in reverse. */
+
+:root {
+  --blue: #246db6;
+}
+
+/* The purple.
+
+   The hue that closes the card. It is the same on the page and in a region in reverse, and it is not an office. */
+
+:root {
+  --purple: #7b46a4;
+}
+
+/* The white.
+
+   A pigment, not a step of the gray. It is the same on the page, in a region in reverse, and on the red.
+   It holds no office: it is not the paper, which is the gray at index zero and changes with the region. */
+
+:root {
+  --white: #ffffff;
+}
+
+/* The occlusion.
+
+   The ink of the light page at the index the ordinary rule takes when a hairline is moved two places closer.
+   A region rewrites the rules. It does not rewrite this ink, because a shade is the light kept off the page. */
+
+:root {
+  --shadow-ink: color-mix(in srgb, #000000 16%, transparent);
+}
+
+/* The strengths of a pigment.
+
+   Four strengths, numbered from the strongest, as the data inks are. A number is the place in the ramp
+   and not a kind of mark, so the same strength may color a line or a face. The first and the second are
+   the same on the page and in a region in reverse. The third and the fourth are the two arguments, and
+   they are stronger in reverse, as they are for the red. Each strength is written twice: that share of
+   the pigment with the rest transparent, and the same share mixed into the paper of the region, which is
+   opaque and hides what lies behind it. */
+
+$strengths: "1", "2", "3", "4";
+
+@mixin pigment-strengths($pigment, $third, $fourth) {
+  $shares: (
+    "1": 62%,
+    "2": 46%,
+    "3": $third,
+    "4": $fourth,
+  );
+
+  @each $strength in $strengths {
+    --#{$pigment}-#{$strength}: color-mix(in srgb, var(--#{$pigment}) #{map.get($shares, $strength)}, transparent);
+  }
+
+  @each $strength in $strengths {
+    --#{$pigment}-#{$strength}-opaque: color-mix(in srgb, var(--#{$pigment}) #{map.get($shares, $strength)}, var(--gray-0));
+  }
+}
+
+$card: "red", "orange", "yellow", "green", "cyan", "blue", "purple";
+
+/* The gray steps.
+
+   Each index is the ink mixed into the paper, and the same index with the rest transparent.
+   The paper of a step is the ground of its region. The transparent step is the one a letter takes. */
+
+$gray-steps: 0, 2, 4, 6, 8, 12, 14, 16, 24, 32, 36, 40, 48, 56, 64, 72, 80, 88, 92, 100;
+
+@mixin gray-scale($ink, $paper) {
+  @each $step in $gray-steps {
+    @if $step == 0 {
+      --gray-0: #{$paper};
+    } @else if $step == 100 {
+      --gray-100: #{$ink};
+    } @else {
+      --gray-#{$step}: color-mix(in srgb, #{$ink} #{$step * 1%}, #{$paper});
+    }
+    --gray-#{$step}-trans: color-mix(in srgb, #{$ink} #{$step * 1%}, transparent);
+  }
+}
+
+/* The light scale.
+
+   The scale on white. It is the scale of the document, and of any element that carries the light class.
+   A gray step is the ink at that index on the paper.
+   A transparent step is that index on transparent, so a letter is drawn over whatever is behind it.
+   A rule is that index on transparent, so a line is drawn over whatever is behind it.
+   A strength of a pigment of the card is that pigment at the red's share, and the rest is transparent.
+   Its opaque reading is that share mixed into the paper.
+   The white takes those shares. It is not a pigment of the card. */
+
+:root,
+.light {
+  color-scheme: light;
+
+  @include gray-scale(#000000, #ffffff);
+
+  --rule-8: color-mix(in srgb, #000000 8%, transparent);
+  --rule-14: color-mix(in srgb, #000000 14%, transparent);
+  --rule-16: color-mix(in srgb, #000000 16%, transparent);
+  --rule-24: color-mix(in srgb, #000000 24%, transparent);
+
+  @each $pigment in $card {
+    @include pigment-strengths($pigment, 16%, 6%);
+  }
+
+  @include pigment-strengths("white", 16%, 6%);
+}
+
+/* The dark scale.
+
+   The scale on black, read only inside a region in reverse.
+   An element that carries the dark class, and what it contains, uses this scale.
+   The class is set on a part of a page, never on the document, and the preference of the system is not read.
+   The third and the fourth strengths are set stronger here than they are on white.
+   The white takes the stronger shares too, and the pigment stays white. */
+
+.dark {
+  color-scheme: dark;
+
+  @include gray-scale(#ffffff, #000000);
+
+  --rule-8: color-mix(in srgb, #ffffff 8%, transparent);
+  --rule-14: color-mix(in srgb, #ffffff 14%, transparent);
+  --rule-16: color-mix(in srgb, #ffffff 16%, transparent);
+  --rule-24: color-mix(in srgb, #ffffff 24%, transparent);
+
+  @each $pigment in $card {
+    @include pigment-strengths($pigment, 24%, 20%);
+  }
+
+  @include pigment-strengths("white", 24%, 20%);
+}
+
+/* A red region.
+
+   The scale on the red, read only inside a part of a page.
+   The accent is a use. The Theme page states it, and this scale does not assign it.
+   A pigment other than the red is given no value here: on the red paper it would vibrate with the ground, and a figure in it stays off the red. */
+
+.red {
+  color-scheme: dark;
+
+  @include gray-scale(#ffffff, var(--red));
+
+  --rule-8: color-mix(in srgb, #ffffff 8%, transparent);
+  --rule-14: color-mix(in srgb, #ffffff 14%, transparent);
+  --rule-16: color-mix(in srgb, #ffffff 16%, transparent);
+  --rule-24: color-mix(in srgb, #ffffff 24%, transparent);
+}

@@ -4,17 +4,23 @@ This file is the rule for where a file in this editor lives. `AGENTS.md` names t
 
 ## Design components
 
-`src/components/<name>/` holds a design component. A design component draws a control, or a form of a document. It does not know the folder, a node, the document, the shell, or IPC.
+`src/components/<name>/` holds a design component. A design component draws a control. It does not know the folder, a node, the document, the shell, or IPC.
 
-The folder holds `index.tsx` and a stylesheet module, and nothing else. A component taken from the guide keeps `s.module.scss`. A value, such as the size of a control, comes from the `phereclus` package.
+A component folder holds `index.tsx`. It may also hold a stylesheet module, a helper, and a subfolder. `figure/subcomponent/` and `readout/length.ts` are such files. A stylesheet module is named `s.module.scss`. A value, such as the size of a control, comes from `src/style/`.
 
-A design component may import another design component, the `phereclus` package, and a library that draws the control. It does not import `app/`, the document, the blocks, the engine, the grammar, the lab, or a fixture.
+A design component may import another design component, `src/style/`, `src/combinations/`, and a library that draws the control. It does not import `app/`, the document, the blocks, the engine, the grammar, the numbering, the notation, the lab, or a fixture.
 
-`Button`, `ButtonGroup`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, `Pop`, and `Tags` are imported from the `phereclus` package. `Callout` was taken from the guide and is not exported by that package, so it stays here. `BackForward` is a design component of this editor. `tab-row` is a design component of this editor. `shelf` is a design component of this editor. Their drawing may part from the guide. `tab-row` draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
+`Button`, `ButtonGroup`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pop`, `Search`, and `Tags` live in this folder. `Pane` and `PaneGroup` live in `src/combinations/basic-layout`. `Callout`, `BackForward`, `tab-row`, and `shelf` are design components of this editor. Their drawing belongs to this editor. `tab-row` draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `src/components/AGENTS.md` states the folder. `CHANGES.md` records a place where the window already parts from a straight use of a component.
 
 ## Style
 
-The values the window reads are the stylesheet of the `phereclus` package. A sheet of a component stays beside the component. A sheet of the window stays beside the window.
+`src/style/` holds the values. `index.scss` gathers the stylesheet: the reset, the colors, the faces, the scale, and the voice of the document. `control.ts` names the sizes of a control. `view.ts` names the bands of a frame and of a reading. `read.ts` reads a compiled sheet. `type.ts` names the steps of running text. The module imports no other editor module.
+
+A sheet of a component stays beside the component. A sheet of the window stays beside the window.
+
+## Combinations
+
+`src/combinations/` holds a form of a page. `basic-layout/` is the frame: the panes, the contents, and the reading. `sheet/` is the sheet of a document: the opening, the reading, and the notes. A combination may import `src/style/` and `src/components/`. It does not import `app/`, the engine, the document, the blocks, the grammar, the numbering, the notation, the lab, or a fixture.
 
 ## The document
 
@@ -52,7 +58,7 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 `app/electron/` is the shell. It opens the workspace and answers the contract by calling the workspace, and creating a workspace is one of those calls. It keeps the last workspace, and up to eight opened before it, in `shell.json`, in Electron's `userData` directory. When `PHERECLUS_WORKSPACE` names an existing directory, that directory is opened at launch and is not remembered. When the variable names no existing directory, the last workspace is opened if the path is still a directory. A path that is no longer a directory is left out of the recent list. It does not draw, and it does not import a design component or the renderer.
 
-`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, the notation, the grammar, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, `settings.tsx`, and `create-workspace.tsx`, beside `page.tsx`. The folder settings are the pages named in `folder-settings.tsx`, and `settings-nav.tsx` is the column those pages share. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
+`app/renderer/` is the window. It composes the design components, the values, the combinations, the document view, the numbering, the notation, the grammar, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, `settings.tsx`, and `create-workspace.tsx`, beside `page.tsx`. The folder settings are the pages named in `folder-settings.tsx`, and `settings-nav.tsx` is the column those pages share. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
 
 ## The harness
 
@@ -64,7 +70,7 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 A module imports from a module that does not know it.
 
-- The window imports a design component, the `phereclus` package, the document view, the numbering, the notation, and the grammar. A design component may import that package. A design component does not import the window.
+- The window imports a design component, the values, a combination, the document view, the numbering, the notation, and the grammar. A design component may import the values and a combination. A design component does not import the window.
 - The numbering module imports nothing of this program. The contract, the workspace, the window, and the engine may import it.
 - The notation module may import the numbering. The contract, the workspace, the window, the engine, and a block may import it. It does not import them. A statement the workspace adds is stored there, with its counter. The labels of a list are stored there.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.

@@ -1,0 +1,33 @@
+/* Control shape.
+
+   The shape of a control that stands beside its word. Such a control draws a shape that holds no word, the track
+   of a switch or the square of a checkbox, and the word, when there is one, stands after it. Its box keeps the height of its size,
+   so it stands level on a row, and the box is not drawn: it places the shape and takes the pointer.
+   The shape is read against a word set beside it, and its height is set from the label of the size, the speech
+   that word is set in, and not as a share of the box. It does not read the word itself. The room left in the box
+   is a whole pixel and the same above and below.
+   The sheet writes nothing of its own. A stylesheet takes it where it draws such a shape, inside an element
+   that sets the label of its size, so that the cap is the cap of that label. The rule and its reasons are on the
+   Control shape page. */
+
+/* The room of the word.
+
+   The room the shape keeps above the capitals of the label and below its baseline, as a share of the cap. */
+
+$word-room: 0.5cap;
+
+/* The room.
+
+   The space the box leaves above the shape, and the same below it, on a whole pixel. */
+
+@function room($box) {
+  @return round(nearest, calc((#{$box} - 1cap - 2 * #{$word-room}) / 2), 1px);
+}
+
+/* The height.
+
+   What the box leaves of its height once the room is taken above and below. */
+
+@function height($box) {
+  @return calc(#{$box} - 2 * #{room($box)});
+}

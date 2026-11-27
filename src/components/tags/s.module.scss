@@ -1,0 +1,84 @@
+/* Tags.
+
+   The box of the field, and the word being typed. A committed word is a button. */
+
+/* The box.
+
+   The height is at least the height of the size, and the box grows when the words wrap.
+   The edge is drawn inside the box and adds nothing to it.
+   The corner is the base radius. */
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tags-gap);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tags-height);
+  padding: 0 var(--tags-inset);
+  font-family: var(--control-family);
+  font-size: var(--tags-text);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-border-darken);
+}
+
+.tags:focus-within {
+  background: var(--color-bg-pale);
+}
+
+.tags:has(:disabled) {
+  color: var(--color-text-negative);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-primary);
+}
+
+/* A field inside a box that has an edge.
+
+   The box keeps the edge, so the field draws none. */
+
+.bare,
+.bare:focus-within,
+.bare:has(:disabled) {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The sizes.
+
+   Each size takes its height, its label, its inset, and the room between the words
+   from the control mixin of the scale. */
+
+@each $size in (small, medium, large) {
+  .#{$size} {
+    --tags-height: var(--control-height-#{$size});
+    --tags-text: var(--control-text-#{$size});
+    --tags-inset: var(--control-inset-#{$size});
+    --tags-gap: var(--control-icon-gap-#{$size});
+  }
+}
+
+/* The word being typed.
+
+   It takes the rest of the line, and it keeps a width so a following word can be typed
+   after the committed words have filled the line. */
+
+.field {
+  flex: 1 0 4em;
+  min-width: 4em;
+  height: var(--tags-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: var(--tags-height);
+}
+
+.field::placeholder {
+  color: var(--color-text-negative);
+}

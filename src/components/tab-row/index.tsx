@@ -6,7 +6,7 @@
 
 import type { JSX } from "react";
 import { X } from "lucide-react";
-import { Button, type ButtonProps } from "phereclus";
+import { Button, type ButtonProps } from "../button";
 import styles from "./s.module.scss";
 
 export function TabRow(props: {

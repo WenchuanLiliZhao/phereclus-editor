@@ -1,0 +1,13 @@
+/* Icon.
+
+   The size of an icon set beside text. The size is written in the cap height of the text, so that each face
+   gives the icon its own size and the icon keeps one apparent relation to the letters around it. */
+
+/* The size.
+
+   The side of the square an icon is drawn on. The variable is not resolved here: the cap unit is taken
+   where the icon stands, from the face and the size of its text. */
+
+:root {
+  --icon-size: 1.5cap;
+}

@@ -26,13 +26,15 @@ This stage adds the elements of the document, beginning with mathematics. A pers
 
 ## Where a piece goes
 
-The guide under `design-system/site` is the design guidance. This editor depends on the `phereclus` package for the values and for each component that package exports. `Button`, `ButtonGroup`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pane`, `PaneGroup`, `Pop`, `Search`, and `Tags` come from the package, together with the sizes of a control. `Callout` was taken from the guide and is not exported by the package, so it stays in this repository. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor. `tab-row` is a design component of this editor. It draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` is a design component of this editor. It draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC.
+The values live in `src/style/`, the shared controls live in `src/components/`, and the forms of a page live in `src/combinations/`. `Button`, `ButtonGroup`, `Directory`, `Dropdown`, `Icon`, `List`, `ListRow`, `Pop`, `Search`, and `Tags` are design components, and the sizes of a control are read from `src/style/control.ts`. `Pane` and `PaneGroup` live in `src/combinations/basic-layout`. `Callout` is a design component of this editor. A flat list of pages that is not carried is `List`, and its row is a `ListRow`. A list the reader reorders or nests is `Directory`, and its rows are `ListRow` as well. A column beside the page is a `Pane`, and its groups are `PaneGroup`. `BackForward` is a component of this editor. `tab-row` is a design component of this editor. It draws the row of pages open in the window. It does not know the folder, a node, the document, the shell, or IPC. The session that owns those tabs stays in `app/renderer`. `shelf` is a design component of this editor. It draws a shelf of covers. A cover may carry an actions menu. It does not know the folder, a node, a notebook, the document, the shell, or IPC.
 
 `modules.md` is the rule. A file has one module, and it imports from a module that does not know it. Nothing under `src/` imports `app/`. The product does not import the lab or a fixture.
 
 | Directory | What lives there |
 | --- | --- |
-| `src/components/<name>/` | A design component the package does not export: `index.tsx` and its stylesheet, and nothing else. It does not know the folder, a node, the document, the shell, or IPC. |
+| `src/style/` | The values. The stylesheet is `index.scss`. It imports no other editor module. |
+| `src/components/<name>/` | A design component. The folder holds `index.tsx`, and it may hold a stylesheet and other files that belong to the component. It does not know the folder, a node, the document, the shell, or IPC. |
+| `src/combinations/` | A form of a page, such as the sheet and the basic layout. It may import the values and the design components. |
 | `src/document/` | The shape of a stored document, and the check of that shape against the schema. |
 | `src/engines/tiptap/` | The TipTap adapter. The window and the lab import `index.ts`. Mentions are an argument the caller passes. |
 | `src/blocks/` | A block of the document. The statement kind is registered. A kind keeps a slot for a value the host supplies, and it does not import the lab or a fixture. |
@@ -49,9 +51,9 @@ The guide under `design-system/site` is the design guidance. This editor depends
 
 ## Styles
 
-- Styles are SCSS. A component's styles are a module beside it. A component taken from the guide keeps `s.module.scss`. Class names in a module are camelCase.
-- The product loads the stylesheet of the `phereclus` package, which sets the values and the voice of the document, and `app/renderer/global.scss`. The harness loads `src/index.scss`. A global sheet holds the root of the document and the focus reset.
-- A color takes a name from that stylesheet, and a length follows the sources in `design-system/site/src/style/AGENTS.md`. A declaration that leaves the spec carries the comment the spec rule requires.
+- Styles are SCSS. A component's styles are a module beside it, named `s.module.scss`. Class names in a module are camelCase.
+- The product loads `src/style/index.scss`, which sets the values and the voice of the document, and `app/renderer/global.scss`. The harness loads `src/style/index.scss` and `src/index.scss`. A global sheet holds the root of the document and the focus reset.
+- A color takes a name from `src/style/`. A length follows the values in `src/style/`.
 
 ## Fixtures
 

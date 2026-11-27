@@ -1,0 +1,29 @@
+/* List.
+
+   A column of rows in the flow of a sheet.
+   Each row is the box of a medium control, and the rows stand apart so their grounds do not meet. */
+
+@use "../list-row/box" as row;
+
+/* The list.
+
+   The same room above and below, and the full width of the sheet. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 100%;
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-5);
+}
+
+/* A row.
+
+   The box. The element carries data-line, which the mixin cannot write.
+   It yields its width to the list, so a long word can shorten. */
+
+.row {
+  @include row.box;
+  min-width: 0;
+}

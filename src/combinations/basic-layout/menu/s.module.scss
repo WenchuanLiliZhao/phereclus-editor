@@ -1,0 +1,73 @@
+/* Menu.
+
+   The panel under the bar. It fills the row and scrolls as one, unless the frame does not scroll.
+   It takes the padding of the bar. The vertical overscroll stays in the panel. The horizontal
+   overscroll is left to the browser, which goes back and forward by it. */
+
+.menu {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  min-width: 0;
+  /* Departs from the spec. The inset of the menu is written in the body step. This padding takes the steps of space, as the bar does. A rule inside the spec would set the menu from the body step and from the frame inset. */
+  padding: var(--sp-4) var(--frame-inset);
+  overflow: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+  background: var(--color-bg-primary);
+}
+
+/* A panel that does not scroll.
+
+   It still covers the reading. It does not take the wheel, and what does not fit is clipped by the frame. */
+
+.menu[data-unscrollable] {
+  overflow: clip;
+  overscroll-behavior: auto;
+}
+
+/* The sections.
+
+   The same medium controls as the bar, stacked, and opened toward the start of the line. */
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The label.
+
+   It has no edge, and the controls under it have none at rest, so its word begins
+   where their words begin. */
+
+.sections p {
+  padding-left: calc(var(--control-inset-medium) + var(--control-label-pad));
+}
+
+/* The room under the label.
+
+   Until the ink gap is read, the room is the gap the sections keep between their boxes.
+   The reading replaces it, so the ink gap above the first section is the ink gap between the sections. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-top: var(--ink-gap, var(--sp-1));
+}
+
+.list .link {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.list .link[aria-current="page"],
+.list .link[aria-current="page"]:hover {
+  background: var(--color-bg-secondary);
+}

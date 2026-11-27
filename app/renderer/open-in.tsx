@@ -6,7 +6,9 @@
 
 import type { JSX } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button, ButtonGroup, Dropdown, type DropdownEntry } from "phereclus";
+import { Button } from "../../src/components/button";
+import { ButtonGroup } from "../../src/components/button-group";
+import { Dropdown, type DropdownEntry } from "../../src/components/dropdown";
 import { type OpenAppChoice, type OpenAppMenu, type OpenApps } from "../contract.ts";
 import styles from "./open-in.module.scss";
 

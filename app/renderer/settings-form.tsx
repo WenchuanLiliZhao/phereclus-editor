@@ -4,7 +4,8 @@
  * The body menu is the voice of a statement and of an environment.
  */
 
-import { Button, Dropdown } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Dropdown } from "../../src/components/dropdown";
 import type { BodyVoice, NotebookNotation } from "../../src/notation/notation.ts";
 
 /** A notation patch that keeps the lists the patch does not name. */

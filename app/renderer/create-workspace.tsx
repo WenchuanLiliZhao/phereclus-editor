@@ -5,7 +5,8 @@
  */
 
 import { useState, type FormEvent, type JSX } from "react";
-import { Button, Masthead, Sheet } from "phereclus";
+import { Button } from "../../src/components/button";
+import { Masthead, Sheet } from "../../src/combinations/sheet";
 import type { RecentWorkspace } from "../contract.ts";
 import { workspaceFolderName } from "../../src/grammar/folder-name.ts";
 import styles from "./create-workspace.module.scss";

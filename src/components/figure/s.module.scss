@@ -1,0 +1,131 @@
+/* Figure.
+
+   The matter of a figure, its one edge, and its caption. */
+
+/* The figure.
+
+   A block set apart from the reading, the same distance above and below. */
+
+.figure {
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-5);
+}
+
+/* The matter.
+
+   A framed figure draws a hairline and the inset of the article, and stands its matter at the middle.
+   The hairline and the inset are each drawn only when the figure asks for them.
+   Matter with an edge of its own is shown as it is, with no frame and no inset, because its edge is the frame.
+   Matter that is not a plate begins where the reading begins, and the figure draws no edge and no inset. */
+
+.matter {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.matter[data-border] {
+  border: 1px solid var(--color-border-primary);
+}
+
+.matter[data-padding] {
+  padding: var(--article-pad);
+}
+
+.matter[data-edge="none"] {
+  justify-content: flex-start;
+}
+
+.matter > * {
+  max-width: 100%;
+}
+
+/* The strip.
+
+   A row stands in the flow, and the plate keeps its width. A column is taken out of the flow and set
+   in the band beside the plate, so the plate stays at the middle of the frame. The column takes the pointer
+   on its controls; the rest of the band passes the pointer through to the plate. Where the frame pads the
+   plate, the row reaches the frame so its dashed hairline meets the edge, and the inset of the article is kept
+   between the hairline and the plate. */
+
+.matter[data-controls="top"],
+.matter[data-controls="bottom"] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.matter[data-controls="top"] > .controls,
+.matter[data-controls="bottom"] > .controls {
+  align-self: stretch;
+  flex-shrink: 0;
+  max-width: none;
+}
+
+.matter[data-padding][data-controls="top"] > .controls,
+.matter[data-padding][data-controls="bottom"] > .controls {
+  width: calc(100% + 2 * var(--article-pad));
+  margin-inline: calc(-1 * var(--article-pad));
+}
+
+.matter[data-padding][data-controls="top"] > .controls {
+  margin-block-start: calc(-1 * var(--article-pad));
+  margin-block-end: var(--article-pad);
+}
+
+.matter[data-padding][data-controls="bottom"] > .controls {
+  margin-block-start: var(--article-pad);
+  margin-block-end: calc(-1 * var(--article-pad));
+}
+
+.matter[data-controls="start"],
+.matter[data-controls="end"] {
+  position: relative;
+}
+
+.matter[data-controls="start"] > .controls,
+.matter[data-controls="end"] > .controls {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  max-width: none;
+  pointer-events: none;
+}
+
+.matter[data-controls="start"] > .controls {
+  inset-inline-start: 0;
+}
+
+.matter[data-controls="end"] > .controls {
+  inset-inline-end: 0;
+}
+
+.matter[data-controls="start"] > .controls > *,
+.matter[data-controls="end"] > .controls > * {
+  pointer-events: auto;
+}
+
+/* The caption.
+
+   The italic of the reading face at the step of matter beside the reading, in the secondary ink, under the matter.
+   It draws no rule of its own. Emphasis inside the italic is set upright. A formula takes the size of its line
+   and keeps the formula face, so the italic of the caption does not slant it. */
+
+.caption {
+  max-width: var(--article-width);
+  margin-top: var(--sp-3);
+  font-family: var(--font-serif-italic);
+  font-size: var(--scale-box-text);
+  font-style: italic;
+  line-height: var(--scale-box-text-line-height);
+  color: var(--color-text-secondary);
+}
+
+.caption em {
+  font-style: normal;
+}
+
+.caption :global(mjx-container) {
+  font-size: 1em;
+  font-style: normal;
+}

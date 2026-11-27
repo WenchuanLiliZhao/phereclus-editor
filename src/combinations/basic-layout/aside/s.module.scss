@@ -1,0 +1,67 @@
+/* Aside.
+
+   The column at the end of the reading. It scrolls on its own, unless the frame does not.
+   Its padding is the padding of the bar. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The pane.
+
+   A fixed column beside the reading, of the width the contents open at, divided from the reading by a rule.
+   The column itself does not scroll; what it holds does.
+   The vertical overscroll stays in the column. The horizontal overscroll is left to the browser,
+   which goes back and forward by it. */
+
+.root[data-placed="pane"] {
+  flex: 0 0 auto;
+  width: calc(var(--contents-rest) * var(--scale-body));
+  overflow: hidden;
+  border-left: 1px dashed var(--color-border-primary);
+}
+
+.root[data-placed="pane"] .scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Departs from the spec. The pad of the article and the inset of the frame are written in the body step. This padding takes the steps of space, as the bar does. A rule inside the spec would set the column from the article pad and from the frame inset. */
+  padding: var(--sp-4) var(--frame-inset);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* The panel.
+
+   On a narrow frame the column covers the reading and not the bar, as the menu does, and scrolls as one.
+   The vertical overscroll stays in the panel. The horizontal overscroll is left to the browser,
+   which goes back and forward by it. */
+
+.root[data-placed="panel"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-y: contain;
+  background: var(--color-bg-primary);
+}
+
+.root[data-placed="panel"] .scroll {
+  /* Departs from the spec. The inset of the bar is written in the body step. This padding takes the steps of space, as the bar does. A rule inside the spec would set the panel from the body step and from the frame inset. */
+  padding: var(--sp-4) var(--frame-inset);
+}
+
+/* A column that does not scroll.
+
+   It stays where it is and does not take the wheel. What does not fit is clipped by the frame. */
+
+.root[data-unscrollable],
+.root[data-unscrollable] .scroll {
+  overflow: clip;
+  overscroll-behavior: auto;
+}

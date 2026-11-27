@@ -23,13 +23,10 @@ export default defineConfig(({ command }) => ({
     port: 5176,
     strictPort: true,
   },
-  // The package writes its class names into the script and ships the sheet beside it.
-  // A prebundle keeps the script from the last launch, so a rebuilt package leaves the
-  // rows with names the sheet no longer has, and the buttons draw in the browser's own style.
-  // The formula face is excluded for a different reason: its metric files patch the
-  // class they import, and a prebundle is a second copy of that class.
+  // The formula face is excluded because its metric files patch the class they
+  // import, and a prebundle is a second copy of that class.
   optimizeDeps: {
-    exclude: ["phereclus", "@mathjax/mathjax-bonum-font"],
+    exclude: ["@mathjax/mathjax-bonum-font"],
   },
   build: {
     outDir: "dist",

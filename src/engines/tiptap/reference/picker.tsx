@@ -7,7 +7,8 @@
 
 import type { Editor } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
-import { Dropdown, Search, type DropdownEntry } from "phereclus";
+import { Dropdown, type DropdownEntry } from "../../../components/dropdown";
+import { Search } from "../../../components/search";
 import { useCallback, useRef, useState } from "react";
 import { MenuPreview, type PreviewOf, type ReferenceAim } from "./preview.tsx";
 import type { InlineField } from "../inline/index.ts";

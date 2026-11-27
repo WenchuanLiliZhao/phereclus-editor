@@ -4,7 +4,7 @@
  */
 
 import { Editor, type JSONContent } from "@tiptap/core";
-import type { DropdownEntry } from "phereclus";
+import type { DropdownEntry } from "../../../components/dropdown";
 import { describe, expect, test } from "vitest";
 import { defaultNotation } from "../../../notation/notation.ts";
 import { deckExtensions } from "../deck/index.ts";

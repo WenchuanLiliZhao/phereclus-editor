@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DeckValue, DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
-import { Masthead, MastheadDate, Sheet } from "phereclus";
+import { Masthead, MastheadDate, Sheet } from "../../src/combinations/sheet";
 import { checkDoc } from "../../src/document/check.ts";
 import {
   DeckEditor,
@@ -18,7 +18,7 @@ import {
   type FigureSources,
   type PreviewOf,
 } from "../../src/engines/tiptap/index.ts";
-import sheet from "phereclus/style.css?raw";
+import sheet from "../../src/style/index.scss?inline";
 import type { PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
 

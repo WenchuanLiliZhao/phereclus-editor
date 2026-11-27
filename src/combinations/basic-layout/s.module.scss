@@ -1,0 +1,101 @@
+/* Basic layout.
+
+   The frame fills the box it is given and does not scroll.
+   The bar stays put. The contents and the reading each scroll on their own,
+   unless the frame is given as one that does not scroll. */
+
+/* The document.
+
+   While a frame that holds the window is on the page, the window is held to the viewport, so the frame can
+   scroll inside itself. A page opened without such a frame, and a frame bounded by its parent, keep the window as it is. */
+
+:global(html):has(.shell[data-holds-window]) {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+:global(body):has(.shell[data-holds-window]),
+:global(#root):has(.shell[data-holds-window]) {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* The shell.
+
+   A column. The bar comes first, and the row beneath it holds the contents, the reading, and the aside.
+
+   The bar is the anchor of the frame. Its padding is a step of space, and that padding is the inset of the frame.
+   The line's inset is the inset of the medium control, and the pane subtracts that inset from the frame inset.
+   The contents take their start from it, and at the end of the pane they keep the step the lines leave for the rule.
+   The menu and the aside take the padding, so the views beneath the bar follow the bar and the bar follows nothing.
+   A word is not broken with a hyphen unless the frame is asked. The reading inherits that choice, and the
+   voice of a paragraph does not set a hyphen of its own. The setting is written on the frame, so a frame
+   inside another does not take the hyphen from the one that holds it. */
+
+.shell {
+  /* Departs from the spec. The inset of the frame is written in the body step. This inset takes a step of space. A rule inside the spec would set it from the body step. */
+  --frame-inset: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  hyphens: manual;
+}
+
+.shell[data-hyphenate] {
+  hyphens: auto;
+}
+
+/* The row.
+
+   On a wide frame the contents, the reading, and the aside stand side by side, and each is given a height it can scroll within.
+   On a narrow frame the row holds only the reading, and the menu or the aside, when one is open, covers that reading. */
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A drag in progress.
+
+   The pointer keeps the resize cursor over the whole frame, and the frame does not select
+   the text under it. */
+
+.shell[data-dragging],
+.shell[data-dragging] * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* The reading column.
+
+   The page fills what remains, and the column bounds the scroll of the reading.
+   The aside, when a page writes one, stands at its end, so the page is measured without it. */
+
+.reading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A frame that does not scroll.
+
+   The shell still fills its box and still clips. It is not a scroll container, so the wheel
+   belongs to whatever holds the frame. */
+
+.shell[data-unscrollable],
+.shell[data-unscrollable] .main,
+.shell[data-unscrollable] .reading {
+  overflow: clip;
+}

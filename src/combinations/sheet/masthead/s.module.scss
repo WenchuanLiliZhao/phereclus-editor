@@ -1,0 +1,249 @@
+/* Masthead.
+
+   The opening of a sheet. Its values are taken from the scale, and its parts stand in ranks the eye can read.
+   The room inside it and after it follows the volume of the parts it parts: the bar, the lightest part,
+   stands closest over the title; the deck, a run of lines, stands farther under it; and the opening, which holds
+   the whole page in brief, stands farther from the first section than one section stands from the next.
+   The opening stands at one room above and below, measured from the ink: the top of the sheet over it,
+   and the same room under it. */
+
+/* The opening.
+
+   Until the room is read, the room under it is the top of the sheet. The reading replaces it, so that the ink
+   under the opening stands as far from it as the ink over it. The margin collapses with the band before the
+   first section, and it is the larger of the two. */
+
+.masthead {
+  margin-bottom: var(--opening-after, var(--sheet-top, var(--sp-8)));
+}
+
+/* The bar.
+
+   The name of the document, alone, over the title it serves. */
+
+.bar {
+  margin-bottom: var(--sp-3);
+}
+
+.eyebrow {
+  font-size: var(--scale-caption);
+  font-weight: 600;
+  line-height: var(--scale-caption-line-height);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+/* The title.
+
+   The step that opens a sheet, with its leading, in the emph. In a tight reading it takes the step below. The opening spans
+   the twelve cells for its bar, and the title keeps to the nine of the reading, so it breaks where the deck breaks. */
+
+.title {
+  max-width: var(--sheet-nine);
+  margin: 0 0 var(--sp-4);
+  font-family: var(--scale-family);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  font-size: var(--scale-heading);
+  line-height: var(--scale-heading-line-height);
+  letter-spacing: var(--scale-tracking);
+  text-transform: var(--scale-case);
+  color: var(--color-text-emph);
+  overflow-wrap: break-word;
+}
+
+:global([data-view~="tight"]) .title {
+  font-size: var(--scale-crosshead);
+  line-height: var(--scale-crosshead-line-height);
+}
+
+.title em {
+  font-family: var(--scale-family-italic);
+  font-style: italic;
+  color: var(--color-accent);
+}
+
+/* The deck.
+
+   The line under the title. It takes the body step and the measure of the reading, the nine cells of its sheet. */
+
+.deck {
+  max-width: var(--sheet-nine);
+  margin: 0;
+  font-family: var(--scale-family-italic);
+  font-size: var(--scale-body);
+  font-style: italic;
+  line-height: var(--scale-body-line-height);
+  color: var(--color-text-secondary);
+}
+
+/* The line of the record.
+
+   The last line of the opening, under the deck, at the measure of the reading. Its items stand in the order the
+   document gives them, each parted from the next by one room with a dot at its middle, or by the edge of a ground
+   where an item draws one. It is furniture of one line, the lightest part beside the bar, and it keeps to the deck it
+   closes as the bar keeps to the title. */
+
+.record {
+  --part-room: var(--sp-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--part-room);
+  max-width: var(--sheet-nine);
+  margin: var(--sp-4) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-caption-line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+/* An item.
+
+   One item of the record is one part of the line, whatever it holds, so the room parts items and nothing inside one. */
+
+.item {
+  white-space: nowrap;
+}
+
+/* The dot.
+
+   The room between two parts holds a dot, so the part ends at the dot and the rooms beside it need only stand clear
+   of a word space. A room left empty parts only by its width, and it must be wide enough to part the row from the
+   name; with the dot in it, the white on either side is half the room, and the row reads at an even texture. The dot
+   is the face's own middle dot in the ink of the line, the lightest mark of the line, and it stands at the middle of
+   the room, so the white is the same on either side. The face sets it at the middle of its small letters; the line it
+   parts opens and closes with figures, a date and a time, and the figures stand at the height of the capitals, so the
+   dot is raised to the middle of the capitals of the record, by the height the opening reads. It takes no width of its
+   own, and the lift does not move the line. A part that opens a line after a break has no part before it, and its dot
+   is not shown. The dot is not read aloud. */
+
+.item:not([data-ground]) + .item:not([data-ground])::before,
+.byline[data-arrangement="row"] .item:first-child:not([data-ground])::before {
+  content: "\00b7" / "";
+  position: relative;
+  inset-block-start: calc(-1 * var(--record-dot-lift, 0px));
+  display: inline-flex;
+  justify-content: center;
+  inline-size: 0;
+  margin-inline: calc(var(--part-room) / -2) calc(var(--part-room) / 2);
+}
+
+.item[data-opens-line]::before {
+  visibility: hidden;
+}
+
+/* An item on a ground.
+
+   An item that draws a ground, as a pill does, is parted by the edge of that ground, so no dot stands beside it: a dot
+   would mark the same boundary twice, as two rules laid together mark a seam where two boxes meet. Where a part has a
+   ground, the eye reads the room to the edge, so the white from the ink beside it to its edge is the white beside a
+   dot, half the room less half the ink of the dot, and the line keeps one white whether a dot or a ground ends the part.
+   The word inside the ground stands farther in by the inset of the ground, so it stands from the ink beside it about
+   as far as the next word stands across a dot. The ground is centred on the middle of the capitals, where the dot
+   stands. An item that opens a line keeps no room before it. */
+
+.item + .item[data-ground]:not([data-opens-line]),
+.item[data-ground] + .item:not([data-opens-line]),
+.byline[data-arrangement="row"] .item[data-ground]:first-child:not([data-opens-line]) {
+  margin-inline-start: calc((var(--part-room) + var(--record-dot-width, 0px)) / -2);
+}
+
+/* The byline.
+
+   The name of the author is not an item of the record, so it does not stand in the line at the step of the line.
+   It rises one step over the record, and because that step stands nearer the record than a rank can be read by
+   size alone, it also takes the reading ink. It stays a step under the deck, which stands far enough above it to
+   keep its rank by its size. The byline keeps to the deck as the line alone would. The case is on the Rank page of
+   the guide, `src/page-collections/guide/optical/pages/rank`. */
+
+.byline {
+  position: relative;
+  max-width: var(--sheet-nine);
+  margin: var(--sp-4) 0 0;
+}
+
+.byline > .record {
+  margin: 0;
+}
+
+/* The byline in a row.
+
+   The name and the record share one baseline, and one room with its dot parts every part of the row: the name from
+   the first item, and each item from the next. The step and the ink already set the name apart from the record, so
+   the room adds no rank of its own. The byline is one group under the deck, and the room inside it stays under half
+   the room that parts it from the deck; a wider room would part the record from the name as far as the byline is
+   parted from the deck. Where the row is too narrow, the record goes under the name and keeps its start. */
+
+.byline[data-arrangement="row"] {
+  --portrait-held: calc(var(--scale-box-text) * var(--scale-box-text-line-height));
+  --part-room: var(--sp-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--part-room);
+}
+
+/* The byline stacked.
+
+   The line of the record stands under the name. */
+
+.byline[data-arrangement="stack"] {
+  --portrait-held: calc(var(--scale-box-text) * var(--scale-box-text-line-height) + var(--scale-caption) * var(--scale-caption-line-height));
+}
+
+.author {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--scale-box-text);
+  line-height: var(--scale-box-text-line-height);
+  color: var(--color-text-primary);
+}
+
+/* The portrait.
+
+   A solid reads heavier than letters of its height, so it is not sized by the line it stands in. Its flat height is
+   the span of the byline the opening reads: the leading of the name in a row, about the middle of its capitals, and
+   the run from the cap line of the name to the baseline of the record when stacked. Until the span is read, it is
+   the height of the lines the byline holds. A disc reads shorter than a flat form of its height, so it overshoots
+   the span, the same above and below, by the share the round form of the icon set overshoots its flat form: the
+   circle of that grid is twenty units across, and its square eighteen. The disc begins where the opening begins.
+
+   The room beside the portrait is ranked between the whites of the row. The white is read against the mass it
+   borders, and the portrait is the heaviest part of the row, so the room beside it stands wider than the white beside
+   a dot, the lightest mark, by at least the least ratio; a room no wider reads as the portrait pressed against the
+   name. The portrait and the name are one part, the author, and no dot parts them, so the room stays under a whole
+   room between the parts by the same ratio; a room as wide would set the portrait apart as a part of its own. The
+   step between the two bounds is the room, read from the flat square the disc stands for to the ink of the name. The
+   disc passes that square at its sides as it does above and below, so the overshoot lies inside the room. Where the
+   ink of the first letter begins is the face's; the byline reads it, and until it is read the room is taken to the
+   box. */
+
+.byline:has(.portrait) {
+  --portrait-overshoot: calc(20 / 18);
+  --portrait-flat: var(--portrait-span, var(--portrait-held));
+  --portrait-size: calc(var(--portrait-flat) * var(--portrait-overshoot));
+  padding-inline-start: calc((var(--portrait-size) + var(--portrait-flat)) / 2 + var(--sp-2) - var(--portrait-bearing, 0px));
+}
+
+.portrait {
+  position: absolute;
+  top: calc(var(--portrait-middle, calc(var(--portrait-held) / 2)) - var(--portrait-size) / 2);
+  left: 0;
+  inline-size: var(--portrait-size);
+  block-size: var(--portrait-size);
+  border-radius: var(--radius-round);
+  object-fit: cover;
+}
+
+/* The byline, when it opens a page.
+
+   The name keeps its ink, and it takes the emph under the pointer or the keys. */
+
+.link:hover,
+.link:focus-visible {
+  color: var(--color-text-emph);
+}
+

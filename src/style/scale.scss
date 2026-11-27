@@ -1,0 +1,155 @@
+/* Scale.
+
+   The sizes of running text, the leading of those sizes, the measure of an article, the heights of the controls,
+   and the faces the steps and the controls are set in.
+   The values are written once, as mixins, so that matter set apart from a sheet can take them again,
+   and so that a sheet can derive a wider grid from another step without writing a width of its own. */
+
+/* The steps.
+
+   The sizes, their leading, and the setting they share. */
+
+@mixin steps {
+  /* The sizes.
+
+     The sizes of running text. */
+
+  --scale-heading: 52px;
+  --scale-crosshead: 40px;
+  --scale-pull: 22px;
+  --scale-subheading: 20px;
+  --scale-body: 17px;
+  --scale-box-text: 13px;
+  --scale-caption: 11px;
+
+  /* The leading.
+
+     The line-height of each size inside one depth. The depth is taken from the body. */
+
+  --lead-depth: 289px;
+  --scale-body-line-height: 1.7;
+  --scale-heading-line-height: 1.111538;
+  --scale-crosshead-line-height: 1.204167;
+  --scale-pull-line-height: 1.642045;
+  --scale-subheading-line-height: 1.605556;
+  --scale-box-text-line-height: 1.710059;
+  --scale-caption-line-height: 1.545455;
+
+  /* The size alone.
+
+     The line-height used when a size is shown without its leading. */
+
+  --scale-line-height: 1.25;
+
+  /* The common setting.
+
+     Every step is set in the common face and in this setting, so that size and leading are what differ. */
+
+  --scale-weight: 400;
+  --scale-style: normal;
+  --scale-tracking: 0;
+  --scale-case: none;
+}
+
+/* The grid.
+
+   The measure of the reading and the grid of twelve cells, derived from one step. An article derives them
+   from the body step. A sheet that lays its reading in a wider grid includes this again with a larger step
+   of the scale, and its type stays as it is. The step is kept as a variable, so a script can read the grid. */
+
+@mixin grid($step: var(--scale-body)) {
+  --article-step: #{$step};
+  --article-width: calc(345 * var(--article-step) / 10);
+  --article-gap: var(--article-step);
+  --article-pad: calc(2 * var(--article-step));
+  --article-col: calc((var(--article-width) - 8 * var(--article-gap)) / 9);
+  --article-grid: calc(12 * var(--article-col) + 11 * var(--article-gap));
+}
+
+/* The relations.
+
+   The grid, and the relations of the reading that follow from the body step and its leading. */
+
+@mixin relations {
+  @include grid;
+  --article-indent: 1.5em;
+  --article-group-gap: calc(var(--scale-body) * var(--scale-body-line-height));
+  --article-display-skip: 1em;
+  --fn-size: 11.5px;
+  --fn-line: 1.45;
+  --fn-inset: calc((var(--scale-body-line-height) - 1) * var(--scale-body) / 2);
+  --fn-pad: max(0px, calc(var(--fn-inset) - (var(--fn-line) - 1) * var(--fn-size) / 2));
+}
+
+/* The controls.
+
+   A control is named by its size, and the size is a height. Controls of one size that stand on one row, such as
+   a switch, a button, and a search, take this height and so stand level. The line of a label and the slot of an
+   icon are as tall as the control, so a control has no inset above or below its label, and its height is read
+   from the name and from nothing else. The label and the inset at the sides follow the size; they
+   are not part of the scale of running text and take no step from it. */
+
+@mixin control {
+  /* The heights. */
+
+  --control-height-small: 22px;
+  --control-height-medium: 32px;
+  --control-height-large: 40px;
+
+  /* The label at each size. */
+
+  --control-text-small: 12px;
+  --control-text-medium: 14px;
+  --control-text-large: 16px;
+
+  /* The inset at the sides at each size. */
+
+  --control-inset-small: 4px;
+  --control-inset-medium: 9px;
+  --control-inset-large: 12px;
+
+  /* The space between an icon and its word at each size.
+
+     It is the word space the Icon page sets between an icon and its word, a quarter of the label or near it,
+     held as a length of the size so that it does not move with the face. Every control that sets an icon
+     beside a word keeps this space, however it builds it. */
+
+  --control-icon-gap-small: 3px;
+  --control-icon-gap-medium: 4px;
+  --control-icon-gap-large: 4px;
+
+  /* The pad of a label inside a button.
+
+     It keeps the word off an icon. It does not decide the height. */
+
+  --control-label-pad: 2px;
+}
+
+/* The faces.
+
+   The common face of the steps, its italic, and the face of every control. Each names a stack of the faces,
+   and a stack changes with the language an element declares, so the faces are written apart from the sizes
+   and are taken again wherever a language is declared. */
+
+@mixin faces {
+  --scale-family: var(--font-serif);
+  --scale-family-italic: var(--font-serif-italic);
+  --control-family: var(--font-sans);
+}
+
+/* The whole scale. */
+
+@mixin values {
+  @include steps;
+  @include relations;
+  @include control;
+  @include faces;
+}
+
+/* The document.
+
+   The document takes the scale at its root. */
+
+:root {
+  @include values;
+}
