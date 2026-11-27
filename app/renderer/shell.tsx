@@ -28,7 +28,17 @@ import {
   type WorkspaceSettingsPatch,
 } from "../contract.ts";
 import { emptyDocument } from "../../src/document/node.ts";
-import { abandonPendingEdit, commitPendingEdit, setFormulaMacros, statementOccurrences, upgradeStatements } from "../../src/engines/tiptap/index.ts";
+import {
+  abandonPendingEdit,
+  commitPendingEdit,
+  setFormulaMacros,
+  statementDoc,
+  statementOccurrences,
+  upgradeFigures,
+  upgradeStatements,
+  type ReferenceAim,
+  type ReferencePreview,
+} from "../../src/engines/tiptap/index.ts";
 import {
   defaultNumbering,
   defaultStatementNumbering,
@@ -1403,6 +1413,16 @@ export function Shell() {
     setRevealTarget(null);
   }
 
+  function previewOf(aim: ReferenceAim): ReferencePreview | null {
+    if (activeNotebookId === null) return null;
+    const pageId = aim.kind === "page" ? aim.id : statementTargets.get(aim.id)?.pageId;
+    if (pageId === undefined) return null;
+    const body = bodies.get(pageAddress(activeNotebookId, pageId));
+    if (body === undefined) return null;
+    const doc = aim.kind === "page" ? upgradeFigures(upgradeStatements(body)) : statementDoc(body, aim.id);
+    return doc === null ? null : { doc, statementNumbers };
+  }
+
   let column: ReactNode;
   if (workspace === undefined) {
     column = null;
@@ -1476,6 +1496,7 @@ export function Shell() {
         pageId=""
         onOpenStatement={openStatement}
         onOpenPage={openPage}
+        previewOf={previewOf}
         reveal={reveal}
         onRevealed={onRevealed}
         onTitle={onNotebookTitle}
@@ -1517,6 +1538,7 @@ export function Shell() {
         pageId={location.pageId}
         onOpenStatement={openStatement}
         onOpenPage={openPage}
+        previewOf={previewOf}
         reveal={reveal}
         onRevealed={onRevealed}
         onDoc={onDoc}

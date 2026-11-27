@@ -22,6 +22,7 @@ import { TableMenuHost } from "../table/menu.tsx";
 import "../table/table.scss";
 import "../math/index.scss";
 import { ReferenceHost } from "../reference/host.tsx";
+import { ReferencePreviewHost, type PreviewOf } from "../reference/preview.tsx";
 import "../block/range.scss";
 import { tiptapExtensions } from "../schema/index.ts";
 import "../schema/focus.scss";
@@ -56,6 +57,7 @@ export function TiptapEditor({
   onOpenStatement,
   onOpenPage,
   onOpenLink,
+  previewOf,
   reveal = null,
   onRevealed,
 }: {
@@ -71,6 +73,7 @@ export function TiptapEditor({
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
   onOpenPage?: (id: string, where: "current" | "new-tab") => void;
   onOpenLink?: (url: string) => void;
+  previewOf?: PreviewOf;
   reveal?: string | null;
   onRevealed?: () => void;
 }) {
@@ -205,6 +208,7 @@ export function TiptapEditor({
         reveal={reveal}
         onRevealed={onRevealed}
       />
+      <ReferencePreviewHost editor={editor} previewOf={previewOf} />
       {insert.overlays}
       <StatementPanelHost editor={editor} />
       <ListPanelHost editor={editor} />

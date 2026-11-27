@@ -3,6 +3,7 @@ import { Sheet } from "phereclus";
 import type { DocNode } from "../document/node.ts";
 import {
   TiptapEditor,
+  statementDoc,
   statementOccurrences,
   upgradeStatements,
   type PageTargets,
@@ -140,6 +141,11 @@ export function EditorPage() {
                 }}
                 onOpenLink={(url) => {
                   window.open(url, "_blank", "noopener");
+                }}
+                previewOf={(aim) => {
+                  if (aim.kind !== "statement") return null;
+                  const found = statementDoc(doc, aim.id);
+                  return found === null ? null : { doc: found, statementNumbers: statementIndex.spelled };
                 }}
                 reveal={reveal}
                 onRevealed={() => {

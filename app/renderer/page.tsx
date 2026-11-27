@@ -9,7 +9,15 @@ import type { DeckValue, DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
-import { DeckEditor, TiptapEditor, deckHasText, upgradeFigures, upgradeStatements, type FigureSources } from "../../src/engines/tiptap/index.ts";
+import {
+  DeckEditor,
+  TiptapEditor,
+  deckHasText,
+  upgradeFigures,
+  upgradeStatements,
+  type FigureSources,
+  type PreviewOf,
+} from "../../src/engines/tiptap/index.ts";
 import sheet from "phereclus/style.css?raw";
 import type { PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
@@ -55,6 +63,7 @@ export function Page({
   pageId,
   onOpenStatement,
   onOpenPage,
+  previewOf,
   reveal,
   onRevealed,
   deck,
@@ -77,6 +86,7 @@ export function Page({
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
   onOpenPage: (id: string, where: "current" | "new-tab") => void;
+  previewOf: PreviewOf;
   reveal: string | null;
   onRevealed: () => void;
   deck: DeckValue;
@@ -255,6 +265,7 @@ export function Page({
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
                 onOpenPage={onOpenPage}
+                previewOf={previewOf}
                 onOpenLink={(url) => {
                   void window.workspace.openExternal(url);
                 }}

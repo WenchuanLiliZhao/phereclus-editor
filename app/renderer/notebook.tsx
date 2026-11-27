@@ -9,7 +9,7 @@ import { useRef, type JSX, type KeyboardEvent } from "react";
 import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
-import { TiptapEditor, upgradeStatements } from "../../src/engines/tiptap/index.ts";
+import { TiptapEditor, upgradeStatements, type PreviewOf } from "../../src/engines/tiptap/index.ts";
 import type { PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./notebook.module.scss";
 
@@ -35,6 +35,7 @@ export function NotebookView({
   pageId,
   onOpenStatement,
   onOpenPage,
+  previewOf,
   reveal,
   onRevealed,
   onTitle,
@@ -52,6 +53,7 @@ export function NotebookView({
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
   onOpenPage: (id: string, where: "current" | "new-tab") => void;
+  previewOf: PreviewOf;
   reveal: string | null;
   onRevealed: () => void;
   onTitle: (notebookId: string, title: string) => void;
@@ -106,6 +108,7 @@ export function NotebookView({
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
                 onOpenPage={onOpenPage}
+                previewOf={previewOf}
                 onOpenLink={(url) => {
                   void window.workspace.openExternal(url);
                 }}

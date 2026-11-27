@@ -116,6 +116,79 @@ test.beforeEach(async ({ page }) => {
   ).toBe(true);
 });
 
+test("a pointer that rests on a reference previews the statement, and leaving closes it", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "statement",
+        attrs: { kind: "theorem", id: "t1" },
+        content: [
+          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Every bounded sequence has a convergent subsequence." }] },
+        ],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "See " }, { type: "statementRef", attrs: { target: "t1", form: "full" } }, { type: "text", text: "." }] },
+      { type: "paragraph", content: [{ type: "statementRef", attrs: { target: "gone", form: "full" } }] },
+    ],
+  });
+  const preview = page.getByTestId("reference-preview");
+  await page.locator("[data-statement-ref='t1']").hover();
+  await page.waitForTimeout(200);
+  await expect(preview).toHaveCount(0);
+  await expect(preview).toBeVisible();
+  await expect(preview.locator("[data-statement]")).toHaveCount(1);
+  await expect(preview).toContainText("Theorem 1");
+  await expect(preview).toContainText("Every bounded sequence has a convergent subsequence.");
+  await expect(preview.locator(".ProseMirror")).toHaveAttribute("contenteditable", "false");
+  await preview.hover();
+  await page.waitForTimeout(400);
+  await expect(preview).toBeVisible();
+  await page.getByRole("heading", { name: "Editor" }).hover();
+  await expect(preview).toHaveCount(0);
+  await page.locator("[data-statement-ref='gone']").hover();
+  await page.waitForTimeout(800);
+  await expect(preview).toHaveCount(0);
+  await page.locator("[data-statement-ref='t1']").hover();
+  await expect(preview).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview).toHaveCount(0);
+});
+
+test("an unnamed statement shows the name prompt only in an editor that has focus", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "statement",
+        attrs: { kind: "definition", id: "d1" },
+        content: [{ type: "statementName" }, { type: "paragraph", content: [{ type: "text", text: "A relation." }] }],
+      },
+      { type: "paragraph", content: [{ type: "statementRef", attrs: { target: "d1", form: "full" } }] },
+    ],
+  });
+  const marks = (scope: string) =>
+    page.evaluate((selector) => {
+      const name = document.querySelector(`${selector} [data-statement-name]`);
+      const head = name?.querySelector("[data-testid='statement-head']");
+      if (!name || !head) return null;
+      return { name: getComputedStyle(name, "::after").content, head: getComputedStyle(head, "::after").content };
+    }, scope);
+  const reading = editor(page).locator(".ProseMirror").first();
+  await reading.evaluate((root) => {
+    const editor = (root as HTMLElement & { editor?: { commands: { focus(): void; setTextSelection(pos: number): void } } }).editor;
+    editor?.commands.focus();
+    editor?.commands.setTextSelection(2);
+  });
+  await expect.poll(() => marks("[data-testid='tiptap-editor']")).toEqual({ name: '"(Name)."', head: "none" });
+  await reading.blur();
+  await expect.poll(() => marks("[data-testid='tiptap-editor']")).toEqual({ name: "none", head: '"."' });
+
+  await page.locator("[data-statement-ref='d1']").hover();
+  await expect(page.getByTestId("reference-preview")).toBeVisible();
+  await expect.poll(() => marks("[data-testid='reference-preview']")).toEqual({ name: "none", head: '"."' });
+});
+
 test("the three forms and a missing target are drawn from the lab index", async ({ page }) => {
   await setDoc(page, pageDoc);
   await expect(page.locator("[data-statement-ref='t1'][data-form='full']")).toHaveText("Theorem 1");

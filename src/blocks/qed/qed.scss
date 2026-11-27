@@ -5,7 +5,12 @@
    line when a quad and the symbol fit, flush with the right margin. When
    they do not fit, the mark stands alone on the next line, still flush
    right. A float to the right, with a quad of padding before the symbol,
-   is that rule. The symbol rests on the baseline. */
+   is that rule.
+
+   The symbol rests on the baseline. A pad of half the leading would set it
+   on the bottom of the em box, a descender below the letters. The strut is
+   an x in the face of the line, and the symbol, which has no baseline of
+   its own, meets the strut's. */
 
 [data-qed] {
   float: right;
@@ -13,11 +18,19 @@
   box-sizing: border-box;
   height: 1lh;
   margin: 0;
-  padding: 0 0 calc((1lh - 1em) / 2) 1em;
+  padding: 0 0 0 1em;
   display: flex;
-  align-items: flex-end;
+  align-items: baseline;
   line-height: inherit;
   font-size: inherit;
+}
+
+[data-qed]::before {
+  content: "x";
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 [data-qed="step"] [data-qed-mark] {

@@ -1,0 +1,35 @@
+/* The preview of a reference.
+
+   It stands under the reference, or over it when the room below is smaller,
+   and takes the edge, the ground, and the shade of a menu. The reading inside
+   begins one body step inside the edge and scrolls when it is longer than
+   the panel. */
+
+.panel {
+  position: fixed;
+  z-index: 4;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: var(--scale-body);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+}
+
+/* The panel is the only frame. A box a host draws around its reading is not drawn again inside it. */
+.panel :global(.ProseMirror) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.panel :global(.ProseMirror) > :first-child {
+  margin-top: 0;
+}
+
+.panel :global(.ProseMirror) > :last-child {
+  margin-bottom: 0;
+}

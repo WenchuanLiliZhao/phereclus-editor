@@ -101,6 +101,21 @@ export function statementOccurrences(
   return found;
 }
 
+/** A document that holds only the statement with this id, as the stored page holds it, or null when the page has none. */
+export function statementDoc(doc: DocNode, id: string): DocNode | null {
+  let found: DocNode | null = null;
+  const walk = (node: DocNode) => {
+    if (found !== null) return;
+    if (node.type === "statement" && node.attrs?.id === id) {
+      found = node;
+      return;
+    }
+    for (const child of node.content ?? []) walk(child);
+  };
+  walk(upgradeStatements(doc));
+  return found === null ? null : { type: "doc", content: [found] };
+}
+
 function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind: string): ProseNode {
   return type.create({ kind, id: drawStatementId() }, [name.create(), paragraph.create()]);
 }

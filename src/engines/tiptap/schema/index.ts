@@ -25,8 +25,12 @@ export { storedJSON } from "./stored.ts";
 
 const lowlight = createLowlight(common);
 
-/** Schema shared by the headless adapter and the React editor. */
-export function tiptapExtensions(options?: { nodeViews?: boolean }) {
+/**
+ * Schema shared by the headless adapter and the React editor.
+ * A view that takes no caret, such as the preview of a reference, leaves out
+ * the empty paragraph that is kept after a closing block for the caret.
+ */
+export function tiptapExtensions(options?: { nodeViews?: boolean; caret?: boolean }) {
   return [
     StarterKit.configure({
       blockquote: false,
@@ -35,6 +39,7 @@ export function tiptapExtensions(options?: { nodeViews?: boolean }) {
       orderedList: false,
       bulletList: false,
       listItem: false,
+      ...(options?.caret === false ? { trailingNode: false as const } : {}),
     }),
     PageBlockquote,
     OrderedList,

@@ -68,23 +68,21 @@
   margin: 0 0 var(--sp-3) 0;
 }
 
-[data-environment-head][data-empty]:not([data-caret])[data-label]::before {
+[data-environment-head][data-empty][data-label]::before {
   content: attr(data-label);
-}
-
-[data-environment-head][data-empty][data-caret][data-label]::before {
-  content: attr(data-label);
-  color: var(--color-text-negative);
-}
-
-[data-environment-head][data-empty][data-caret][data-label]::after {
-  content: ".";
-  color: var(--color-text-negative);
 }
 
 [data-environment-head]:not([data-empty]):not([data-punct])::after,
-[data-environment-head][data-empty]:not([data-caret])[data-label]::after {
+[data-environment-head][data-empty][data-label]::after {
   content: ".";
+}
+
+/* The word turns to a prompt only in an editor that has focus. A selection
+   left in an empty head after the editor loses focus, and a reading that
+   cannot be edited, draw the word as a head. */
+.ProseMirror-focused [data-environment-head][data-empty][data-caret][data-label]::before,
+.ProseMirror-focused [data-environment-head][data-empty][data-caret][data-label]::after {
+  color: var(--color-text-negative);
 }
 
 [data-live-reading] .ProseMirror [data-environment] + p {

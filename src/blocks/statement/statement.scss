@@ -68,11 +68,14 @@
   content: ".";
 }
 
-[data-statement-name][data-empty][data-caret] [data-testid="statement-head"]::after {
+/* The prompt stands only in an editor that has focus. A selection left in an
+   empty name after the editor loses focus, and a reading that cannot be
+   edited, draw the head and its period alone. */
+.ProseMirror-focused [data-statement-name][data-empty][data-caret] [data-testid="statement-head"]::after {
   content: none;
 }
 
-[data-statement-name][data-empty][data-caret]::after {
+.ProseMirror-focused [data-statement-name][data-empty][data-caret]::after {
   content: "(Name).";
   color: var(--color-text-negative);
   font-weight: 400;
@@ -88,7 +91,7 @@
   content: none;
 }
 
-[data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty][data-caret]::after {
+.ProseMirror-focused [data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty][data-caret]::after {
   content: "(Name)";
 }
 

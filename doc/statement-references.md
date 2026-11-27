@@ -22,6 +22,8 @@ An `@` at the end of a text block, at the start of the block or after a space, o
 
 A page reference is the inline node `pageRef`, defined in `src/blocks/page-ref/index.ts`. It stores `target`, a page id, and `form`, with the same three values. The ink is `notation.reference` in `settings.json`: `inherit`, which takes the color of the surrounding text, or one pigment of the scale. The folder starts on `blue`, which is not written. The editor names that pigment on its root, and `src/blocks/reference-ink.scss` paints the reference from it. A missing target keeps the negative text and the text pointer. Any other reference takes the pointer of a link. The window publishes a page index, built by `notebookPageTargets` in `app/renderer/targets.ts` from the sidebar tree and the notebook's numbering. A numbered page carries the word of its level and its spelled number. The level is `pageLevel` in `src/numbering/core.ts`, read from `schemeLevels` or `appendixLevels` at the depth of the page, and the word is `pageWord` of the style, which names the root of an appendix Appendix. Any other page carries its title alone. The index needs no body, so it is published as soon as the tree is drawn. A click calls `onOpenPage`, and `openPage` in `app/renderer/shell.tsx` shows the page. The menu adds the group Pages after Statements, filtered by `orderedPages` in `src/engines/tiptap/reference/menu.ts`. An empty group is omitted, and the disabled row No statements stands only when neither group has a row.
 
+The preview is `ReferencePreviewHost` in `src/engines/tiptap/reference/preview.tsx`, mounted by `TiptapEditor`. A `pointerover` on a reference that has no `data-missing` starts a timer of `PREVIEW_DELAY`, 500 ms. When it fires, the host reads the target from `data-statement-ref` or `data-page-ref` and asks `previewOf`, a prop of the editor, for the document and the statement numbers. The editor reads no other page itself. `previewOf` in `app/renderer/shell.tsx` answers from the bodies the window already holds: `statementDoc` in `src/engines/tiptap/statement/index.ts` lifts the statement out of its page, and a page reference takes the whole body. The numbers are those of the book, so a preview opened from the introduction spells the same heads as the page. The lab answers for the statements of its own document. The reading inside is a second TipTap editor with `editable: false`, built by `tiptapExtensions({ nodeViews: true, caret: false })`. `caret: false` leaves out the trailing node of StarterKit, which would add an empty paragraph after the statement. That editor takes the statement index, the page index, and the ink of the editor it stands in. The panel stands inside the editor's subtree with `position: fixed`, so it keeps the voice of `[data-live-reading]`. Its width is thirty body steps, and its height is at most twenty-four body steps or the room on the chosen side. Leaving the reference waits 200 ms before closing, so the pointer can cross into the panel. A click on a reference inside the preview opens that target and closes the preview.
+
 ## Automated tests
 
 `npx tsc -b --pretty false` typechecks the project.
@@ -38,17 +40,17 @@ A page reference is the inline node `pageRef`, defined in `src/blocks/page-ref/i
 | `app/renderer/targets.test.ts` | Book order of the index |
 | `app/renderer/open-statement.test.ts` | Same page, another page, and a new tab |
 
-`npm run test:e2e` runs the lab in Playwright. `e2e/references.spec.ts` covers the forms, the menu, the `@` menu, Escape, and the slash row. `e2e/editor.spec.ts` covers the mention row. `e2e/statements.spec.ts` covers the head panel.
+`npm run test:e2e` runs the lab in Playwright. `e2e/references.spec.ts` covers the preview on hover, the forms, the menu, the `@` menu, Escape, and the slash row. The preview case rests a real pointer on a reference, checks that nothing opens after 200 ms, that the statement opens afterwards and cannot be edited, that the preview stays while the pointer is on it, and that leaving, a missing target, and Escape behave as the stage says. `e2e/editor.spec.ts` covers the mention row. `e2e/statements.spec.ts` covers the head panel.
 
 `npx playwright test -c playwright.app.config.ts --grep reference` runs the Electron case "a reference follows its statement through a move, a click, a paste, and a delete". It uses a copy of `test-workspace`.
 
-These rules have no automated test, or only a partial one. The input method's Enter on the alias field is guarded in the component and covered for `aliasesFromField` and the key predicate, not by a composing input in the browser. A cross-page copy, as distinct from a cut, is covered in Vitest by publishing the index, not in Electron. The introduction can hold a reference, and the window passes it the page index, but no Electron test opens the introduction and clicks one.
+These rules have no automated test, or only a partial one. The preview of a page reference, and the preview in the Electron window, have no automated test. The input method's Enter on the alias field is guarded in the component and covered for `aliasesFromField` and the key predicate, not by a composing input in the browser. A cross-page copy, as distinct from a cut, is covered in Vitest by publishing the index, not in Electron. The introduction can hold a reference, and the window passes it the page index, but no Electron test opens the introduction and clicks one.
 
 ## A manual script
 
 `npm run app` opens `test-workspace` by itself.
 
-1. Open Field notes, then Overview. The reference reads the same words as the head of the theorem on Axiom of Choice, a kind word and a spelled number.
+1. Open Field notes, then Overview. The reference reads the same words as the head of the theorem on Axiom of Choice, a kind word and a spelled number. Rest the pointer on it. After half a second the theorem opens under it, with its head and its body. Moving the pointer into the preview keeps it open, and moving away from both closes it.
 2. Select the reference with the arrow keys. Enter opens a menu of three forms, and the current form is marked. Choose the number. The reference shows the spelled number alone. One undo restores the full form.
 3. Click the reference. Axiom of Choice opens in the current tab, and the theorem is selected. Back returns to Overview.
 4. Command-click the reference. Axiom of Choice opens in a new tab. Back is available on that tab's history.
@@ -68,6 +70,6 @@ While any page of the sidebar has not yet been read, `app/renderer/shell.tsx` pu
 
 ## Left for later
 
-A hover that shows the target statement. A statement of the introduction as a target. A reference across notebooks. A control in the head panel that changes the kind. A reference to a numbered formula.
+A figure in the preview, which needs the figures of the target page to be read. A preview opened from the keyboard. A statement of the introduction as a target. A reference across notebooks. A control in the head panel that changes the kind. A reference to a numbered formula.
 
 For page references: a link to a page inside a comment, as a comment links a statement. A copy of a page reference from the sidebar. The introduction of the notebook as a target. Words of the levels that the settings could change, as they change the words of the statements.

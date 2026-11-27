@@ -20,6 +20,7 @@ import {
   openedSelection,
   publishStatementTargets,
   readStatementTargets,
+  statementDoc,
   statementOccurrences,
   upgradeStatements,
   type StatementTarget,
@@ -159,6 +160,33 @@ describe("statementOccurrences", () => {
     ]);
     expect(statementOccurrences(doc, allowed).map((item) => item.id)).toEqual(["p1", "t1"]);
     expect(statementOccurrences(doc).map((item) => item.id)).toEqual(["t1"]);
+  });
+});
+
+describe("statementDoc", () => {
+  const theorem: DocNode = {
+    type: "statement",
+    attrs: { kind: "theorem", id: "t1" },
+    content: [
+      { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+    ],
+  };
+  const page: DocNode = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+      { type: "blockquote", content: [theorem] },
+      { type: "paragraph", content: [{ type: "text", text: "After." }] },
+    ],
+  };
+
+  test("lifts the statement with that id, wherever it stands, into a document of its own", () => {
+    expect(statementDoc(page, "t1")).toEqual({ type: "doc", content: [theorem] });
+  });
+
+  test("answers null when the page has no statement with that id", () => {
+    expect(statementDoc(page, "absent")).toBeNull();
   });
 });
 
