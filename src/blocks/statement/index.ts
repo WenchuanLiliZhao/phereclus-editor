@@ -11,6 +11,7 @@ import { statementGuard, statementNumbersPlugin } from "./guard.ts";
 import { readingFacePlugin } from "../reading-face.ts";
 import { StatementRef } from "./reference.ts";
 import { aliasesOf, statementTargetsPlugin } from "./targets.ts";
+import "../reference-ink.scss";
 import "./statement.scss";
 
 export { publishStatementNumbers } from "./numbers.ts";

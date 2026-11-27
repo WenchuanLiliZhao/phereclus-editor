@@ -135,17 +135,17 @@ const curvesNumbered = [
   "Curves and surfaces",
   "Preface",
   "I Curves",
-  "I.1 Plane curves",
-  "I.1.1 Arc length",
-  "I.1.2 Curvature",
+  "1 Plane curves",
+  "1.1 Arc length",
+  "1.2 Curvature",
   "Historical note",
-  "I.2 Space curves",
-  "I.2.1 Torsion",
+  "2 Space curves",
+  "2.1 Torsion",
   "II Surfaces",
-  "II.1 The first fundamental form",
-  "II.1.1 Lengths and angles",
-  "II.1.2 Area",
-  "II.2 Gaussian curvature",
+  "3 The first fundamental form",
+  "3.1 Lengths and angles",
+  "3.2 Area",
+  "4 Gaussian curvature",
   "A Linear algebra",
   "A.1 Bilinear forms",
   "Bibliography",
@@ -175,19 +175,19 @@ const curvesAppendix = [
   "Curves and surfaces",
   "Preface",
   "I Curves",
-  "I.1 Plane curves",
-  "I.1.1 Arc length",
-  "I.1.2 Curvature",
+  "1 Plane curves",
+  "1.1 Arc length",
+  "1.2 Curvature",
   "Historical note",
-  "I.2 Space curves",
-  "I.2.1 Torsion",
+  "2 Space curves",
+  "2.1 Torsion",
   "II Surfaces",
-  "II.1 The first fundamental form",
-  "II.1.1 Lengths and angles",
-  "II.1.2 Area",
-  "II.2 Gaussian curvature",
-  "III Linear algebra",
-  "III.1 Bilinear forms",
+  "3 The first fundamental form",
+  "3.1 Lengths and angles",
+  "3.2 Area",
+  "4 Gaussian curvature",
+  "5 Linear algebra",
+  "5.1 Bilinear forms",
   "Bibliography",
 ];
 
@@ -195,19 +195,19 @@ const curvesFormLeft = [
   "Curves and surfaces",
   "Preface",
   "I Curves",
-  "I.1 Plane curves",
-  "I.1.1 Arc length",
-  "I.1.2 Curvature",
+  "1 Plane curves",
+  "1.1 Arc length",
+  "1.2 Curvature",
   "Historical note",
-  "I.2 Space curves",
-  "I.2.1 Torsion",
+  "2 Space curves",
+  "2.1 Torsion",
   "II Surfaces",
   "The first fundamental form",
   "Lengths and angles",
   "Area",
-  "II.1 Gaussian curvature",
-  "III Linear algebra",
-  "III.1 Bilinear forms",
+  "3 Gaussian curvature",
+  "4 Linear algebra",
+  "4.1 Bilinear forms",
   "Bibliography",
 ];
 
@@ -1460,12 +1460,18 @@ test("Settings holds the statements, environments, marks, and macros of the fold
     await expect(tab).toBeVisible();
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(window.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-    await expect(window.getByText("Statements", { exact: true })).toBeVisible();
-    await expect(window.getByText("Lists", { exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Statements", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Lists", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Environments", exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Macros", exact: true })).toBeVisible();
+    await window.getByRole("button", { name: "Lists", exact: true }).click();
     await expect(window.getByText("(a) (b) (c)", { exact: true })).toBeVisible();
-    await expect(window.getByText("Environments", { exact: true })).toBeVisible();
+    await expect(window.getByRole("button", { name: "Reference color", exact: true })).toBeVisible();
+    await window.getByRole("button", { name: "Environments", exact: true }).click();
     await expect(window.getByText("Marks", { exact: true })).toBeVisible();
-    await expect(window.getByText("Macros", { exact: true })).toBeVisible();
+    await window.getByRole("button", { name: "Macros", exact: true }).click();
+    await expect(window.getByRole("button", { name: "New macro", exact: true })).toBeVisible();
+    await window.getByRole("button", { name: "Statements", exact: true }).click();
     await expect(window.getByRole("button", { name: "Within", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Theorem counter", exact: true })).toHaveText("Within the page");
     await expect(window.getByRole("button", { name: "Axiom counter", exact: true })).toHaveText("Through the book");
@@ -1609,7 +1615,7 @@ test("Curves and surfaces numbers its pages", async () => {
     for (const title of ["Preface", "Historical note", "Bibliography"]) {
       await expect(contents(window).getByRole("button", { name: title, exact: true })).toHaveCount(1);
     }
-    await expect(contents(window).getByRole("button", { name: "I.1.2 Curvature", exact: true })).toHaveCount(1);
+    await expect(contents(window).getByRole("button", { name: "1.2 Curvature", exact: true })).toHaveCount(1);
   } finally {
     await app?.close();
   }
@@ -1653,7 +1659,7 @@ test("notebook settings change which pages are numbered", async () => {
 
     const numberPages = window.getByRole("checkbox", { name: "Number pages", exact: true });
     await expect(numberPages).toBeChecked();
-    await expect(window.getByRole("button", { name: "Preset", exact: true })).toHaveCount(0);
+    await expect(window.getByRole("button", { name: "Structure", exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Main matter begins at", exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Appendix begins at", exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Back matter begins at", exact: true })).toBeVisible();
@@ -1670,8 +1676,8 @@ test("notebook settings change which pages are numbered", async () => {
     await window.getByRole("button", { name: "Appendix begins at", exact: true }).click();
     await chooseMenu(window, "None");
     await expectToc(window, curvesAppendix);
-    await expect(contents(window).getByRole("button", { name: "III Linear algebra", exact: true })).toHaveCount(1);
-    await expect(contents(window).getByRole("button", { name: "III.1 Bilinear forms", exact: true })).toHaveCount(1);
+    await expect(contents(window).getByRole("button", { name: "5 Linear algebra", exact: true })).toHaveCount(1);
+    await expect(contents(window).getByRole("button", { name: "5.1 Bilinear forms", exact: true })).toHaveCount(1);
     await expect
       .poll(async () => {
         const meta = JSON.parse(await readFile(curvesFile(folder, "notebook.json"), "utf8")) as {
@@ -1690,16 +1696,16 @@ test("notebook settings change which pages are numbered", async () => {
     await expect(second.getByRole("textbox", { name: "Notebook title", exact: true })).toHaveValue("Curves and surfaces");
     await expectToc(second, curvesAppendix);
 
-    const form = tocRow(second, "II.1 The first fundamental form");
+    const form = tocRow(second, "3 The first fundamental form");
     const actions = form.getByRole("button", { name: "Page actions", exact: true });
     await revealActions(actions, form);
     await actions.click();
     await chooseMenu(second, "Leave unnumbered");
     await expectToc(second, curvesFormLeft);
-    await expect(contents(second).getByRole("button", { name: "II.1 Gaussian curvature", exact: true })).toHaveCount(1);
-    await expect(contents(second).getByRole("button", { name: "II.2 Gaussian curvature", exact: true })).toHaveCount(0);
+    await expect(contents(second).getByRole("button", { name: "3 Gaussian curvature", exact: true })).toHaveCount(1);
+    await expect(contents(second).getByRole("button", { name: "4 Gaussian curvature", exact: true })).toHaveCount(0);
     await expect(contents(second).getByRole("button", { name: "Lengths and angles", exact: true })).toHaveCount(1);
-    await expect(contents(second).getByRole("button", { name: "II.1.1 Lengths and angles", exact: true })).toHaveCount(0);
+    await expect(contents(second).getByRole("button", { name: "3.1 Lengths and angles", exact: true })).toHaveCount(0);
   } finally {
     await app?.close();
   }

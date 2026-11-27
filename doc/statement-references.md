@@ -20,6 +20,8 @@ Enter on a selected reference opens a menu of the three forms. Choosing a form c
 
 An `@` at the end of a text block, at the start of the block or after a space, opens the reference menu. It does not open in code, or in a statement name, or after an inline atom. The mark is the last character of the text node before the caret, in `atRange` in `src/engines/tiptap/insert/triggers.ts`. The slash row Reference deletes the slash and opens the same menu. Escape leaves the `@` in the text, and leaves nothing where the slash was. The rows are filtered in `src/engines/tiptap/reference/menu.ts`. The open page comes first, the menu shows at most thirty rows, and a search that leaves nothing to choose shows one disabled row, No statements. The lab's mentions are a Mentions group of that menu. The product passes none.
 
+A page reference is the inline node `pageRef`, defined in `src/blocks/page-ref/index.ts`. It stores `target`, a page id, and `form`, with the same three values. The ink is `notation.reference` in `settings.json`: `inherit`, which takes the color of the surrounding text, or one pigment of the scale. The folder starts on `blue`, which is not written. The editor names that pigment on its root, and `src/blocks/reference-ink.scss` paints the reference from it. A missing target keeps the negative text and the text pointer. Any other reference takes the pointer of a link. The window publishes a page index, built by `notebookPageTargets` in `app/renderer/targets.ts` from the sidebar tree and the notebook's numbering. A numbered page carries the word of its level and its spelled number. The level is `pageLevel` in `src/numbering/core.ts`, read from `schemeLevels` or `appendixLevels` at the depth of the page, and the word is `pageWord` of the style, which names the root of an appendix Appendix. Any other page carries its title alone. The index needs no body, so it is published as soon as the tree is drawn. A click calls `onOpenPage`, and `openPage` in `app/renderer/shell.tsx` shows the page. The menu adds the group Pages after Statements, filtered by `orderedPages` in `src/engines/tiptap/reference/menu.ts`. An empty group is omitted, and the disabled row No statements stands only when neither group has a row.
+
 ## Automated tests
 
 `npx tsc -b --pretty false` typechecks the project.
@@ -67,3 +69,5 @@ While any page of the sidebar has not yet been read, `app/renderer/shell.tsx` pu
 ## Left for later
 
 A hover that shows the target statement. A statement of the introduction as a target. A reference across notebooks. A control in the head panel that changes the kind. A reference to a numbered formula.
+
+For page references: a link to a page inside a comment, as a comment links a statement. A copy of a page reference from the sidebar. The introduction of the notebook as a target. Words of the levels that the settings could change, as they change the words of the statements.

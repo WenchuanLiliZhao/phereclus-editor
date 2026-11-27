@@ -18,6 +18,7 @@ export function usePageNotation(editor: Editor | null, notation: NotebookNotatio
     bindListLabels(notation.lists);
     setFormulaMacros(macroPreface(notation.macros));
     if (!editor || editor.isDestroyed) return;
+    editor.view.dom.dataset.referenceInk = notation.reference;
     publishReadingFace(editor, readingFaceOf(notation));
     editor.view.dispatch(editor.state.tr.setMeta("addToHistory", false));
     repaintFormulas(editor.view.dom);

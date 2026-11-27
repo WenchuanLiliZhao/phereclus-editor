@@ -319,6 +319,17 @@ export function numberTree(
   return numbers;
 }
 
+/**
+ * The level a numbered page stands at in `scheme`.
+ * The level follows from the depth of the page's own component and from its range.
+ */
+export function pageLevel(number: PageNumber, scheme: NumberingScheme): LevelName | null {
+  const own = number.parts[number.parts.length - 1];
+  if (own === undefined) return null;
+  const names = number.range === "main" ? schemeLevels[scheme] : appendixLevels[scheme];
+  return names[own.depth] ?? null;
+}
+
 const statementKindSet = new Set<string>(statementKinds);
 
 /** Whether `kind` is one of the preset statements. */

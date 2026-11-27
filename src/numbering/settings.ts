@@ -201,6 +201,7 @@ export type StatementNumber = {
  * Page numbering and statement numbering are separate. A statement can be
  * numbered when no page is. The core returns the structured number, and the
  * style spells it. `schemes` names the structures the style offers.
+ * `pageWord` is the word a reference to a numbered page sets before its number.
  */
 export type Style = {
   id: BookStyle;
@@ -209,6 +210,7 @@ export type Style = {
   formatNumber: (number: PageNumber, join: string) => string;
   formatStatementNumber: (number: StatementNumber) => string;
   statementLabel: (kind: string) => string;
+  pageWord: (number: PageNumber, level: LevelName) => string;
 };
 
 /** Level rules of the book scheme, and of the numbering used when a file omits one. A chapter, then a section. */

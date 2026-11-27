@@ -1,0 +1,51 @@
+/* The ink of a reference.
+
+   The folder chooses the surrounding text or one pigment of the scale, and the editor names it on its root.
+   A reference whose target is gone keeps the negative text, and it does not offer a click. */
+
+/* Departs from the spec. A pigment sets no text and no control. A rule inside the spec takes a text name. */
+[data-reference-ink="red"] {
+  --reference-ink: var(--red);
+}
+
+[data-reference-ink="orange"] {
+  --reference-ink: var(--orange);
+}
+
+[data-reference-ink="yellow"] {
+  --reference-ink: var(--yellow);
+}
+
+[data-reference-ink="green"] {
+  --reference-ink: var(--green);
+}
+
+[data-reference-ink="cyan"] {
+  --reference-ink: var(--cyan);
+}
+
+[data-reference-ink="blue"] {
+  --reference-ink: var(--blue);
+}
+
+[data-reference-ink="purple"] {
+  --reference-ink: var(--purple);
+}
+
+[data-statement-ref],
+[data-page-ref] {
+  color: var(--reference-ink, var(--blue));
+  cursor: pointer;
+}
+
+/* Inherit takes the color of the text that holds the reference. */
+[data-reference-ink="inherit"] [data-statement-ref]:not([data-missing]),
+[data-reference-ink="inherit"] [data-page-ref]:not([data-missing]) {
+  color: inherit;
+}
+
+[data-statement-ref][data-missing],
+[data-page-ref][data-missing] {
+  color: var(--color-text-negative);
+  cursor: text;
+}

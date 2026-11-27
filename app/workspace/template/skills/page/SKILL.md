@@ -63,6 +63,7 @@ The node names and attributes the schema accepts:
 | `statement` | `statementName`, then one or more of `paragraph`, `blockMath`, `figure`, `bulletList`, `orderedList`, `taskList`, `table`, `codeBlock`, `blockquote`. `kind` (`theorem`, `definition`, `axiom`, `notation`, `proposition`, `corollary`, `lemma`, `problem`, `example`, `note`, `remark`, `postulation`, `solution`, or an added statement), `id`, `aliases` (omitted when empty). A direct child of `doc`. `comments`. |
 | `statementName` | `text` and `inlineMath`, and no marks. |
 | `statementRef` | Inline, no content. `target` is a statement id. `form` is `full`, `number`, or `name`; `full` is the default and may be omitted. |
+| `pageRef` | Inline, no content. `target` is the id of a page of the same notebook. `form` is `full`, `number`, or `name`; `full` is the default and may be omitted. The full form of a numbered page reads as its level and its number, such as Chapter 3, and the full form of any other page is its title. The number and the title are not stored. |
 | `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof`, `paragraph`, or an added form. A direct child of `doc`. `comments`. |
 | `environmentHead` | `text` and `inlineMath`, and no marks. |
 | `qed` | Inline, no content. `kind` is `end` or `step`. |

@@ -39,17 +39,17 @@ describe("Curves and surfaces", () => {
 
     expect(label("preface0Page0aaaaaaaa")).toBeNull();
     expect(label("curves0Page00bbbbbbbb")).toBe("I");
-    expect(label("planeCurve0Page0ccccc")).toBe("I.1");
-    expect(label("arcLength0Page0dddddd")).toBe("I.1.1");
-    expect(label("curvature0Page0eeeeee")).toBe("I.1.2");
+    expect(label("planeCurve0Page0ccccc")).toBe("1");
+    expect(label("arcLength0Page0dddddd")).toBe("1.1");
+    expect(label("curvature0Page0eeeeee")).toBe("1.2");
     expect(label("histNote00Page0ffffff")).toBeNull();
-    expect(label("spaceCurve0Page0ggggg")).toBe("I.2");
-    expect(label("torsion0Page000hhhhhh")).toBe("I.2.1");
+    expect(label("spaceCurve0Page0ggggg")).toBe("2");
+    expect(label("torsion0Page000hhhhhh")).toBe("2.1");
     expect(label("surfaces0Page00iiiiii")).toBe("II");
-    expect(label("firstForm0Page0jjjjjj")).toBe("II.1");
-    expect(label("lengths0Page000kkkkkk")).toBe("II.1.1");
-    expect(label("area0Page0000000lllll")).toBe("II.1.2");
-    expect(label("gaussian0Page00mmmmmm")).toBe("II.2");
+    expect(label("firstForm0Page0jjjjjj")).toBe("3");
+    expect(label("lengths0Page000kkkkkk")).toBe("3.1");
+    expect(label("area0Page0000000lllll")).toBe("3.2");
+    expect(label("gaussian0Page00mmmmmm")).toBe("4");
     expect(label("linearAlg0Page0nnnnnn")).toBe("A");
     expect(label("bilinear0Page0ooooooo")).toBe("A.1");
     expect(label("bibliog0Page0000ppppp")).toBeNull();

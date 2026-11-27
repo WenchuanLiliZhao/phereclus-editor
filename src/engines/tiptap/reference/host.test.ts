@@ -212,6 +212,8 @@ describe("statement reference menu", () => {
       });
       expect(editor.can().undo()).toBe(false);
       expect(editor.state.doc.child(0).child(0).attrs.form).toBe("full");
+      expect(editor.state.selection.empty).toBe(true);
+      expect(editor.state.selection.from).toBe(pos + 1);
 
       editor.commands.setNodeSelection(pos);
       await act(async () => {
@@ -223,6 +225,8 @@ describe("statement reference menu", () => {
         menuRow("1.2").click();
       });
       expect(editor.state.doc.child(0).child(0).attrs.form).toBe("number");
+      expect(editor.state.selection.empty).toBe(true);
+      expect(editor.state.selection.from).toBe(pos + 1);
       expect(refSpan(editor, "t", "number").textContent).toBe("1.2");
       expect(editor.state.doc.child(1).textContent).toBe("x");
       expect(editor.can().undo()).toBe(true);

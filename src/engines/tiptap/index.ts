@@ -12,3 +12,4 @@ export type { FigureSources } from "./figure/index.ts";
 export { setFormulaMacros } from "./math/face.ts";
 export { statementOccurrences, upgradeStatements } from "./statement/index.ts";
 export type { StatementTarget, StatementTargets } from "./statement/index.ts";
+export type { PageTarget, PageTargets } from "../../blocks/page-ref/targets.ts";

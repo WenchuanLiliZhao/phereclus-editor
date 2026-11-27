@@ -1,14 +1,17 @@
 /**
  * The reference in the reading.
- * It binds the formula and the opener for the node view, opens the form
- * menu, and reveals a statement the host names.
+ * It binds the formula and the openers for the node views, opens the form
+ * menu of a statement reference or a page reference, and reveals a
+ * statement the host names.
  */
 
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { Dropdown, type DropdownEntry } from "phereclus";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { bindOpenPage, pageForm, pageRefText } from "../../../blocks/page-ref/index.ts";
+import { readPageTargets } from "../../../blocks/page-ref/targets.ts";
 import {
   bindOpenStatement,
   bindReferenceFormula,
@@ -24,6 +27,8 @@ import fieldStyles from "../shared/quiet-trigger.module.scss";
 import { drawFormula } from "../math/face.ts";
 
 const forms = ["full", "number", "name"] as const;
+
+const referenceTypes = new Set(["statementRef", "pageRef"]);
 
 const tickets = new WeakMap<HTMLElement, number>();
 
@@ -56,14 +61,29 @@ function statementPos(editor: Editor, id: string): number | null {
   return found;
 }
 
+/** The rows of the form menu, each spelled as that form would draw the reference. */
+function formLabels(editor: Editor, type: string, target: string): Record<StatementForm, string> {
+  const labels = {} as Record<StatementForm, string>;
+  if (type === "pageRef") {
+    const page = target === "" ? undefined : readPageTargets(editor.state).get(target);
+    for (const form of forms) labels[form] = pageRefText(form, page);
+    return labels;
+  }
+  const statement = target === "" ? undefined : readStatementTargets(editor.state).get(target);
+  for (const form of forms) labels[form] = statementRefText(form, statement);
+  return labels;
+}
+
 export function ReferenceHost({
   editor,
   onOpenStatement,
+  onOpenPage,
   reveal = null,
   onRevealed,
 }: {
   editor: Editor | null;
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
+  onOpenPage?: (id: string, where: "current" | "new-tab") => void;
   reveal?: string | null;
   onRevealed?: () => void;
 }) {
@@ -80,13 +100,20 @@ export function ReferenceHost({
     };
   }, [onOpenStatement]);
 
+  useLayoutEffect(() => {
+    bindOpenPage(onOpenPage ?? null);
+    return () => {
+      bindOpenPage(null);
+    };
+  }, [onOpenPage]);
+
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     /** Enter on a selected reference opens the forms. A composition Enter, and Enter on any other selection, are left alone. */
     const onKeyDown = (event: KeyboardEvent) => {
       if (editor.isDestroyed || isImeKey(event) || event.key !== "Enter") return;
       const selected = editor.state.selection;
-      if (!(selected instanceof NodeSelection) || selected.node.type.name !== "statementRef") return;
+      if (!(selected instanceof NodeSelection) || !referenceTypes.has(selected.node.type.name)) return;
       event.preventDefault();
       event.stopPropagation();
       const coords = editor.view.coordsAtPos(selected.from);
@@ -112,30 +139,32 @@ export function ReferenceHost({
     const place = menu;
     if (!editor || editor.isDestroyed || !place) return;
     const node = editor.state.doc.nodeAt(place.pos);
-    if (!node || node.type.name !== "statementRef") {
+    if (!node || !referenceTypes.has(node.type.name)) {
       setMenu(null);
       return;
     }
-    if (statementForm(node.attrs.form) === form) {
-      setMenu(null);
-      return;
-    }
+    const present = node.type.name === "pageRef" ? pageForm(node.attrs.form) : statementForm(node.attrs.form);
     const tr = closeHistory(editor.state.tr);
-    tr.setNodeMarkup(place.pos, undefined, { ...node.attrs, form });
+    if (present !== form) tr.setNodeMarkup(place.pos, undefined, { ...node.attrs, form });
+    // The reference was selected as a node. The caret now stands after it, so typing continues there.
+    const after = Math.min(place.pos + node.nodeSize, tr.doc.content.size);
+    tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
     editor.view.dispatch(tr);
+    editor.view.focus();
     setMenu(null);
   }
 
   const node = editor && menu ? editor.state.doc.nodeAt(menu.pos) : null;
-  const current = node?.type.name === "statementRef" ? statementForm(node.attrs.form) : null;
-  const targetId = current !== null && typeof node?.attrs.target === "string" ? node.attrs.target : "";
-  const target = editor && targetId !== "" ? readStatementTargets(editor.state).get(targetId) : undefined;
+  const type = node && referenceTypes.has(node.type.name) ? node.type.name : null;
+  const current = type === null ? null : type === "pageRef" ? pageForm(node?.attrs.form) : statementForm(node?.attrs.form);
+  const targetId = type !== null && typeof node?.attrs.target === "string" ? node.attrs.target : "";
+  const labels = editor && type !== null ? formLabels(editor, type, targetId) : null;
   const items: DropdownEntry[] =
-    current === null
+    current === null || labels === null
       ? []
       : forms.map((form) => ({
           key: form,
-          label: statementRefText(form, target),
+          label: labels[form],
           selected: form === current,
           onSelect: () => choose(form),
         }));

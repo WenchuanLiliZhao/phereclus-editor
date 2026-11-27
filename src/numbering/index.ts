@@ -11,6 +11,7 @@ export {
   legacyOwn,
   numberStatements,
   numberTree,
+  pageLevel,
   parseBookStyle,
   parseNumbering,
   parseStatementNumbering,

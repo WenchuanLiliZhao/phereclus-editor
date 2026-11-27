@@ -23,8 +23,11 @@
   font-size: var(--scale-body);
   font-weight: var(--scale-weight);
   font-style: italic;
+  /* Departs from the spec. The title of a part is set in small capitals. The head of an environment, including a head the text replaces, is set in the case it was written. A rule inside the spec would keep the small capitals of a part title. */
+  font-variant-caps: normal;
   line-height: var(--scale-body-line-height);
   letter-spacing: var(--scale-tracking);
+  text-transform: none;
   color: var(--color-text-primary);
 }
 

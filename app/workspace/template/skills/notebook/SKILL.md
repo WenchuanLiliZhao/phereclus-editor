@@ -19,6 +19,7 @@ A new notebook is written in this shape. `created` and `updated` are UTC instant
   "style": "mathematics",
   "numbering": {
     "enabled": false,
+    "scheme": "book",
     "mainFrom": null,
     "appendixFrom": null,
     "backFrom": null,
@@ -91,7 +92,7 @@ A new notebook is written in this shape. `created` and `updated` are UTC instant
 }
 ```
 
-`format` is `arabic`, `roman`, `Roman`, `alph`, or `Alph`. `mainFrom`, `appendixFrom`, and `backFrom` are a root page id, or null when main matter starts at the first root and when the appendix or the back matter is absent. `unnumbered` lists page ids that, with every page under them, have no number. `join` stands between the parts of a number. Leave `statements` and `notation` on the file. The editor does not apply them when it numbers a statement, draws a head, or expands a macro. The workspace skill states `settings.json`, which does apply. An empty `title` is shown as Untitled.
+`scheme` is `parts`, `book`, or `article`. Book with parts numbers a part, a chapter, and a section. A book numbers a chapter and a section. An article numbers a section. The appendix of a book with parts, and of a book, numbers a chapter and a section. The appendix of an article numbers a section. The depth is that list, and a page deeper than the list has no number. A missing `scheme`, or any other value, is read from the length of `main`: one level is an article, two is a book, and three or more is parts. Extra levels are dropped, and a missing level is the default for that name. `format` is `arabic`, `roman`, `Roman`, `alph`, or `Alph`. `mainFrom`, `appendixFrom`, and `backFrom` are a root page id, or null when main matter starts at the first root and when the appendix or the back matter is absent. `unnumbered` lists page ids that, with every page under them, have no number. `join` stands between the parts of a number. Leave `statements` and `notation` on the file. The editor does not apply them when it numbers a statement, draws a head, or expands a macro. The workspace skill states `settings.json`, which does apply. An empty `title` is shown as Untitled.
 
 ## sidebar.json
 

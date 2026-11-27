@@ -4,7 +4,7 @@
  * A statement number is the parts joined by a point. It does not require pages to be numbered.
  */
 
-import type { NumeralFormat, PageNumber, StatementKind, StatementNumber, Style } from "../settings.ts";
+import type { LevelName, NumeralFormat, PageNumber, StatementKind, StatementNumber, Style } from "../settings.ts";
 
 const romanPairs: readonly (readonly [number, string])[] = [
   [1000, "M"],
@@ -89,6 +89,18 @@ function statementLabel(kind: string): string {
   return kind;
 }
 
+const levelWords: Record<LevelName, string> = {
+  part: "Part",
+  chapter: "Chapter",
+  section: "Section",
+};
+
+/** The root of an appendix is named Appendix, as LaTeX names it. A page under it is named by its level. */
+function pageWord(number: PageNumber, level: LevelName): string {
+  if (number.range === "appendix" && number.parts.length === 1) return "Appendix";
+  return levelWords[level];
+}
+
 const schemes: Style["schemes"] = [
   { name: "parts", label: "Book with parts" },
   { name: "book", label: "Book" },
@@ -102,4 +114,5 @@ export const mathematics: Style = {
   formatNumber,
   formatStatementNumber,
   statementLabel,
+  pageWord,
 };

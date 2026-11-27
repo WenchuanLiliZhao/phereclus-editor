@@ -3,6 +3,6 @@ import { blockSpecs } from "./registry.ts";
 
 describe("blocks", () => {
   test("registers each block kind", () => {
-    expect(blockSpecs().map((spec) => spec.name)).toEqual(["environment", "statement", "figure", "qed"]);
+    expect(blockSpecs().map((spec) => spec.name)).toEqual(["environment", "statement", "pageRef", "figure", "qed"]);
   });
 });

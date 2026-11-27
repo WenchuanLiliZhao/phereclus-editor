@@ -6,7 +6,8 @@
 
 import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { publishPageTargets, type PageTargets } from "../../../blocks/page-ref/targets.ts";
 import { publishStatementTargets } from "../../../blocks/statement/targets.ts";
 import type { DocNode } from "../../../document/node.ts";
 import type { NotebookNotation } from "../../../notation/notation.ts";
@@ -20,6 +21,8 @@ import "./editor.scss";
 import "../schema/focus.scss";
 import "../math/index.scss";
 
+const emptyPageTargets: PageTargets = new Map();
+
 function sameDeck(left: string | DocNode, right: string | DocNode): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -31,6 +34,7 @@ export function DeckEditor({
   onFocus,
   onBlur,
   statementTargets,
+  pageTargets = emptyPageTargets,
   pageId,
   notation,
   mentions = [],
@@ -41,6 +45,7 @@ export function DeckEditor({
   onFocus: () => void;
   onBlur: () => void;
   statementTargets: StatementTargets;
+  pageTargets?: PageTargets;
   pageId: string;
   notation: NotebookNotation;
   mentions?: readonly { id: string }[];
@@ -56,6 +61,8 @@ export function DeckEditor({
   const echoed = useRef(value);
   const targetsRef = useRef(statementTargets);
   targetsRef.current = statementTargets;
+  const pagesRef = useRef(pageTargets);
+  pagesRef.current = pageTargets;
   const editorRef = useRef<Editor | null>(null);
   const syncRef = useRef<(editor: Editor) => void>(() => undefined);
   const mathKeyRef = useRef<(event: KeyboardEvent) => boolean>(() => false);
@@ -82,6 +89,7 @@ export function DeckEditor({
     },
     onCreate: ({ editor: created }) => {
       publishStatementTargets(created, targetsRef.current);
+      publishPageTargets(created, pagesRef.current);
       syncRef.current(created);
     },
     onUpdate: ({ editor: updated }) => {
@@ -105,6 +113,7 @@ export function DeckEditor({
     editorRef,
     fieldAt: () => deckField,
     statementTargets,
+    pageTargets,
     pageId,
     mentions,
     notation,
@@ -120,6 +129,16 @@ export function DeckEditor({
     if (!editor || editor.isDestroyed) return;
     publishStatementTargets(editor, statementTargets);
   }, [editor, statementTargets]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    publishPageTargets(editor, pageTargets);
+  }, [editor, pageTargets]);
+
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dom.dataset.referenceInk = notation.reference;
+  }, [editor, notation.reference]);
 
   return (
     <div className="deck-editor" onMouseDown={() => onFocusRef.current()}>

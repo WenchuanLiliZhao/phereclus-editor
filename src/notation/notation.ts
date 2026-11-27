@@ -6,7 +6,7 @@
  * A statement added here can be referenced, and it has a counter.
  * An environment is unnumbered. Proof and Paragraph are preset. One added here is a `form`.
  * qedstep and qed are preset marks in the text. They are not stored, and they are not macros.
- * The opened folder stores one notation for every notebook, and with it the labels of its lists.
+ * The opened folder stores one notation for every notebook, and with it the labels of its lists and the ink of a reference.
  * A notebook file may still carry the same shape. This stage does not apply that copy.
  */
 
@@ -76,7 +76,25 @@ export type FormFaces = {
   readonly paragraph: FormFace;
 };
 
-/** The statements this notebook adds, the words and bodies of the preset statements, the environments it adds, the macros stored with it, and the labels of its lists. */
+/**
+ * The inks a reference may take.
+ * `inherit` takes the color of the text around the reference, and it stands before the pigments.
+ * The pigments follow in the order of the card. `blue` is the one a folder starts with.
+ */
+export const referenceInks = ["inherit", "red", "orange", "yellow", "green", "cyan", "blue", "purple"] as const;
+
+/** `inherit`, or one pigment of the card. A pigment names the variable of that pigment. */
+export type ReferenceInk = (typeof referenceInks)[number];
+
+const referenceInkSet = new Set<string>(referenceInks);
+
+/** The ink named by `value`. Any other value is the blue a folder starts with. */
+export function referenceInkOf(value: unknown): ReferenceInk {
+  if (typeof value === "string" && referenceInkSet.has(value)) return value as ReferenceInk;
+  return "blue";
+}
+
+/** The statements this notebook adds, the words and bodies of the preset statements, the environments it adds, the macros stored with it, the labels of its lists, and the ink of a reference. */
 export type NotebookNotation = {
   readonly words: StatementWords;
   readonly voices: StatementVoices;
@@ -85,6 +103,7 @@ export type NotebookNotation = {
   readonly forms: readonly NotebookForm[];
   readonly macros: readonly NotebookMacro[];
   readonly lists: ListLabels;
+  readonly reference: ReferenceInk;
 };
 
 /** The statements and forms whose faces the reading draws. A kind that is absent is the sheet. */
@@ -459,6 +478,7 @@ export function parseNotation(value: unknown, own: "book" | "page" = "page"): No
     forms: readForms(value.forms),
     macros,
     lists: parseListLabels(value.lists),
+    reference: referenceInkOf(value.reference),
   };
 }
 
@@ -472,6 +492,7 @@ export function defaultNotation(): NotebookNotation {
     forms: [],
     macros: [],
     lists: defaultListLabels(),
+    reference: "blue",
   };
 }
 
@@ -487,9 +508,10 @@ function formatFace(face: FormFace): FormFace {
 /**
  * The notation object the settings file and a notebook file write.
  * The keys are words, voices, faces, environments, forms, macros, and lists.
+ * The reference ink is written only when it is not the blue a folder starts with.
  */
 export function formatNotation(notation: NotebookNotation) {
-  return {
+  const stored = {
     words: Object.fromEntries(statementKinds.map((kind) => [kind, notation.words[kind]])),
     voices: Object.fromEntries(statementKinds.map((kind) => [kind, notation.voices[kind]])),
     faces: {
@@ -519,6 +541,8 @@ export function formatNotation(notation: NotebookNotation) {
     })),
     lists: formatListLabels(notation.lists),
   };
+  if (notation.reference === "blue") return stored;
+  return { ...stored, reference: notation.reference };
 }
 
 function readArguments(value: unknown, definition: string): number {

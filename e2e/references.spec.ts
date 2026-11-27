@@ -77,6 +77,38 @@ function refsOf(doc: Doc): Doc[] {
   return found;
 }
 
+function pageRefsOf(doc: Doc): Doc[] {
+  const found: Doc[] = [];
+  const walk = (node: Doc) => {
+    if (node.type === "pageRef") found.push(node);
+    for (const child of node.content ?? []) walk(child);
+  };
+  walk(doc);
+  return found;
+}
+
+async function pageOpens(page: Page): Promise<Open[]> {
+  return page.evaluate(() => {
+    return (window as unknown as { __demo?: { pageOpens(): Open[] } }).__demo?.pageOpens() ?? [];
+  });
+}
+
+async function groupNames(page: Page): Promise<string[]> {
+  return page.getByRole("group").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const id = node.getAttribute("aria-labelledby");
+      return (id ? document.getElementById(id)?.textContent : "")?.trim() ?? "";
+    }),
+  );
+}
+
+async function openReferenceMenu(page: Page) {
+  await setDoc(page, emptyParagraph);
+  await editor(page).locator("p").first().click();
+  await page.keyboard.type("@");
+  await expect(page.getByPlaceholder("Search")).toBeFocused();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/#/editor");
   await expect.poll(() =>
@@ -93,6 +125,71 @@ test("the three forms and a missing target are drawn from the lab index", async 
   await expect(page.locator("[data-statement-ref='gone']")).toHaveAttribute("data-missing", "");
   await expect(page.locator("[data-statement-ref='lab-foreign'][data-form='full']")).toHaveText("Theorem 9.9");
   await expect(page.locator("[data-statement-ref='lab-foreign'][data-form='name']")).toHaveText("Foreign");
+  const ink = await page.evaluate(() => {
+    const live = document.querySelector("[data-statement-ref='t1']");
+    const gone = document.querySelector("[data-statement-ref='gone']");
+    if (!(live instanceof HTMLElement) || !(gone instanceof HTMLElement)) return null;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--blue)";
+    document.body.append(probe);
+    const blue = getComputedStyle(probe).color;
+    const negative = document.createElement("span");
+    negative.style.color = "var(--color-text-negative)";
+    document.body.append(negative);
+    const faded = getComputedStyle(negative).color;
+    const read = {
+      live: getComputedStyle(live).color,
+      cursor: getComputedStyle(live).cursor,
+      missing: getComputedStyle(gone).color,
+      missingCursor: getComputedStyle(gone).cursor,
+      blue,
+      faded,
+    };
+    probe.remove();
+    negative.remove();
+    return read;
+  });
+  expect(ink).toEqual({
+    live: ink?.blue,
+    cursor: "pointer",
+    missing: ink?.faded,
+    missingCursor: "text",
+    blue: ink?.blue,
+    faded: ink?.faded,
+  });
+});
+
+test("inherit takes the color of the surrounding text", async ({ page }) => {
+  await setDoc(page, pageDoc);
+  const read = await page.evaluate(() => {
+    const live = document.querySelector("[data-statement-ref='t1']");
+    const gone = document.querySelector("[data-statement-ref='gone']");
+    const editor = document.querySelector(".ProseMirror");
+    const paragraph = live?.parentElement;
+    if (
+      !(live instanceof HTMLElement) ||
+      !(gone instanceof HTMLElement) ||
+      !(editor instanceof HTMLElement) ||
+      !(paragraph instanceof HTMLElement)
+    ) {
+      return null;
+    }
+    editor.dataset.referenceInk = "inherit";
+    const negative = document.createElement("span");
+    negative.style.color = "var(--color-text-negative)";
+    document.body.append(negative);
+    const faded = getComputedStyle(negative).color;
+    negative.remove();
+    return {
+      live: getComputedStyle(live).color,
+      text: getComputedStyle(paragraph).color,
+      missing: getComputedStyle(gone).color,
+      faded,
+    };
+  });
+  expect(read).not.toBeNull();
+  expect(read?.live).toBe(read?.text);
+  expect(read?.missing).toBe(read?.faded);
 });
 
 test("Enter opens the form menu and one undo restores the form", async ({ page }) => {
@@ -229,4 +326,106 @@ test("Reference in the slash menu opens the reference menu and Escape leaves nei
   const closed = JSON.stringify(await readDoc(page));
   expect(closed).not.toContain('"text":"/"');
   expect(closed).not.toContain("statementRef");
+});
+
+test("an at sign lists pages after statements", async ({ page }) => {
+  await openReferenceMenu(page);
+  const names = await groupNames(page);
+  const statements = names.indexOf("Statements");
+  const pages = names.indexOf("Pages");
+  expect(statements).toBeGreaterThanOrEqual(0);
+  expect(pages).toBe(statements + 1);
+  const rows = page.getByRole("group", { name: "Pages" }).getByRole("menuitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toHaveAccessibleName("Chapter 2 Curves");
+  await expect(rows.nth(1)).toHaveAccessibleName("Preface");
+});
+
+test("a search for a page omits the empty statements row", async ({ page }) => {
+  await openReferenceMenu(page);
+  await page.getByPlaceholder("Search").fill("chapter");
+  await expect(page.getByRole("menuitem", { name: "Chapter 2 Curves", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "No statements", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Statements" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Preface", exact: true })).toHaveCount(0);
+});
+
+test("choosing a numbered page inserts a full reference", async ({ page }) => {
+  await openReferenceMenu(page);
+  await page.getByRole("menuitem", { name: "Chapter 2 Curves", exact: true }).click();
+  await expect(page.locator("[data-page-ref='lab-chapter'][data-form='full']")).toHaveText("Chapter 2");
+  await expect
+    .poll(async () => pageRefsOf(await readDoc(page)).map((node) => ({ type: node.type, attrs: node.attrs })))
+    .toEqual([{ type: "pageRef", attrs: { target: "lab-chapter", form: "full" } }]);
+  expect(JSON.stringify(await readDoc(page))).not.toContain('"text":"@"');
+});
+
+test("choosing a page with no number draws its title", async ({ page }) => {
+  await openReferenceMenu(page);
+  await page.getByRole("menuitem", { name: "Preface", exact: true }).click();
+  const drawn = page.locator("[data-page-ref='lab-preface'][data-form='full']");
+  await expect(drawn).toHaveText("Preface");
+  await expect(drawn).not.toHaveAttribute("data-missing", "");
+  await expect
+    .poll(async () => pageRefsOf(await readDoc(page)).map((node) => node.attrs))
+    .toEqual([{ target: "lab-preface", form: "full" }]);
+});
+
+test("a click on a page records the current tab and a command-click records a new tab", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "pageRef", attrs: { target: "lab-chapter", form: "full" } },
+          { type: "pageRef", attrs: { target: "lab-chapter", form: "name" } },
+        ],
+      },
+    ],
+  });
+  await expect(page.locator("[data-page-ref='lab-chapter'][data-form='full']")).toHaveText("Chapter 2");
+  await page.locator("[data-page-ref='lab-chapter'][data-form='full']").click();
+  await expect.poll(() => pageOpens(page)).toEqual([{ id: "lab-chapter", where: "current" }]);
+  await page.locator("[data-page-ref='lab-chapter'][data-form='name']").click({ modifiers: ["Meta"] });
+  await expect.poll(() => pageOpens(page)).toEqual([
+    { id: "lab-chapter", where: "current" },
+    { id: "lab-chapter", where: "new-tab" },
+  ]);
+});
+
+test("Enter on a page reference opens its forms", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [{ type: "pageRef", attrs: { target: "lab-chapter", form: "full" } }],
+      },
+    ],
+  });
+  const drawn = page.locator("[data-page-ref='lab-chapter'][data-form='full']");
+  await expect(drawn).toHaveText("Chapter 2");
+  await drawn.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        return (window as unknown as { __demo?: { selection(): string } }).__demo?.selection() ?? "";
+      }),
+    )
+    .toBe("pageRef:lab-chapter");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+  await expect(page.getByRole("menuitemradio", { name: "Chapter 2", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(page.getByRole("menuitemradio", { name: "2", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("menuitemradio", { name: "Curves", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await page.getByRole("menuitemradio", { name: "2", exact: true }).click();
+  await expect(page.locator("[data-page-ref='lab-chapter'][data-form='number']")).toHaveText("2");
+  await expect.poll(async () => pageRefsOf(await readDoc(page))[0]?.attrs?.form).toBe("number");
 });

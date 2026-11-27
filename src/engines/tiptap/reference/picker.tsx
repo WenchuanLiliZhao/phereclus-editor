@@ -1,7 +1,7 @@
 /**
  * The reference menu.
  * An at sign in the text opens it, and so does the slash row named Reference.
- * Choosing a statement or a mention writes it and closes the menu.
+ * Choosing a statement, a page, or a mention writes it and closes the menu.
  */
 
 import type { Editor } from "@tiptap/core";
@@ -11,7 +11,17 @@ import { useRef, useState } from "react";
 import type { InlineField } from "../inline/index.ts";
 import { QuietTrigger } from "../shared/quiet-trigger.tsx";
 import fieldStyles from "../shared/quiet-trigger.module.scss";
-import { mentionInsertion, orderedStatements, referenceInsertion, referenceQueryWords, slashDeletion, statementHead } from "./menu.ts";
+import { pageHead, type PageTarget, type PageTargets } from "../../../blocks/page-ref/targets.ts";
+import {
+  mentionInsertion,
+  orderedPages,
+  orderedStatements,
+  pageInsertion,
+  referenceInsertion,
+  referenceQueryWords,
+  slashDeletion,
+  statementHead,
+} from "./menu.ts";
 import rowStyles from "./menu.module.scss";
 import type { StatementTarget, StatementTargets } from "../statement/index.ts";
 
@@ -26,6 +36,17 @@ function ReferenceLabel({ target }: { target: StatementTarget }) {
   );
 }
 
+/** A numbered page reads as its reference reads, and its title follows. A page with no number is its title. */
+function PageLabel({ target }: { target: PageTarget }) {
+  if (target.numeral === "") return <span>{target.title}</span>;
+  return (
+    <span>
+      {pageHead(target)}
+      <span className={rowStyles.pageTitle}> {target.title}</span>
+    </span>
+  );
+}
+
 export function useReferencePicker({
   editorRef,
   fieldAtRef,
@@ -35,6 +56,7 @@ export function useReferencePicker({
   field,
   mentions,
   statementTargets,
+  pageTargets,
   pageId,
 }: {
   editorRef: { current: Editor | null };
@@ -45,6 +67,7 @@ export function useReferencePicker({
   field: InlineField | null;
   mentions: readonly { id: string }[];
   statementTargets: StatementTargets;
+  pageTargets: PageTargets;
   pageId: string;
 }) {
   const [refOpen, setRefOpen] = useState(false);
@@ -109,13 +132,13 @@ export function useReferencePicker({
     current.view.focus();
   }
 
-  function chooseTarget(id: string) {
+  function chooseTarget(id: string, insertion: typeof referenceInsertion) {
     const current = editorRef.current;
     if (!current || current.isDestroyed) return;
     const fromSlash = refSourceRef.current === "slash";
     const range = fromSlash ? null : atRange(current.state);
     if (!fromSlash && range == null) return;
-    const tr = referenceInsertion(current.state, id, range, fromSlash);
+    const tr = insertion(current.state, id, range, fromSlash);
     if (!tr) return;
     current.view.dispatch(tr);
     closeReference();
@@ -150,18 +173,33 @@ export function useReferencePicker({
     if (mentionItems.length > 0) referenceItems.push({ key: "mentions", label: "Mentions", items: mentionItems });
   }
   const rows = orderedStatements(statementTargets, pageId, refQuery);
-  referenceItems.push({
-    key: "statements",
-    label: "Statements",
-    items:
-      rows.length > 0
-        ? rows.map((target) => ({
-            key: target.id,
-            label: <ReferenceLabel target={target} />,
-            onSelect: () => chooseTarget(target.id),
-          }))
-        : [{ key: "no-statements", label: "No statements", disabled: true }],
-  });
+  const pages = orderedPages(pageTargets, refQuery);
+  // An empty group is omitted. When both are empty, the menu still holds the one disabled row.
+  if (rows.length > 0 || pages.length === 0) {
+    referenceItems.push({
+      key: "statements",
+      label: "Statements",
+      items:
+        rows.length > 0
+          ? rows.map((target) => ({
+              key: target.id,
+              label: <ReferenceLabel target={target} />,
+              onSelect: () => chooseTarget(target.id, referenceInsertion),
+            }))
+          : [{ key: "no-statements", label: "No statements", disabled: true }],
+    });
+  }
+  if (pages.length > 0) {
+    referenceItems.push({
+      key: "pages",
+      label: "Pages",
+      items: pages.map((target) => ({
+        key: `page:${target.id}`,
+        label: <PageLabel target={target} />,
+        onSelect: () => chooseTarget(target.id, pageInsertion),
+      })),
+    });
+  }
 
   const overlay =
     refOpen && refAt ? (

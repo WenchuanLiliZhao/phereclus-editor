@@ -10,7 +10,7 @@ import { Button, Masthead, MastheadDate, Sheet } from "phereclus";
 import { UNTITLED_TITLE, type DocNode } from "../contract.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
 import { TiptapEditor, upgradeStatements } from "../../src/engines/tiptap/index.ts";
-import type { StatementTargets } from "./targets.ts";
+import type { PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./notebook.module.scss";
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
@@ -30,9 +30,11 @@ export function NotebookView({
   intro,
   statementNumbers,
   statementTargets,
+  pageTargets,
   notation,
   pageId,
   onOpenStatement,
+  onOpenPage,
   reveal,
   onRevealed,
   onTitle,
@@ -45,9 +47,11 @@ export function NotebookView({
   intro: DocNode | null;
   statementNumbers: ReadonlyMap<string, string>;
   statementTargets: StatementTargets;
+  pageTargets: PageTargets;
   notation: NotebookNotation;
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
+  onOpenPage: (id: string, where: "current" | "new-tab") => void;
   reveal: string | null;
   onRevealed: () => void;
   onTitle: (notebookId: string, title: string) => void;
@@ -97,9 +101,11 @@ export function NotebookView({
                 doc={upgradeStatements(intro)}
                 statementNumbers={statementNumbers}
                 statementTargets={statementTargets}
+                pageTargets={pageTargets}
                 notation={notation}
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
+                onOpenPage={onOpenPage}
                 onOpenLink={(url) => {
                   void window.workspace.openExternal(url);
                 }}

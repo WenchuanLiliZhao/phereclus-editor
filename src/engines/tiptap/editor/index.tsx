@@ -9,6 +9,7 @@ import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
 import { publishFigureSources } from "../../../blocks/figure/index.ts";
+import { publishPageTargets, type PageTargets } from "../../../blocks/page-ref/targets.ts";
 import { publishStatementNumbers } from "../../../blocks/statement/index.ts";
 import type { DocNode } from "../../../document/node.ts";
 import { defaultNotation, type NotebookNotation } from "../../../notation/notation.ts";
@@ -38,6 +39,7 @@ import { pageRows } from "./rows.ts";
 
 const emptyStatementNumbers: ReadonlyMap<string, string> = new Map();
 const emptyStatementTargets: StatementTargets = new Map();
+const emptyPageTargets: PageTargets = new Map();
 const emptyNotation: NotebookNotation = defaultNotation();
 const readyFigures: FigureSources = { settled: true, urls: new Map(), programs: new Map(), sheet: "" };
 
@@ -47,10 +49,12 @@ export function TiptapEditor({
   mentions = [],
   statementNumbers = emptyStatementNumbers,
   statementTargets = emptyStatementTargets,
+  pageTargets = emptyPageTargets,
   notation = emptyNotation,
   figureSources = readyFigures,
   pageId = "",
   onOpenStatement,
+  onOpenPage,
   onOpenLink,
   reveal = null,
   onRevealed,
@@ -60,10 +64,12 @@ export function TiptapEditor({
   mentions?: readonly { id: string }[];
   statementNumbers?: ReadonlyMap<string, string>;
   statementTargets?: StatementTargets;
+  pageTargets?: PageTargets;
   notation?: NotebookNotation;
   figureSources?: FigureSources;
   pageId?: string;
   onOpenStatement?: (id: string, where: "current" | "new-tab") => void;
+  onOpenPage?: (id: string, where: "current" | "new-tab") => void;
   onOpenLink?: (url: string) => void;
   reveal?: string | null;
   onRevealed?: () => void;
@@ -75,6 +81,8 @@ export function TiptapEditor({
   numbersRef.current = statementNumbers;
   const targetsRef = useRef(statementTargets);
   targetsRef.current = statementTargets;
+  const pagesRef = useRef(pageTargets);
+  pagesRef.current = pageTargets;
   const notationRef = useRef(notation);
   notationRef.current = notation;
   const syncRef = useRef<(editor: Editor) => void>(() => undefined);
@@ -86,6 +94,7 @@ export function TiptapEditor({
     onCreate: ({ editor: created }) => {
       publishStatementNumbers(created, numbersRef.current);
       publishStatementTargets(created, targetsRef.current);
+      publishPageTargets(created, pagesRef.current);
       const opened = openedSelection(created.state);
       if (opened) created.view.dispatch(created.state.tr.setSelection(opened));
       const at = created.state.selection.$from;
@@ -120,6 +129,7 @@ export function TiptapEditor({
     editorRef,
     fieldAt: (state) => inlineFieldAt(state.selection.$from),
     statementTargets,
+    pageTargets,
     pageId,
     mentions,
     notation,
@@ -163,6 +173,12 @@ export function TiptapEditor({
     publishStatementTargets(current, statementTargets);
   }, [editor, statementTargets]);
 
+  useEffect(() => {
+    const current = editorRef.current;
+    if (!current || current.isDestroyed) return;
+    publishPageTargets(current, pageTargets);
+  }, [editor, pageTargets]);
+
   usePageKeys(editor, insert);
 
   useEffect(() => {
@@ -182,7 +198,13 @@ export function TiptapEditor({
 
   return (
     <>
-      <ReferenceHost editor={editor} onOpenStatement={onOpenStatement} reveal={reveal} onRevealed={onRevealed} />
+      <ReferenceHost
+        editor={editor}
+        onOpenStatement={onOpenStatement}
+        onOpenPage={onOpenPage}
+        reveal={reveal}
+        onRevealed={onRevealed}
+      />
       {insert.overlays}
       <StatementPanelHost editor={editor} />
       <ListPanelHost editor={editor} />

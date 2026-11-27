@@ -2,11 +2,14 @@
  * The rows of the reference menu, and the transactions that insert a choice.
  * The open page's statements come first. A word of the search keeps a row
  * when it occurs in the head, the name, an alias, or the page title.
+ * The pages follow the statements, and a word keeps a page when it occurs in
+ * its head or its title.
  */
 
 import type { Node as ProseNode } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { pageHead, type PageTarget, type PageTargets } from "../../../blocks/page-ref/targets.ts";
 import { environmentWord } from "../../../notation/notation.ts";
 import type { StatementTarget, StatementTargets } from "../statement/index.ts";
 
@@ -58,6 +61,23 @@ export function orderedStatements(targets: StatementTargets, pageId: string, que
   return [...first, ...rest].slice(0, rowLimit);
 }
 
+function pageMatches(target: PageTarget, words: readonly string[]): boolean {
+  if (words.length === 0) return true;
+  const fields = [pageHead(target).toLowerCase(), target.title.toLowerCase()];
+  return words.every((word) => fields.some((field) => field.includes(word)));
+}
+
+/** Pages the menu can offer, in the order of the sidebar. */
+export function orderedPages(targets: PageTargets, query: string): PageTarget[] {
+  const words = referenceQueryWords(query);
+  const found: PageTarget[] = [];
+  for (const target of targets.values()) {
+    if (found.length === rowLimit) break;
+    if (pageMatches(target, words)) found.push(target);
+  }
+  return found;
+}
+
 /**
  * Deletes the slash and leaves the caret there.
  * The keystroke that typed the slash stays its own undo step. The composition
@@ -78,6 +98,18 @@ export function referenceInsertion(
   join: boolean,
 ): Transaction | null {
   const type = state.schema.nodes.statementRef;
+  if (!type) return null;
+  return place(state, type.create({ target: id, form: "full" }), range, join);
+}
+
+/** Inserts a page reference as `referenceInsertion` inserts a statement reference. */
+export function pageInsertion(
+  state: EditorState,
+  id: string,
+  range: { from: number; to: number } | null,
+  join: boolean,
+): Transaction | null {
+  const type = state.schema.nodes.pageRef;
   if (!type) return null;
   return place(state, type.create({ target: id, form: "full" }), range, join);
 }

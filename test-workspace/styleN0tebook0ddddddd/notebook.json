@@ -5,6 +5,7 @@
   "style": "mathematics",
   "numbering": {
     "enabled": false,
+    "scheme": "book",
     "mainFrom": null,
     "appendixFrom": null,
     "backFrom": null,

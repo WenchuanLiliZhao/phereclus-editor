@@ -34,13 +34,13 @@ The document is three modules.
 
 `src/numbering/` assigns a number to each page of a notebook. It is pure: it does not draw, and it does not read the disk. It does not import `app/`, the engine, the document, or the schema check.
 
-The core walks the page tree, divides the root pages into front matter, main matter, the appendix, and back matter, and keeps the counters. It returns a structured number, not a string, and it does not assume the parts of that number are joined. A style spells the number and offers presets. The mathematics style is the only style this stage has. `styles/index.ts` finds a style by its id. A later style is registered there. Statement numbering lives in the core. The core returns a structured number, and the mathematics style spells it. It does not require the pages to be numbered.
+The core walks the page tree, divides the root pages into front matter, main matter, the appendix, and back matter, and keeps the counters. It returns a structured number, not a string, and it does not assume the parts of that number are joined. A style spells the number and offers the structures and their default rules. The mathematics style is the only style this stage has. `styles/index.ts` finds a style by its id. A later style is registered there. Statement numbering lives in the core. The core returns a structured number, and the mathematics style spells it. It does not require the pages to be numbered.
 
 The contract, the workspace, and the window may import this module. The engine may import this module. The numbering module does not import the document. A design component does not import it.
 
 ## Notation
 
-`src/notation/` holds the statements a workspace adds, the environments it adds, the macros of its formulas, and the labels of its lists. It is pure: it does not draw, and it does not read the disk. A built-in statement has a fixed account. A statement added here can be referenced, and it has a counter. An environment is unnumbered. A macro is a command a formula may use. The module may import the numbering. It does not import `app/`, the engine, the document, a block, or the schema check.
+`src/notation/` holds the statements a workspace adds, the environments it adds, the macros of its formulas, the labels of its lists, and the ink of a reference. It is pure: it does not draw, and it does not read the disk. A built-in statement has a fixed account. A statement added here can be referenced, and it has a counter. An environment is unnumbered. A macro is a command a formula may use. The module may import the numbering. It does not import `app/`, the engine, the document, a block, or the schema check.
 
 The contract, the workspace, the window, the engine, and a block may import this module. A design component does not import it.
 
@@ -52,7 +52,7 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 `app/electron/` is the shell. It opens the workspace and answers the contract by calling the workspace, and creating a workspace is one of those calls. It keeps the last workspace, and up to eight opened before it, in `shell.json`, in Electron's `userData` directory. When `PHERECLUS_WORKSPACE` names an existing directory, that directory is opened at launch and is not remembered. When the variable names no existing directory, the last workspace is opened if the path is still a directory. A path that is no longer a directory is left out of the recent list. It does not draw, and it does not import a design component or the renderer.
 
-`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, the notation, the grammar, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, `settings.tsx`, and `create-workspace.tsx`, beside `page.tsx`. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
+`app/renderer/` is the window. It composes the design components, the `phereclus` package, the document view, the numbering, the notation, the grammar, and the contract. The views of the window are `home.tsx`, `notebook.tsx`, `notebook-settings.tsx`, `settings.tsx`, and `create-workspace.tsx`, beside `page.tsx`. The folder settings are the pages named in `folder-settings.tsx`, and `settings-nav.tsx` is the column those pages share. The address grammar lives in `address.ts`. The open tabs live here, and they are not written into the folder. The timing of a write lives here. The diff that turns one page tree into one move lives here, because that diff does not touch the disk. The window does not import the workspace, the lab, or a fixture.
 
 ## The harness
 

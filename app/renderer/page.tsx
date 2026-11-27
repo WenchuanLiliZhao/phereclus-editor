@@ -11,7 +11,7 @@ import { Masthead, MastheadDate, Sheet } from "phereclus";
 import { checkDoc } from "../../src/document/check.ts";
 import { DeckEditor, TiptapEditor, deckHasText, upgradeFigures, upgradeStatements, type FigureSources } from "../../src/engines/tiptap/index.ts";
 import sheet from "phereclus/style.css?raw";
-import type { StatementTargets } from "./targets.ts";
+import type { PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
@@ -49,10 +49,12 @@ export function Page({
   number,
   statementNumbers,
   statementTargets,
+  pageTargets,
   notation,
   notebookId,
   pageId,
   onOpenStatement,
+  onOpenPage,
   reveal,
   onRevealed,
   deck,
@@ -69,10 +71,12 @@ export function Page({
   number: string;
   statementNumbers: ReadonlyMap<string, string>;
   statementTargets: StatementTargets;
+  pageTargets: PageTargets;
   notation: NotebookNotation;
   notebookId: string;
   pageId: string;
   onOpenStatement: (id: string, where: "current" | "new-tab") => void;
+  onOpenPage: (id: string, where: "current" | "new-tab") => void;
   reveal: string | null;
   onRevealed: () => void;
   deck: DeckValue;
@@ -189,6 +193,7 @@ export function Page({
           setDeckHold((current) => (current === activeId ? null : current));
         }}
         statementTargets={statementTargets}
+        pageTargets={pageTargets}
         pageId={pageId}
         notation={notation}
       />
@@ -244,10 +249,12 @@ export function Page({
                 onDoc={(next) => onDoc(activeId, next)}
                 statementNumbers={statementNumbers}
                 statementTargets={statementTargets}
+                pageTargets={pageTargets}
                 notation={notation}
                 figureSources={figureSources}
                 pageId={pageId}
                 onOpenStatement={onOpenStatement}
+                onOpenPage={onOpenPage}
                 onOpenLink={(url) => {
                   void window.workspace.openExternal(url);
                 }}

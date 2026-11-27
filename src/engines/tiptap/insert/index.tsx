@@ -24,8 +24,11 @@ import { slashDeletion } from "../reference/menu.ts";
 import { useReferencePicker } from "../reference/picker.tsx";
 import { isGroup, isNamedItem, rankedByQuery } from "./rank.ts";
 import type { StatementTargets } from "../statement/index.ts";
+import type { PageTargets } from "../../../blocks/page-ref/targets.ts";
 
 export type { MathKind, MathLeave };
+
+const emptyPageTargets: PageTargets = new Map();
 
 export type InsertApi = {
   closeSlash: () => void;
@@ -53,6 +56,7 @@ export function useInlineInsert({
   editorRef,
   fieldAt,
   statementTargets,
+  pageTargets = emptyPageTargets,
   pageId,
   mentions = [],
   notation,
@@ -62,6 +66,7 @@ export function useInlineInsert({
   editorRef: { current: Editor | null };
   fieldAt: (state: EditorState) => InlineField | null;
   statementTargets: StatementTargets;
+  pageTargets?: PageTargets;
   pageId: string;
   mentions?: readonly { id: string }[];
   notation: NotebookNotation;
@@ -98,6 +103,7 @@ export function useInlineInsert({
     field,
     mentions,
     statementTargets,
+    pageTargets,
     pageId,
   });
   closeMenus.current = () => {

@@ -11,6 +11,7 @@ import {
   bindStatementWords,
   defaultNotation,
   defaultStatementWords,
+  formatNotation,
   environmentWord,
   formWord,
   macroPreface,
@@ -83,6 +84,21 @@ describe("macroPreface", () => {
       ...defaultNotation(),
       macros: [{ name: "norm", arguments: 1, definition: "\\lVert #1 \\rVert", description: "A norm." }],
     });
+  });
+});
+
+describe("reference ink", () => {
+  test("a missing ink is blue, and blue is not written", () => {
+    expect(parseNotation({ environments: [], macros: [] })?.reference).toBe("blue");
+    expect(parseNotation({ environments: [], macros: [], reference: "purple" })?.reference).toBe("purple");
+    expect(parseNotation({ environments: [], macros: [], reference: "inherit" })?.reference).toBe("inherit");
+    expect(parseNotation({ environments: [], macros: [], reference: "ink" })?.reference).toBe("blue");
+    const plain = formatNotation(defaultNotation());
+    const green = formatNotation({ ...defaultNotation(), reference: "green" });
+    const inherited = formatNotation({ ...defaultNotation(), reference: "inherit" });
+    expect("reference" in plain).toBe(false);
+    expect("reference" in green && green.reference).toBe("green");
+    expect("reference" in inherited && inherited.reference).toBe("inherit");
   });
 });
 

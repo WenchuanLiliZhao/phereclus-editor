@@ -9,6 +9,7 @@ import { Node } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
+import { PageRef } from "../../../blocks/page-ref/index.ts";
 import { StatementRef } from "../../../blocks/statement/reference.ts";
 import { statementTargetsPlugin } from "../../../blocks/statement/targets.ts";
 import type { DocNode } from "../../../document/node.ts";
@@ -86,6 +87,7 @@ export function deckExtensions() {
     InlineMathNode,
     Mention,
     StatementRef,
+    PageRef,
   ];
 }
 

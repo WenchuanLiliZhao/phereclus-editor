@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet } from "phereclus";
 import type { DocNode } from "../document/node.ts";
-import { TiptapEditor, statementOccurrences, upgradeStatements, type StatementTarget } from "../engines/tiptap/index.ts";
+import {
+  TiptapEditor,
+  statementOccurrences,
+  upgradeStatements,
+  type PageTargets,
+  type StatementTarget,
+} from "../engines/tiptap/index.ts";
 import basic from "../../fixtures/docs/basic.json";
 import "./demo.ts";
 import { defaultStatementNumbering, numberStatements, styleOf } from "../numbering/index.ts";
@@ -21,10 +27,17 @@ const labForeign: StatementTarget = {
   pageTitle: "Other",
 };
 
+/** A numbered page and a page with no number, so a reference can point at either. */
+const labPages: PageTargets = new Map([
+  ["lab-chapter", { id: "lab-chapter", title: "Curves", word: "Chapter", numeral: "2" }],
+  ["lab-preface", { id: "lab-preface", title: "Preface", word: "", numeral: "" }],
+]);
+
 export function EditorPage() {
   const [source, setSource] = useState(initial);
   const [doc, setDoc] = useState(initial);
   const opens = useRef<{ id: string; where: "current" | "new-tab" }[]>([]);
+  const pageOpens = useRef<{ id: string; where: "current" | "new-tab" }[]>([]);
   const revealed = useRef(false);
   const [reveal, setReveal] = useState<string | null>(null);
   const statementIndex = useMemo(() => {
@@ -73,6 +86,9 @@ export function EditorPage() {
       statementOpens() {
         return opens.current;
       },
+      pageOpens() {
+        return pageOpens.current;
+      },
       reveal(id) {
         revealed.current = false;
         setReveal(id);
@@ -88,6 +104,9 @@ export function EditorPage() {
         }
         if (selected.hasAttribute("data-statement-ref")) {
           return `statementRef:${selected.getAttribute("data-statement-ref") ?? ""}`;
+        }
+        if (selected.hasAttribute("data-page-ref")) {
+          return `pageRef:${selected.getAttribute("data-page-ref") ?? ""}`;
         }
         return selected.tagName.toLowerCase();
       },
@@ -111,9 +130,13 @@ export function EditorPage() {
                 mentions={labMentions}
                 statementNumbers={statementIndex.spelled}
                 statementTargets={statementIndex.targets}
+                pageTargets={labPages}
                 pageId="page"
                 onOpenStatement={(id, where) => {
                   opens.current.push({ id, where });
+                }}
+                onOpenPage={(id, where) => {
+                  pageOpens.current.push({ id, where });
                 }}
                 onOpenLink={(url) => {
                   window.open(url, "_blank", "noopener");

@@ -24,9 +24,11 @@
   font-size: var(--scale-body);
   font-weight: 700;
   font-style: normal;
-  font-variant-caps: small-caps;
+  /* Departs from the spec. The title of a part is set in small capitals. The head of a statement and the name beside it are set in the case they were written. A rule inside the spec would keep the small capitals of a part title. */
+  font-variant-caps: normal;
   line-height: var(--scale-body-line-height);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--scale-tracking);
+  text-transform: none;
   color: var(--color-text-primary);
 }
 
@@ -122,9 +124,4 @@
 
 [data-statement][data-statement-body="italic"] .tiptap-mathematics-render {
   font-style: normal;
-}
-
-/* A reference whose statement is not on a page of the sidebar. */
-[data-statement-ref][data-missing] {
-  color: var(--color-text-negative);
 }

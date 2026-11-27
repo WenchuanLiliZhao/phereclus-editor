@@ -264,6 +264,30 @@ describe("statement shape", () => {
     ).not.toBeNull();
   });
 
+  test("a page reference round-trips in a paragraph and is refused in a name", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "pageRef", attrs: { target: "p", form: "number" } }],
+        },
+      ],
+    };
+    expect(checkDoc(doc)).toBeNull();
+    const ref = Node.fromJSON(editorSchema(), doc).child(0).child(0);
+    expect(ref.type.name).toBe("pageRef");
+    expect(ref.attrs).toEqual({ target: "p", form: "number" });
+    expect(
+      checkDoc(
+        statementDoc([{ type: "paragraph" }], {
+          type: "statementName",
+          content: [{ type: "pageRef", attrs: { target: "p", form: "name" } }],
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
   test("accepts a proof and a qed mark, and refuses a nested environment", () => {
     const doc: DocNode = {
       type: "doc",

@@ -99,7 +99,7 @@ import {
 } from "./session.ts";
 import { statementDestination } from "./open-statement.ts";
 import { readWindowSession, tabCounter, writeWindowSession } from "./window-session.ts";
-import { notebookTargets, type StatementTargets } from "./targets.ts";
+import { notebookPageTargets, notebookTargets, type PageTargets, type StatementTargets } from "./targets.ts";
 import { SettingsView } from "./settings.tsx";
 import { Sidebar } from "./sidebar.tsx";
 import styles from "./shell.module.scss";
@@ -248,6 +248,7 @@ function notebookPatch(pending: {
 
 const noStatementNumbers: ReadonlyMap<string, string> = new Map();
 const noStatementTargets: StatementTargets = new Map();
+const noPageTargets: PageTargets = new Map();
 
 function numberNodes(nodes: readonly PageNode[]): NumberNode[] {
   return nodes.map((node) => ({ id: node.id, children: numberNodes(node.children) }));
@@ -1348,6 +1349,10 @@ export function Shell() {
     if (addresses.some((address) => !bodies.has(address))) return noStatementTargets;
     return notebookTargets(activeNotebookId, drawn.tree, bodies, statementNumbers, kinds);
   }, [activeNotebookId, drawn, bodies, statementNumbers, kinds]);
+  const pageTargets = useMemo(() => {
+    if (activeNotebookId === null || drawn === null) return noPageTargets;
+    return notebookPageTargets(drawn.tree, numbering, bookStyle);
+  }, [activeNotebookId, drawn, numbering, bookStyle]);
   const introDoc = activeNotebookId === null ? undefined : intros.get(activeNotebookId);
   const introStatementNumbers = useMemo(() => {
     if (introDoc === undefined) return noStatementNumbers;
@@ -1385,6 +1390,13 @@ export function Shell() {
     if (destination === null) return;
     setRevealTarget({ id: destination.reveal, address: destination.address });
     if (destination.show) show({ id: destination.address, title: destination.title }, where);
+  }
+
+  function openPage(id: string, where: OpenWhere) {
+    if (activeNotebookId === null) return;
+    const target = pageTargets.get(id);
+    if (target === undefined) return;
+    show({ id: pageAddress(activeNotebookId, id), title: target.title }, where);
   }
 
   function onRevealed() {
@@ -1459,9 +1471,11 @@ export function Shell() {
         intro={intros.get(notebookId) ?? null}
         statementNumbers={introStatementNumbers}
         statementTargets={statementTargets}
+        pageTargets={pageTargets}
         notation={notation}
         pageId=""
         onOpenStatement={openStatement}
+        onOpenPage={openPage}
         reveal={reveal}
         onRevealed={onRevealed}
         onTitle={onNotebookTitle}
@@ -1497,10 +1511,12 @@ export function Shell() {
         number={numbers.get(location.pageId) ?? ""}
         statementNumbers={statementNumbers}
         statementTargets={statementTargets}
+        pageTargets={pageTargets}
         notation={notation}
         notebookId={location.notebookId}
         pageId={location.pageId}
         onOpenStatement={openStatement}
+        onOpenPage={openPage}
         reveal={reveal}
         onRevealed={onRevealed}
         onDoc={onDoc}

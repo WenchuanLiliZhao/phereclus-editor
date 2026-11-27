@@ -198,8 +198,8 @@
       {
         "name": "StringOf",
         "arguments": 1,
-        "definition": "\\mathord{\\mathchoice{{\\vtop{\\offinterlineskip\\halign{##\\cr$\\mathsurround=0pt\\displaystyle{#1}$\\cr\\noalign{\\kern 1pt}\\xleaders\\hbox to .28em{\\hss\\vrule height .4pt depth 0pt width .16em\\hss}\\hfill\\cr}}}}{{\\vtop{\\offinterlineskip\\halign{##\\cr$\\mathsurround=0pt\\textstyle{#1}$\\cr\\noalign{\\kern 1pt}\\xleaders\\hbox to .28em{\\hss\\vrule height .4pt depth 0pt width .16em\\hss}\\hfill\\cr}}}}{{\\vtop{\\offinterlineskip\\halign{##\\cr$\\mathsurround=0pt\\scriptstyle{#1}$\\cr\\noalign{\\kern 1pt}\\xleaders\\hbox to .28em{\\hss\\vrule height .4pt depth 0pt width .16em\\hss}\\hfill\\cr}}}}{{\\vtop{\\offinterlineskip\\halign{##\\cr$\\mathsurround=0pt\\scriptscriptstyle{#1}$\\cr\\noalign{\\kern 1pt}\\xleaders\\hbox to .28em{\\hss\\vrule height .4pt depth 0pt width .16em\\hss}\\hfill\\cr}}}}}",
-        "description": "Concatenation template (quasi-quotation), marked by a dashed underline. Use $\\StringOf{\\cdot}$ only when the display mixes mentioned symbols with metavariables (e.g. $\\StringOf{\\neg s}$). From outputs/config/macros.tex."
+        "definition": "\\underbracket{#1}",
+        "description": "Concatenation template (quasi-quotation). The manuscript draws a dashed underline with TeX leaders, which this formula face does not have, so the template is marked by an underbracket. That mark is distinct from $\\Name{\\cdot}$ (a solid underline), from $\\String{\\cdot}$ (quotation marks), from $\\Godel{\\cdot}$ (upper corners), and from $\\Tuple{\\cdot}$. Use $\\StringOf{\\cdot}$ only when the display mixes mentioned symbols with metavariables (e.g. $\\StringOf{\\neg s}$). Do not use it for concatenation of metavariables alone: write $st$, not $\\StringOf{st}$."
       },
       {
         "name": "Inference",
