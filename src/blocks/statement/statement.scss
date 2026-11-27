@@ -10,7 +10,8 @@
    properties are repeated here, where that selector does not reach. */
 
 [data-statement] {
-  margin-block: var(--article-group-gap);
+  /* Departs from the spec. The room of one line between groups is the body step times its leading. The margin of a statement is one body step. A rule inside the spec would keep the group gap. */
+  margin-block: var(--scale-body);
 }
 
 [data-statement]:first-child {

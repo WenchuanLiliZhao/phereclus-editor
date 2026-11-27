@@ -17,6 +17,7 @@ import { abandonCommentSession, commitCommentSession } from "../comment/index.ts
 import type { FigureSources } from "../figure/index.ts";
 import { inlineFieldAt } from "../inline/index.ts";
 import { useInlineInsert } from "../insert/index.tsx";
+import { typedChange } from "../insert/triggers.ts";
 import { ListPanelHost } from "../list/panel.tsx";
 import { TableMenuHost } from "../table/menu.tsx";
 import "../table/table.scss";
@@ -88,7 +89,7 @@ export function TiptapEditor({
   pagesRef.current = pageTargets;
   const notationRef = useRef(notation);
   notationRef.current = notation;
-  const syncRef = useRef<(editor: Editor) => void>(() => undefined);
+  const syncRef = useRef<(editor: Editor, typed: boolean) => void>(() => undefined);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -115,14 +116,14 @@ export function TiptapEditor({
       ) {
         created.commands.setTextSelection(at.end());
       }
-      syncRef.current(created);
+      syncRef.current(created, true);
     },
-    onUpdate: ({ editor: updated }) => {
+    onUpdate: ({ editor: updated, transaction }) => {
       onDocRef.current(storedJSON(updated) as DocNode);
-      syncRef.current(updated);
+      syncRef.current(updated, typedChange(transaction));
     },
     onSelectionUpdate: ({ editor: updated }) => {
-      syncRef.current(updated);
+      syncRef.current(updated, false);
     },
   });
   editorRef.current = editor;
@@ -137,6 +138,7 @@ export function TiptapEditor({
     mentions,
     notation,
     slashExtras: (needle, api) => pageRows(needle, api, () => editorRef.current, () => notationRef.current),
+    previewOf,
   });
   syncRef.current = insert.sync;
 

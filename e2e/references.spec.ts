@@ -360,6 +360,50 @@ test("a query finds a statement by its alias and inserts a full reference", asyn
   expect(JSON.stringify(await readDoc(page))).not.toContain("@");
 });
 
+test("the lit row of the reference menu is previewed beside the menu", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "statement",
+        attrs: { kind: "theorem", id: "t1", aliases: ["bw"] },
+        content: [
+          { type: "statementName", content: [{ type: "text", text: "Bolzano" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Every bounded sequence has a convergent subsequence." }] },
+        ],
+      },
+      { type: "paragraph" },
+    ],
+  });
+  await editor(page).locator("p").last().click();
+  await page.keyboard.type("@");
+  const search = page.getByPlaceholder("Search");
+  await expect(search).toBeFocused();
+  const preview = page.getByTestId("reference-menu-preview");
+  await expect(preview).toHaveCount(0);
+
+  await search.fill("bolzano");
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("Theorem 1");
+  await expect(preview).toContainText("Every bounded sequence has a convergent subsequence.");
+  const sides = await page.evaluate(() => {
+    const menu = document.querySelector("[role='menu']")?.getBoundingClientRect();
+    const beside = document.querySelector("[data-testid='reference-menu-preview']")?.getBoundingClientRect();
+    return menu && beside ? { apart: beside.left >= menu.right || beside.right <= menu.left } : null;
+  });
+  expect(sides).toEqual({ apart: true });
+
+  await search.fill("abroad");
+  await expect(page.getByRole("menuitem", { name: /Theorem 9\.9/ })).toBeVisible();
+  await expect(preview).toHaveCount(0);
+
+  await search.fill("bolzano");
+  await expect(preview).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
+});
+
 test("a search that matches nothing shows No statements", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await editor(page).locator("p").first().click();
@@ -379,6 +423,79 @@ test("Escape closes the reference menu and leaves the at sign", async ({ page })
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(JSON.stringify(await readDoc(page))).toContain('"text":"@"');
+});
+
+test("a typed mark opens its menu anywhere in a block, and a caret moved after a mark does not", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "environment",
+        attrs: { kind: "proof" },
+        content: [
+          { type: "environmentHead" },
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "We claim and/or more" }, { type: "qed", attrs: { kind: "end" } }],
+          },
+        ],
+      },
+      { type: "paragraph" },
+    ],
+  });
+  const search = page.getByPlaceholder("Search");
+  const proof = editor(page).locator("[data-environment] p");
+
+  await proof.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" @");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(" /");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+
+  const caretAfter = (needle: string) =>
+    editor(page)
+      .locator(".ProseMirror")
+      .evaluate((root, text) => {
+        type Node = { isText: boolean; text?: string };
+        const live = (root as HTMLElement & {
+          editor?: {
+            state: { doc: { descendants(visit: (node: Node, pos: number) => void): void } };
+            commands: { setTextSelection(pos: number): void };
+          };
+        }).editor;
+        let found = -1;
+        live?.state.doc.descendants((node, pos) => {
+          const at = node.isText ? (node.text ?? "").indexOf(text) : -1;
+          if (found < 0 && at >= 0) found = pos + at + text.length;
+        });
+        live?.commands.setTextSelection(found);
+      }, needle);
+
+  await caretAfter("We claim");
+  await page.keyboard.type(" @");
+  await expect(search).toBeFocused();
+  await search.fill("abroad");
+  await page.getByRole("menuitem", { name: /Theorem 9\.9/ }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  const chosen = JSON.stringify(await readDoc(page));
+  expect(chosen).toContain('"text":"We claim "');
+  expect(chosen).toContain('"text":" and/or more"');
+  expect(chosen).toContain("statementRef");
+  expect(chosen).toContain('"type":"qed"');
+
+  await caretAfter("and/");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(editor(page).locator(".ProseMirror")).toBeFocused();
 });
 
 test("Reference in the slash menu opens the reference menu and Escape leaves neither slash nor reference", async ({

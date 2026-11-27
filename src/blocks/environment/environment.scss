@@ -9,7 +9,8 @@
    because the package writes that voice only for a direct child of the editor. */
 
 [data-environment] {
-  margin-block: var(--article-group-gap);
+  /* Departs from the spec. The room of one line between groups is the body step times its leading. The margin of an environment is one body step. A rule inside the spec would keep the group gap. */
+  margin-block: var(--scale-body);
 }
 
 [data-environment]:first-child {

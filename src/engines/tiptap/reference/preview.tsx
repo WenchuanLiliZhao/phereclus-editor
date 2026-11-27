@@ -1,8 +1,10 @@
 /**
  * The preview of a reference.
  * A pointer that rests on a reference opens, after a delay, the statement or
- * the page it names, drawn as the reading draws it and not editable. The host
- * supplies the document, so the editor reads no other page itself.
+ * the page it names, drawn as the reading draws it and not editable. The row
+ * the keys or the pointer are on in the reference menu is drawn the same way
+ * beside the menu. The host supplies the document, so the editor reads no
+ * other page itself.
  */
 
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -50,6 +52,26 @@ function aimOf(span: HTMLElement): ReferenceAim | null {
   const page = span.getAttribute("data-page-ref");
   if (page) return { kind: "page", id: page };
   return null;
+}
+
+/* The width. */
+
+/**
+ * The preview is as wide as a paragraph of the reading it stands in, with the
+ * inset and the edge of the panel, so its lines break where the page breaks
+ * them and a displayed formula fits as it fits there. A reading with no
+ * paragraph gives thirty body steps.
+ */
+function panelWidth(host: Editor | null, panel: HTMLElement, body: number): number {
+  const paragraph = host?.view.dom.querySelector(":scope > p");
+  const measure = paragraph instanceof HTMLElement ? paragraph.getBoundingClientRect().width : 0;
+  const style = getComputedStyle(panel);
+  const frame =
+    Number.parseFloat(style.paddingLeft) +
+    Number.parseFloat(style.paddingRight) +
+    Number.parseFloat(style.borderLeftWidth) +
+    Number.parseFloat(style.borderRightWidth);
+  return (measure > 0 ? measure : 30 * body) + frame;
 }
 
 /* The host. */
@@ -178,7 +200,7 @@ export function ReferencePreviewHost({ editor, previewOf }: { editor: Editor | n
       const rect = shown.span.getBoundingClientRect();
       const gap = gapOf(panel);
       const body = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--scale-body")) || 17;
-      const width = Math.min(30 * body, window.innerWidth - 2 * gap);
+      const width = Math.min(panelWidth(editor, panel, body), window.innerWidth - 2 * gap);
       const belowRoom = window.innerHeight - rect.bottom - 2 * gap;
       const aboveRoom = rect.top - 2 * gap;
       const below = belowRoom >= aboveRoom;
@@ -221,6 +243,92 @@ export function ReferencePreviewHost({ editor, previewOf }: { editor: Editor | n
       }}
     >
       <PreviewReading host={editor} preview={shown.preview} />
+    </div>
+  );
+}
+
+/* The preview beside the reference menu. */
+
+/** How long the keys or the pointer rest on a row before its preview is drawn, so a run of arrows draws only the last row. */
+const MENU_SETTLE = 120;
+
+/**
+ * The row the keys or the pointer are on, drawn beside the menu panel: to its
+ * right, or to its left when the right is too narrow for it and the left is
+ * wider. It takes no
+ * pointer, so a press on it does not close the menu.
+ */
+export function MenuPreview({
+  host,
+  aim,
+  previewOf,
+  menu,
+}: {
+  host: Editor | null;
+  aim: ReferenceAim | null;
+  previewOf?: PreviewOf;
+  menu: () => HTMLElement | null;
+}) {
+  const [settled, setSettled] = useState<ReferenceAim | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const aimRef = useRef(aim);
+  aimRef.current = aim;
+  const aimKey = aim === null ? "" : `${aim.kind}:${aim.id}`;
+
+  useEffect(() => {
+    if (aimKey === "") {
+      setSettled(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setSettled(aimRef.current), MENU_SETTLE);
+    return () => window.clearTimeout(timer);
+  }, [aimKey]);
+
+  const preview = settled === null || !previewOf ? null : previewOf(settled);
+  const settledKey = settled === null ? "" : `${settled.kind}:${settled.id}`;
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || settledKey === "") return;
+    const place = () => {
+      const box = menu();
+      if (!box || !box.isConnected) {
+        panel.classList.add(styles.away);
+        return;
+      }
+      const rect = box.getBoundingClientRect();
+      const gap = gapOf(panel);
+      const body = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--scale-body")) || 17;
+      const want = panelWidth(host, panel, body);
+      const rightRoom = window.innerWidth - rect.right - 3 * gap;
+      const leftRoom = rect.left - 3 * gap;
+      const right = rightRoom >= want || rightRoom >= leftRoom;
+      const width = Math.min(want, right ? rightRoom : leftRoom);
+      panel.classList.toggle(styles.away, width < 12 * body);
+      panel.style.width = `${width}px`;
+      panel.style.left = `${right ? rect.right + gap : rect.left - gap - width}px`;
+      const top = Math.max(gap, Math.min(rect.top, window.innerHeight - gap - 4 * body));
+      panel.style.top = `${top}px`;
+      panel.style.maxHeight = `${Math.min(24 * body, window.innerHeight - top - gap)}px`;
+    };
+    place();
+    const box = menu();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    if (box) observer.observe(box);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [settledKey, menu, host]);
+
+  if (!host || preview === null) return null;
+  return (
+    <div ref={panelRef} className={`${styles.panel} ${styles.beside}`} data-testid="reference-menu-preview">
+      <PreviewReading key={settledKey} host={host} preview={preview} />
     </div>
   );
 }

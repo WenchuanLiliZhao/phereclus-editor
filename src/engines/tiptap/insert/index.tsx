@@ -22,6 +22,7 @@ import { insertMath, type MathKind, type MathLeave } from "../math/insert.ts";
 import { bindMathOpen, isMathName } from "../math/index.ts";
 import { slashDeletion } from "../reference/menu.ts";
 import { useReferencePicker } from "../reference/picker.tsx";
+import type { PreviewOf } from "../reference/preview.tsx";
 import { isGroup, isNamedItem, rankedByQuery } from "./rank.ts";
 import type { StatementTargets } from "../statement/index.ts";
 import type { PageTargets } from "../../../blocks/page-ref/targets.ts";
@@ -39,7 +40,7 @@ export type InsertApi = {
 };
 
 type InsertFns = {
-  sync: (editor: Editor) => void;
+  sync: (editor: Editor, typed: boolean) => void;
   mathKey: (event: KeyboardEvent) => boolean;
   mathEnter: (event: KeyboardEvent) => boolean;
   closeField: (place: MathLeave) => void;
@@ -61,6 +62,7 @@ export function useInlineInsert({
   mentions = [],
   notation,
   slashExtras,
+  previewOf,
 }: {
   editor: Editor | null;
   editorRef: { current: Editor | null };
@@ -71,6 +73,7 @@ export function useInlineInsert({
   mentions?: readonly { id: string }[];
   notation: NotebookNotation;
   slashExtras?: (needle: string, api: InsertApi) => DropdownEntry[];
+  previewOf?: PreviewOf;
 }) {
   const fieldAtRef = useRef(fieldAt);
   fieldAtRef.current = fieldAt;
@@ -105,29 +108,31 @@ export function useInlineInsert({
     statementTargets,
     pageTargets,
     pageId,
+    previewOf,
   });
   closeMenus.current = () => {
     setSlashOpen(false);
     ref.closeReference();
   };
 
-  function sync(current: Editor) {
+  /** `typed` is true when typing changed the document; nothing else opens a closed menu. */
+  function sync(current: Editor, typed: boolean) {
     if (math.sessionRef.current) {
       setSlashOpen(false);
       ref.closeReference();
       return;
     }
     const range = slashRange(current.state);
-    const opening = range != null;
+    const opening = range != null && (typed || slashRef.current);
     if (opening && !slashRef.current) setQuery("");
     setSlashOpen(opening);
-    if (range) {
+    if (opening) {
       const coords = current.view.coordsAtPos(current.state.selection.from);
       setSlashAt({ x: coords.left, y: coords.bottom });
     }
     // The slash row already removed its mark. Selection changes must not close that menu.
     if (ref.refSourceRef.current === "slash") return;
-    ref.syncAt(current);
+    ref.syncAt(current, typed);
   }
 
   function chooseMath(kind: MathKind) {
@@ -192,7 +197,7 @@ export function useInlineInsert({
   const stable = useRef<InsertFns | null>(null);
   if (stable.current === null) {
     stable.current = {
-      sync: (current) => impl.current.sync(current),
+      sync: (current, typed) => impl.current.sync(current, typed),
       mathKey: (event) => impl.current.mathKey(event),
       mathEnter: (event) => impl.current.mathEnter(event),
       closeField: (place) => impl.current.closeField(place),

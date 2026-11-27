@@ -2,8 +2,9 @@
  * The slash and the at sign that open a menu.
  */
 
+import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
-import { atRange, slashRange } from "./triggers.ts";
+import { atRange, slashRange, typedChange } from "./triggers.ts";
 
 import { editorWith } from "../math/testing.ts";
 
@@ -129,5 +130,89 @@ describe("menu marks", () => {
     expect(names).toEqual(["inlineMath"]);
     expect(slash.state.doc.textContent).not.toContain("/");
     slash.destroy();
+  });
+
+  test("a mark in the middle of a block is a menu range, and its range keeps the text after the caret", () => {
+    const at = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See @ below" }] }],
+    });
+    at.commands.setTextSelection(6);
+    expect(atRange(at.state)).toEqual({ from: 5, to: 6 });
+    at.commands.setTextSelection(7);
+    expect(atRange(at.state)).toBeNull();
+    at.destroy();
+
+    const slash = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See/ below" }] }],
+    });
+    slash.commands.setTextSelection(5);
+    const range = slashRange(slash.state);
+    expect(range).toEqual({ from: 4, to: 5 });
+    if (range) slash.view.dispatch(slash.state.tr.delete(range.from, range.to));
+    expect(slash.state.doc.textContent).toBe("See below");
+    slash.destroy();
+  });
+
+  test("a mark before the qed of a proof is a menu range, and its range keeps the qed", () => {
+    const proof = (text: string) =>
+      editorWith({
+        type: "doc",
+        content: [
+          {
+            type: "environment",
+            attrs: { kind: "proof" },
+            content: [
+              { type: "environmentHead" },
+              { type: "paragraph", content: [{ type: "text", text }, { type: "qed", attrs: { kind: "end" } }] },
+            ],
+          },
+        ],
+      });
+    const caretBeforeQed = (editor: ReturnType<typeof editorWith>) => {
+      let pos = -1;
+      editor.state.doc.descendants((node, at) => {
+        if (node.type.name === "qed") pos = at;
+      });
+      editor.commands.setTextSelection(pos);
+      return pos;
+    };
+
+    const at = proof("By induction @");
+    const atEnd = caretBeforeQed(at);
+    const range = atRange(at.state);
+    expect(range).toEqual({ from: atEnd - 1, to: atEnd });
+    if (range) at.view.dispatch(at.state.tr.delete(range.from, range.to));
+    const kept: string[] = [];
+    at.state.doc.descendants((node) => {
+      if (node.type.name === "qed") kept.push(node.type.name);
+    });
+    expect(kept).toEqual(["qed"]);
+    at.destroy();
+
+    const slash = proof("By induction /");
+    const slashEnd = caretBeforeQed(slash);
+    expect(slashRange(slash.state)).toEqual({ from: slashEnd - 1, to: slashEnd });
+    slash.destroy();
+  });
+
+  test("typing opens a menu, and a paste, an undo, and a move of the caret do not", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    });
+    expect(typedChange(editor.state.tr.insertText("@", 5))).toBe(true);
+    expect(typedChange(editor.state.tr.insertText("@", 5).setMeta("uiEvent", "paste"))).toBe(false);
+    expect(typedChange(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2)))).toBe(false);
+    editor.view.dispatch(editor.state.tr.insertText("@", 5));
+    let undone = false;
+    editor.on("transaction", ({ transaction }) => {
+      undone = !typedChange(transaction);
+    });
+    editor.commands.undo();
+    expect(editor.state.doc.textContent).toBe("See ");
+    expect(undone).toBe(true);
+    editor.destroy();
   });
 });

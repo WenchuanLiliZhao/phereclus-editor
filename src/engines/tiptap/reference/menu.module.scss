@@ -6,3 +6,11 @@
 .pageTitle {
   color: var(--color-text-negative);
 }
+
+/* The hold on the search at the head of the menu. It draws no box, so the
+   search meets the edge of the panel as it would without it, and the preview
+   beside the menu finds the panel through it. */
+
+.head {
+  display: contents;
+}

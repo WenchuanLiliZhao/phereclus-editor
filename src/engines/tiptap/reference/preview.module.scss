@@ -18,6 +18,16 @@
   box-shadow: var(--shadow-menu);
 }
 
+/* The preview beside the reference menu takes no pointer, so a press on it
+   does not close the menu. */
+.beside {
+  pointer-events: none;
+}
+
+.away {
+  visibility: hidden;
+}
+
 /* The panel is the only frame. A box a host draws around its reading is not drawn again inside it. */
 .panel :global(.ProseMirror) {
   min-height: 0;

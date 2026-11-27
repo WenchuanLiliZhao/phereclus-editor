@@ -14,6 +14,7 @@ import type { NotebookNotation } from "../../../notation/notation.ts";
 import { deckExtensions, deckJson, storedDeck } from "./index.ts";
 import { deckField } from "../inline/index.ts";
 import { useInlineInsert } from "../insert/index.tsx";
+import { typedChange } from "../insert/triggers.ts";
 import { isImeKey } from "../shared/dom.ts";
 import { storedJSON } from "../schema/stored.ts";
 import type { StatementTargets } from "../statement/index.ts";
@@ -64,7 +65,7 @@ export function DeckEditor({
   const pagesRef = useRef(pageTargets);
   pagesRef.current = pageTargets;
   const editorRef = useRef<Editor | null>(null);
-  const syncRef = useRef<(editor: Editor) => void>(() => undefined);
+  const syncRef = useRef<(editor: Editor, typed: boolean) => void>(() => undefined);
   const mathKeyRef = useRef<(event: KeyboardEvent) => boolean>(() => false);
 
   const editor = useEditor({
@@ -90,18 +91,18 @@ export function DeckEditor({
     onCreate: ({ editor: created }) => {
       publishStatementTargets(created, targetsRef.current);
       publishPageTargets(created, pagesRef.current);
-      syncRef.current(created);
+      syncRef.current(created, false);
     },
-    onUpdate: ({ editor: updated }) => {
+    onUpdate: ({ editor: updated, transaction }) => {
       const next = storedDeck(storedJSON(updated) as DocNode);
       if (!sameDeck(next, echoed.current)) {
         echoed.current = next;
         onChangeRef.current(next);
       }
-      syncRef.current(updated);
+      syncRef.current(updated, typedChange(transaction));
     },
     onSelectionUpdate: ({ editor: updated }) => {
-      syncRef.current(updated);
+      syncRef.current(updated, false);
     },
     onFocus: () => onFocusRef.current(),
     onBlur: () => onBlurRef.current(),

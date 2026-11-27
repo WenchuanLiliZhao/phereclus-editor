@@ -2,12 +2,14 @@
  * The reference menu.
  * An at sign in the text opens it, and so does the slash row named Reference.
  * Choosing a statement, a page, or a mention writes it and closes the menu.
+ * The statement or the page on the lit row is previewed beside the menu.
  */
 
 import type { Editor } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
 import { Dropdown, Search, type DropdownEntry } from "phereclus";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { MenuPreview, type PreviewOf, type ReferenceAim } from "./preview.tsx";
 import type { InlineField } from "../inline/index.ts";
 import { QuietTrigger } from "../shared/quiet-trigger.tsx";
 import fieldStyles from "../shared/quiet-trigger.module.scss";
@@ -47,6 +49,13 @@ function PageLabel({ target }: { target: PageTarget }) {
   );
 }
 
+/** The target a row of the menu names. A mention and the disabled row name none. */
+function aimOfRow(key: string | null): ReferenceAim | null {
+  if (key === null || key.startsWith("mention:") || key === "no-statements") return null;
+  if (key.startsWith("page:")) return { kind: "page", id: key.slice("page:".length) };
+  return { kind: "statement", id: key };
+}
+
 export function useReferencePicker({
   editorRef,
   fieldAtRef,
@@ -58,6 +67,7 @@ export function useReferencePicker({
   statementTargets,
   pageTargets,
   pageId,
+  previewOf,
 }: {
   editorRef: { current: Editor | null };
   fieldAtRef: { current: (state: EditorState) => InlineField | null };
@@ -69,8 +79,12 @@ export function useReferencePicker({
   statementTargets: StatementTargets;
   pageTargets: PageTargets;
   pageId: string;
+  previewOf?: PreviewOf;
 }) {
   const [refOpen, setRefOpen] = useState(false);
+  const [lit, setLit] = useState<ReferenceAim | null>(null);
+  const headRef = useRef<HTMLSpanElement>(null);
+  const menuPanel = useCallback(() => headRef.current?.closest<HTMLElement>("[role='menu']") ?? null, []);
   const [refAt, setRefAt] = useState<{ x: number; y: number } | null>(null);
   const [refQuery, setRefQuery] = useState("");
   const [refSource, setRefSource] = useState<"at" | "slash" | null>(null);
@@ -100,13 +114,14 @@ export function useReferencePicker({
     setRefAt({ x: coords.left, y: coords.bottom });
   }
 
-  function syncAt(current: Editor) {
+  function syncAt(current: Editor, typed: boolean) {
     const at = atRange(current.state);
     if (!at) {
       dismissedAt.current = null;
       closeReference();
       return;
     }
+    if (!typed && !refOpenRef.current) return;
     if (dismissedAt.current === `${at.from}:${at.to}`) return;
     dismissedAt.current = null;
     if (!refOpenRef.current) setRefQuery("");
@@ -210,10 +225,16 @@ export function useReferencePicker({
           onOpenChange={(open) => {
             if (!open) closeReference();
           }}
+          onActiveChange={(key) => setLit(aimOfRow(key))}
           trigger={<QuietTrigger />}
-          head={<Search edge="none" value={refQuery} onChange={setRefQuery} placeholder="Search" />}
+          head={
+            <span ref={headRef} className={rowStyles.head}>
+              <Search edge="none" value={refQuery} onChange={setRefQuery} placeholder="Search" />
+            </span>
+          }
           items={referenceItems}
         />
+        <MenuPreview host={editorRef.current} aim={lit} previewOf={previewOf} menu={menuPanel} />
       </div>
     ) : null;
 
