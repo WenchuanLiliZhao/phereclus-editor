@@ -1,13 +1,7 @@
-# Phereclus workspace
+# Local tests
 
-This folder is a Phereclus workspace. Its notebooks are directories at this root, and `.phereclus/workspace.json` holds its title. Before reading or changing a file here, read the skill that covers the task.
+The notes for tests connected on this machine live in this directory. This file does not name those workspaces.
 
-Phereclus owns this file, `.agents/skills/phereclus/`, and `.agents/rules/phereclus/`, and may replace them. Do not change them.
+The intentions common to these tests are the following.
 
-## Skills
-
-The skills Phereclus owns stand in `.agents/skills/phereclus/`. Read `.agents/skills/phereclus/AGENTS.md`. A skill of your own stands in `.agents/skills/user/`. Read `.agents/skills/user/AGENTS.md`.
-
-## Rules
-
-The rules Phereclus owns stand in `.agents/rules/phereclus/`. Read `.agents/rules/phereclus/AGENTS.md`. A rule of your own stands in `.agents/rules/user/`. Read `.agents/rules/user/AGENTS.md`.
+Basic interaction is one intention: open the workspace, move among its notebooks and pages, and edit a page. Skills are another: follow the skills that workspace carries under `.agents/skills/` while reading it and changing it. A further intention is written in one Markdown file in this directory, and that file names the directory it concerns.

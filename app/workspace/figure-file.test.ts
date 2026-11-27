@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { readFigureFile } from "./figure-file.ts";
 
-const notebook = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/styleN0tebook0ddddddd");
+const notebook = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace/styleN0tebook0ddddddd");
 
 describe("figure file", () => {
   test("the right angle on the figures page is an image", async () => {

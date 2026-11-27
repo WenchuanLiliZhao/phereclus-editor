@@ -58,7 +58,7 @@ The contract, the workspace, the window, the engine, and a block may import this
 
 `src/main.tsx`, `src/App.tsx`, and `src/index.scss` are the harness entry. `src/lab/` is the rest of the harness. The lab may pass mentions into the editor, and it may load `fixtures/`. Nothing under `src/` imports `app/`. The product does not import the lab or `fixtures/`.
 
-`fixtures/` and `test-workspace/` are handwritten samples. A block does not load them.
+`fixtures/` holds the handwritten samples. `test-workspace/` holds the notes for tests connected on this machine. A block does not load either.
 
 ## Direction
 

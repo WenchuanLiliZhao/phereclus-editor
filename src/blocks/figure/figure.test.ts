@@ -29,7 +29,7 @@ import {
 
 const page = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../test-workspace/styleN0tebook0ddddddd/figuresPage00000ggggg/body.json",
+  "../../../fixtures/workspace/styleN0tebook0ddddddd/figuresPage00000ggggg/body.json",
 );
 
 describe("figure", () => {

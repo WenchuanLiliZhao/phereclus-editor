@@ -38,7 +38,7 @@ The reading keeps 370px under its last line. When the caret is within 80px of th
 
 Beside the heading, the reading draws the paragraph, the marks of a line, the quotation, the bullet list, the ordered list, the rule, and the table, in the voices the sheet gives those elements. The marks are emphasis, strong emphasis, a deletion, and a link. The editor keeps a paragraph in every item of a list, and one paragraph is the line of the item. A list takes the outer skip and the left margin of a list in a LaTeX book at ten point, an item has no margin of its own, and its mark keeps the ink and the face of the item. A table is the table of the guide: no vertical rule, and one rule under the head. While the caret is in it, its inner edges are drawn as dashed guides. Code in the line and a code block are left for later.
 
-The notebook Styles, under `test-workspace`, holds these elements on the page Elements.
+The notebook Styles, under `fixtures/workspace`, holds these elements on the page Elements.
 
 ## Lists
 

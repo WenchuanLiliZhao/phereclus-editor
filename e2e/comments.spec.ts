@@ -88,7 +88,7 @@ const choiceDoc: Doc = {
 
 const crowdedPath = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../test-workspace/styleN0tebook0ddddddd/crowdedPage000fffffff/body.json",
+  "../fixtures/workspace/styleN0tebook0ddddddd/crowdedPage000fffffff/body.json",
 );
 const crowded = JSON.parse(readFileSync(crowdedPath, "utf8")).doc as Doc;
 

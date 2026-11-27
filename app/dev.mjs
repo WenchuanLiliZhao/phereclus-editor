@@ -41,7 +41,7 @@ const child = spawn(electronPath, [mainFile], {
   env: {
     ...process.env,
     ELECTRON_RENDERER_URL: rendererUrl,
-    PHERECLUS_WORKSPACE: resolve(editorRoot, "test-workspace"),
+    PHERECLUS_WORKSPACE: resolve(editorRoot, "../../../mklib/repo/mk-library"),
   },
 });
 

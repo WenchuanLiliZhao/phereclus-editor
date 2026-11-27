@@ -44,13 +44,13 @@ The reference menu previews its lit row through `MenuPreview` in the same file, 
 
 `npm run test:e2e` runs the lab in Playwright. `e2e/references.spec.ts` covers the preview on hover, the forms, the menu, the `@` menu, Escape, and the slash row. The preview case rests a real pointer on a reference, checks that nothing opens after 200 ms, that the statement opens afterwards and cannot be edited, that the preview stays while the pointer is on it, and that leaving, a missing target, and Escape behave as the stage says. The trigger case types `@` and `/` before the qed of a proof and in the middle of its text, checks that choosing a row keeps the text after the caret and the qed, and that a caret moved after a slash opens nothing. The menu case types `@`, checks that the statement on the lit row is previewed beside the panel and not over it, that a lit row whose statement the lab cannot read shows no preview, and that Escape removes it. `e2e/editor.spec.ts` covers the mention row. `e2e/statements.spec.ts` covers the head panel.
 
-`npx playwright test -c playwright.app.config.ts --grep reference` runs the Electron case "a reference follows its statement through a move, a click, a paste, and a delete". It uses a copy of `test-workspace`.
+`npx playwright test -c playwright.app.config.ts --grep reference` runs the Electron case "a reference follows its statement through a move, a click, a paste, and a delete". It uses a copy of `fixtures/workspace`.
 
 These rules have no automated test, or only a partial one. The preview of a page reference, a page row of the menu, and either preview in the Electron window have no automated test. The input method's Enter on the alias field is guarded in the component and covered for `aliasesFromField` and the key predicate, not by a composing input in the browser. A cross-page copy, as distinct from a cut, is covered in Vitest by publishing the index, not in Electron. The introduction can hold a reference, and the window passes it the page index, but no Electron test opens the introduction and clicks one.
 
 ## A manual script
 
-`npm run app` opens `test-workspace` by itself.
+`npm run app` opens the workspace linked from `test-workspace`. The steps below were written for the sample that now stands under `fixtures/workspace`. That sample no longer holds Field notes.
 
 1. Open Field notes, then Overview. The reference reads the same words as the head of the theorem on Axiom of Choice, a kind word and a spelled number. Rest the pointer on it. After half a second the theorem opens under it, with its head and its body. Moving the pointer into the preview keeps it open, and moving away from both closes it.
 2. Select the reference with the arrow keys. Enter opens a menu of three forms, and the current form is marked. Choose the number. The reference shows the spelled number alone. One undo restores the full form.

@@ -106,7 +106,7 @@ describe("comment attribute", () => {
   });
 
   test("the axiom of choice comment and the elements comment are stored and readable", () => {
-    const root = join(dirname(fileURLToPath(import.meta.url)), "../../../../test-workspace");
+    const root = join(dirname(fileURLToPath(import.meta.url)), "../../../../fixtures/workspace");
     const choice = JSON.parse(
       readFileSync(join(root, "fieldN0tebook0aaaaaaa/bJK2mNGbWrHPAYGgzjo6y/body.json"), "utf8"),
     ).doc as DocNode;

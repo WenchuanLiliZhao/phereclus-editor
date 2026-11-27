@@ -84,7 +84,7 @@ describe("createWorkspace", () => {
   });
 
   test("the test workspace carries the files a new workspace receives", async () => {
-    const fixture = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace");
+    const fixture = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace");
     const record: unknown = JSON.parse(await readFile(join(fixture, ".phereclus/workspace.json"), "utf8"));
     expect(record).toMatchObject({ version: 1, title: "Test workspace" });
     for (const [path, text] of workspaceFiles({ version: 1, title: "", created: "" })) {

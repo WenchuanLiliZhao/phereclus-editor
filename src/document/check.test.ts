@@ -18,7 +18,7 @@ describe("stored documents", () => {
   test("the axiom of choice page matches the editor schema", () => {
     const doc = JSON.parse(
       readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/fieldN0tebook0aaaaaaa/bJK2mNGbWrHPAYGgzjo6y/body.json"),
+        join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace/fieldN0tebook0aaaaaaa/bJK2mNGbWrHPAYGgzjo6y/body.json"),
         "utf8",
       ),
     ).doc as DocNode;
@@ -28,7 +28,7 @@ describe("stored documents", () => {
   test("the styles notebook matches the editor schema", () => {
     const doc = JSON.parse(
       readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/styleN0tebook0ddddddd/elementsPage0000eeeee/body.json"),
+        join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace/styleN0tebook0ddddddd/elementsPage0000eeeee/body.json"),
         "utf8",
       ),
     ).doc as DocNode;

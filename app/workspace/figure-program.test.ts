@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { compileFigureProgram } from "./figure-program.ts";
 
-const notebook = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace/styleN0tebook0ddddddd");
+const notebook = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace/styleN0tebook0ddddddd");
 const page = "aaaaaaaaaaaaaaaaaaaaa";
 const src = "bbbbbbbbbbbbbbbbbbbbb";
 const made: string[] = [];

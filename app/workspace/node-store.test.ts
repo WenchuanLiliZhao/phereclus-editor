@@ -32,7 +32,7 @@ const draftId = "draftPage0yyyyyyyyyyy";
 const notesId = "n0tesPage0xxxxxxxxxxx";
 const fixtureRoot = join(
   dirname(fileURLToPath(import.meta.url)),
-  "../../test-workspace/fieldN0tebook0aaaaaaa",
+  "../../fixtures/workspace/fieldN0tebook0aaaaaaa",
 );
 const earlier = new Date("2026-11-13T01:00:00.000Z");
 const later = new Date("2026-11-13T02:00:00.000Z");

@@ -4,3 +4,5 @@ reports/
 test-results/
 playwright-report/
 *.tsbuildinfo
+test-workspace/*
+!test-workspace/AGENTS.md

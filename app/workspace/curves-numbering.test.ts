@@ -14,7 +14,7 @@ import { parseNotebook } from "./notebook.ts";
 import { parseSidebar } from "./sidebar.ts";
 
 const notebookId = "curveN0tebook0ccccccc";
-const notebookDir = join(dirname(fileURLToPath(import.meta.url)), "../../test-workspace", notebookId);
+const notebookDir = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/workspace", notebookId);
 
 function nodesOf(items: readonly SidebarItem[]): NumberNode[] {
   return items.map((item) => ({ id: item.id, children: nodesOf(item.children) }));
