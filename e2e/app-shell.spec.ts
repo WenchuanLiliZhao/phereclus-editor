@@ -648,7 +648,7 @@ test("a statement's block bar stands one column further left", async () => {
     await expect(line).toContainText("Nunc gravida magna");
     await line.click({ clickCount: 3 });
     await window.keyboard.press("ArrowRight");
-    await window.keyboard.type("/");
+    await window.keyboard.type("\\");
     await expect(window.getByRole("menu")).toBeVisible();
     await window.getByPlaceholder("Search").fill("Theorem");
     await expect(window.getByRole("menuitem", { name: "Theorem", exact: true })).toBeVisible();

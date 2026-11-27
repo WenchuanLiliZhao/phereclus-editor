@@ -436,7 +436,7 @@ test("a typed mark opens its menu anywhere in a block, and a caret moved after a
           { type: "environmentHead" },
           {
             type: "paragraph",
-            content: [{ type: "text", text: "We claim and/or more" }, { type: "qed", attrs: { kind: "end" } }],
+            content: [{ type: "text", text: "We claim and\\or more" }, { type: "qed", attrs: { kind: "end" } }],
           },
         ],
       },
@@ -454,7 +454,7 @@ test("a typed mark opens its menu anywhere in a block, and a caret moved after a
   await expect(page.getByRole("menu")).toHaveCount(0);
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
-  await page.keyboard.type(" /");
+  await page.keyboard.type(" \\");
   await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Backspace");
@@ -487,11 +487,11 @@ test("a typed mark opens its menu anywhere in a block, and a caret moved after a
   await expect(page.getByRole("menu")).toHaveCount(0);
   const chosen = JSON.stringify(await readDoc(page));
   expect(chosen).toContain('"text":"We claim "');
-  expect(chosen).toContain('"text":" and/or more"');
+  expect(chosen).toContain('"text":" and\\\\or more"');
   expect(chosen).toContain("statementRef");
   expect(chosen).toContain('"type":"qed"');
 
-  await caretAfter("and/");
+  await caretAfter("and\\");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("menu")).toHaveCount(0);
@@ -503,18 +503,18 @@ test("Reference in the slash menu opens the reference menu and Escape leaves nei
 }) => {
   await setDoc(page, emptyParagraph);
   await editor(page).locator("p").first().click();
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByPlaceholder("Search")).toBeFocused();
   await page.getByPlaceholder("Search").fill("ref");
   await expect(page.getByRole("menuitem", { name: "Reference", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitem", { name: /Theorem 9\.9/ })).toBeVisible();
-  expect(JSON.stringify(await readDoc(page))).not.toContain('"text":"/"');
+  expect(JSON.stringify(await readDoc(page))).not.toContain('"text":"\\\\"');
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   const closed = JSON.stringify(await readDoc(page));
-  expect(closed).not.toContain('"text":"/"');
+  expect(closed).not.toContain('"text":"\\\\"');
   expect(closed).not.toContain("statementRef");
 });
 

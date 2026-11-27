@@ -1,5 +1,5 @@
 /**
- * The slash and the at sign that open a menu.
+ * The backslash and the at sign that open a menu.
  * The mark is the character just before the caret, anywhere in a text block,
  * and the range is that character alone. The text after the caret stays.
  * An inline atom occupies a position and adds nothing to the block's text,
@@ -30,7 +30,7 @@ export function typedChange(tr: Transaction): boolean {
 }
 
 export function slashRange(state: EditorState): { from: number; to: number } | null {
-  const found = markBeforeCaret(state, "/");
+  const found = markBeforeCaret(state, "\\");
   if (!found) return null;
   return { from: found.from, to: found.to };
 }

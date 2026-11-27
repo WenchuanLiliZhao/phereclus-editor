@@ -58,35 +58,53 @@ function childAtY(view: EditorView, parentPos: number | null, y: number): Child 
   return containing ?? nearest;
 }
 
-/** The block child of the parent whose box holds `y`, heads included. Null as the parent is the document. */
-function blockHolding(view: EditorView, parentPos: number | null, y: number): Child | null {
+/** The block children of `parentPos` whose boxes hold the point. Null as the parent is the document. */
+function contained(view: EditorView, parentPos: number | null, x: number, y: number): Child[] {
   const parent = parentPos == null ? view.state.doc : view.state.doc.nodeAt(parentPos);
-  if (!parent) return null;
+  if (!parent) return [];
+  const hits: Child[] = [];
   let pos = parentPos == null ? 0 : parentPos + 1;
   for (let index = 0; index < parent.childCount; index += 1) {
     const node = parent.child(index);
     if (node.isBlock) {
       const box = blockBox(view, pos);
-      if (box && y >= box.top && y <= box.bottom) return { pos, node };
+      if (box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) hits.push({ pos, node });
     }
     pos += node.nodeSize;
   }
-  return null;
+  return hits;
+}
+
+/** The smallest box, so a head that floats into a line is preferred to the paragraph behind it. */
+function tighter(view: EditorView, hits: readonly Child[]): Child {
+  let best = hits[0]!;
+  let area = Number.POSITIVE_INFINITY;
+  for (const hit of hits) {
+    const box = blockBox(view, hit.pos);
+    const next = box ? box.width * box.height : Number.POSITIVE_INFINITY;
+    if (next < area) {
+      area = next;
+      best = hit;
+    }
+  }
+  return best;
 }
 
 /**
  * Whether the point falls in the text of a block.
  * A point beside a block, in the indent of a list, between two blocks, or
  * outside the writing is not text, and a press there starts the box.
+ * A head that floats into the first line shares that line with the paragraph.
+ * The smaller box is the one the point belongs to, so the words beside the head stay text.
  */
 export function inText(view: EditorView, x: number, y: number): boolean {
   // Null is the document. A block position cannot name it: the first block also starts at 0.
   let parentPos: number | null = null;
   for (let depth = 0; depth < 32; depth += 1) {
-    const child = blockHolding(view, parentPos, y);
-    if (!child || (parentPos != null && child.pos <= parentPos)) return false;
-    const box = blockBox(view, child.pos);
-    if (!box || x < box.left || x > box.right) return false;
+    const hits = contained(view, parentPos, x, y);
+    if (hits.length === 0) return false;
+    const child = tighter(view, hits);
+    if (parentPos != null && child.pos <= parentPos) return false;
     if (!child.node.content.firstChild?.isBlock) return true;
     parentPos = child.pos;
   }

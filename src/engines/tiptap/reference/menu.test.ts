@@ -117,7 +117,7 @@ describe("reference insertion", () => {
   test("one undo restores a slash that the reference replaced", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     editor.commands.setTextSelection(1);
-    editor.view.dispatch(editor.state.tr.insertText("/"));
+    editor.view.dispatch(editor.state.tr.insertText("\\"));
     const range = slashRange(editor.state);
     expect(range).not.toBeNull();
     editor.view.dispatch(slashDeletion(editor.state, range!));
@@ -127,7 +127,7 @@ describe("reference insertion", () => {
     editor.view.dispatch(tr!);
     expect(JSON.stringify(editor.getJSON())).toContain('"type":"statementRef"');
     editor.commands.undo();
-    expect(editor.state.doc.textContent).toBe("/");
+    expect(editor.state.doc.textContent).toBe("\\");
     editor.commands.undo();
     expect(editor.state.doc.textContent).toBe("");
     editor.destroy();
@@ -247,7 +247,7 @@ describe("page insertion", () => {
   test("one undo restores a slash that the page reference replaced", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     editor.commands.setTextSelection(1);
-    editor.view.dispatch(editor.state.tr.insertText("/"));
+    editor.view.dispatch(editor.state.tr.insertText("\\"));
     const range = slashRange(editor.state);
     expect(range).not.toBeNull();
     editor.view.dispatch(slashDeletion(editor.state, range!));
@@ -257,7 +257,7 @@ describe("page insertion", () => {
     editor.view.dispatch(tr!);
     expect(JSON.stringify(editor.getJSON())).toContain('"type":"pageRef"');
     editor.commands.undo();
-    expect(editor.state.doc.textContent).toBe("/");
+    expect(editor.state.doc.textContent).toBe("\\");
     editor.commands.undo();
     expect(editor.state.doc.textContent).toBe("");
     editor.destroy();

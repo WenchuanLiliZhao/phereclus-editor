@@ -20,7 +20,7 @@ describe("insert a figure", () => {
   test("a slash becomes a selected circle", () => {
     const { editor, element } = editorWith({
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "/" }] }],
+      content: [{ type: "paragraph", content: [{ type: "text", text: "\\" }] }],
     });
     editor.commands.setTextSelection(2);
     const range = slashRange(editor.state);

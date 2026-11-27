@@ -79,7 +79,7 @@ describe("environments", () => {
   });
 
   test("a qed mark replaces the slash, and a head refuses it", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "End/" }] }] });
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "End\\" }] }] });
     editor.commands.setTextSelection(5);
     expect(insertQed(editor, "end", { from: 4, to: 5 })).toBe(true);
     const mark = editor.state.doc.firstChild?.lastChild;
@@ -89,7 +89,7 @@ describe("environments", () => {
     editor.destroy();
 
     const head = editorWith(
-      proofDoc({ type: "environmentHead", content: [{ type: "text", text: "/" }] }),
+      proofDoc({ type: "environmentHead", content: [{ type: "text", text: "\\" }] }),
     );
     let from = -1;
     head.state.doc.descendants((node, pos) => {

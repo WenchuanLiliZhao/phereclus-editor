@@ -145,8 +145,8 @@ describe("tableAllowed", () => {
 
 describe("insertTable", () => {
   test("replaces a slash with three columns and a header row, and leaves the caret in the first cell", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Before /" }] }] });
-    caretAtText(editor, "Before /");
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Before \\" }] }] });
+    caretAtText(editor, "Before \\");
     tableRow(editor).onSelect?.();
     const table = storedJSON(editor).content?.find((node) => node.type === "table");
     expect(table?.content).toHaveLength(3);
@@ -159,7 +159,7 @@ describe("insertTable", () => {
     expect(storedJSON(editor).content?.find((node) => node.type === "table")?.content?.[0]?.content?.[0]?.attrs).toBeUndefined();
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
     expect(editor.state.selection.$from.node(-1).type.name).toBe("tableHeader");
-    expect(editor.state.doc.textContent).not.toContain("/");
+    expect(editor.state.doc.textContent).not.toContain("\\");
     const headers = editor.view.dom.querySelectorAll("th");
     expect(headers.length).toBeGreaterThan(0);
     expect(headers[0]?.getAttribute("scope")).toBe("col");
@@ -169,8 +169,8 @@ describe("insertTable", () => {
 
 describe("table keys", () => {
   test("Tab in the last cell appends a row, and Shift-Tab in the first cell does not", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "/" }] }] });
-    caretAtText(editor, "/");
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "\\" }] }] });
+    caretAtText(editor, "\\");
     tableRow(editor).onSelect?.();
     expect(editor.commands.keyboardShortcut("Shift-Tab")).toBe(true);
     expect(editor.getJSON().content?.find((node) => node.type === "table")?.content).toHaveLength(3);
@@ -277,8 +277,8 @@ describe("table commands", () => {
   });
 
   test("delete acts on the rows and the columns of the selection, and never empties the table", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "/" }] }] });
-    caretAtText(editor, "/");
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "\\" }] }] });
+    caretAtText(editor, "\\");
     tableRow(editor).onSelect?.();
     const cells = cellPositions(editor.state.doc);
     const middle = cells[4];

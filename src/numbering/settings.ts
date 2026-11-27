@@ -150,15 +150,20 @@ export type StatementKind = (typeof statementKinds)[number];
 /**
  * How one statement takes its number.
  * `book` keeps one register through the book, and the number has no prefix.
- * `page` keeps a register on the host, and the number begins with the host's
- * number. The host is the page when that page has a number. A page deeper
- * than the numbered levels takes the nearest numbered ancestor. A page in
+ * `page` keeps a register on the host. The number begins with the host's
+ * number, and a level of the structure below the host is zero. The host is
+ * the page when that page has a number. A page deeper than the numbered
+ * levels takes the nearest numbered ancestor, which already stands at the
+ * last level, so no zero is added and the register continues. A page in
  * `unnumbered`, or one with an ancestor in `unnumbered`, and a page of the
  * front or back matter, share one register and have no prefix.
  * `share` uses another statement's register, and so its prefix as well.
- * `sub` continues under the previous statement that is not itself a sub.
- * The parts are that statement's number, then 1, 2, 3, until a statement
- * that is not a sub appears.
+ * `sub` continues under the previous statement that is numbered within a
+ * page and is not itself a sub. The parts are that statement's number, then
+ * 1, 2, 3, until a statement that is not a sub appears. A statement numbered
+ * through the book ends that run and is not a parent. Before any parent, and
+ * after such a statement, the parent is the host's number, with a zero for
+ * each level below the host, followed by 0.
  */
 export type StatementCounter =
   | { readonly relation: "book" }

@@ -90,6 +90,37 @@ test("a typed heading marker becomes a heading", async ({ page }) => {
   expect(JSON.stringify(doc)).toContain('"type":"heading"');
 });
 
+test("dragging beside a statement head selects the words of that line", async ({ page }) => {
+  await setDoc(page, {
+    type: "doc",
+    content: [
+      {
+        type: "statement",
+        attrs: { kind: "axiom", id: "ax" },
+        content: [
+          { type: "statementName", content: [{ type: "text", text: "Schema" }] },
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Let phi be a formula whose variables are among the first." }],
+          },
+        ],
+      },
+      { type: "paragraph" },
+    ],
+  });
+  const name = await page.locator("[data-statement-name]").boundingBox();
+  if (!name) throw new Error("missing name");
+  const y = name.y + name.height / 2;
+  const start = name.x + name.width + 16;
+  await page.mouse.move(start, y);
+  await page.mouse.down();
+  await page.mouse.move(start + 90, y, { steps: 8 });
+  await page.mouse.up();
+  const selected = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+  expect(selected.length).toBeGreaterThan(2);
+  await expect(page.locator(".block-selected")).toHaveCount(0);
+});
+
 test("dragging a text selection across paragraphs stays a text selection", async ({ page }) => {
   await setDoc(page, alphaBeta);
   const paragraphs = page.getByTestId("tiptap-editor").locator("p");
@@ -243,34 +274,34 @@ test("the slash menu filters, chooses a formula, and Escape leaves the slash", a
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();
   const before = await page.getByTestId("tiptap-editor").evaluate((element) => element.getBoundingClientRect().height);
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByRole("menu")).toBeVisible();
   const after = await page.getByTestId("tiptap-editor").evaluate((element) => element.getBoundingClientRect().height);
   expect(Math.abs(after - before)).toBeLessThan(1);
   await expect(page.getByPlaceholder("Search")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  expect(await docText(page)).toContain('"text":"/"');
+  expect(await docText(page)).toContain('"text":"\\\\"');
 
   await page.keyboard.press("Backspace");
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByPlaceholder("Search")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
-  expect(await docText(page)).toContain('"text":"/"');
+  expect(await docText(page)).toContain('"text":"\\\\"');
   await page.getByPlaceholder("Search").fill("block");
   await expect(page.getByRole("menuitem")).toHaveCount(1);
   await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("math-source")).toBeFocused();
   await expect.poll(() => docText(page)).toContain('"type":"blockMath"');
-  expect(await docText(page)).not.toContain('"text":"/"');
+  expect(await docText(page)).not.toContain('"text":"\\\\"');
 });
 
 test("the slash menu inserts a quotation in the roman of the reading", async ({ page }) => {
   await setDoc(page, emptyParagraph);
   await firstParagraph(page).click();
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByPlaceholder("Search")).toBeFocused();
   await page.getByPlaceholder("Search").fill("quotation");
   await expect(page.getByRole("menuitem")).toHaveCount(1);
@@ -280,7 +311,7 @@ test("the slash menu inserts a quotation in the roman of the reading", async ({ 
   await page.keyboard.type("Quoted");
   await expect.poll(() => docText(page)).toContain('"type":"blockquote"');
   const stored = await docText(page);
-  expect(stored).not.toContain('"text":"/"');
+  expect(stored).not.toContain('"text":"\\\\"');
   expect(stored).toContain('"text":"Quoted"');
 
   const quote = page.locator(".ProseMirror blockquote");

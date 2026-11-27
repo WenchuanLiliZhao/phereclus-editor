@@ -9,6 +9,7 @@ import {
   numberStatements,
   parseStatementNumbering,
   styleOf,
+  withScheme,
   type ExtraStatementCounter,
   type NumberingSettings,
   type NumberNode,
@@ -81,7 +82,7 @@ describe("numberStatements", () => {
       "Lemma 1.2.2",
       "Definition 1.2.3",
       "Axiom 1",
-      "Theorem 2.1",
+      "Theorem 2.0.1",
       "Axiom 2",
     ]);
   });
@@ -149,7 +150,7 @@ describe("numberStatements", () => {
     ]);
   });
 
-  test("a sub continues the previous statement that is not a sub", () => {
+  test("a sub continues a statement numbered within a page, and not one numbered through the book", () => {
     const statements = settings({ lemma: { relation: "sub" } });
     const occurrences = [
       occurrence("t1", "theorem", "s2"),
@@ -163,11 +164,84 @@ describe("numberStatements", () => {
     expect(spell(occurrences, statements, numbered())).toEqual([
       "Theorem 1.2.1",
       "Axiom 1",
-      "Lemma 1.1",
-      "Lemma 1.2",
+      "Lemma 1.2.0.1",
+      "Lemma 1.2.0.2",
       "Theorem 1.2.2",
       "Lemma 1.2.2.1",
       "Lemma 1.2.2.2",
+    ]);
+  });
+
+  test("a level the page has not opened is zero, in a book, a book with parts, and an article", () => {
+    const roman = numbered({
+      main: [
+        { format: "Roman", shownBelow: true, restarts: false },
+        { format: "arabic", shownBelow: true, restarts: true },
+      ],
+    });
+    expect(
+      spell(
+        [occurrence("t", "theorem", "ch1"), occurrence("t2", "theorem", "ch1"), occurrence("a", "axiom", "s1"), occurrence("n", "note", "s1")],
+        defaultStatementNumbering(),
+        roman,
+      ),
+    ).toEqual(["Theorem I.0.1", "Theorem I.0.2", "Axiom 1", "Note I.1.0.1"]);
+
+    const partsTree: readonly NumberNode[] = [
+      { id: "P1", children: [{ id: "C1", children: [{ id: "S1", children: [] }] }] },
+      { id: "P2", children: [] },
+    ];
+    const partsChains: Record<string, readonly string[]> = {
+      P1: ["P1"],
+      C1: ["P1", "C1"],
+      S1: ["P1", "C1", "S1"],
+      P2: ["P2"],
+    };
+    const parts = { ...withScheme(defaultNumbering(), "parts"), enabled: true, mainFrom: "P1" };
+    const partsItems = [
+      { id: "on-part", kind: "theorem", pageId: "P1" },
+      { id: "on-chapter", kind: "theorem", pageId: "C1" },
+      { id: "on-section", kind: "theorem", pageId: "S1" },
+      { id: "axiom", kind: "axiom", pageId: "S1" },
+      { id: "note", kind: "note", pageId: "S1" },
+    ];
+    const partsNumbers = numberStatements(
+      partsItems.map((item) => ({ ...item, chain: partsChains[item.pageId] ?? [item.pageId] })),
+      partsTree,
+      defaultStatementNumbering(),
+      parts,
+    );
+    expect(partsItems.map((item) => mathematics.formatStatementNumber(partsNumbers.get(item.id) ?? { kind: item.kind, parts: [] }))).toEqual([
+      "I.0.0.1",
+      "1.0.1",
+      "1.1.1",
+      "1",
+      "1.1.0.1",
+    ]);
+
+    const articleTree: readonly NumberNode[] = [
+      { id: "S1", children: [{ id: "D1", children: [] }] },
+      { id: "S2", children: [] },
+    ];
+    const article = { ...withScheme(defaultNumbering(), "article"), enabled: true, mainFrom: "S1" };
+    const articleItems = [
+      { id: "section", kind: "theorem", pageId: "S1" },
+      { id: "deeper", kind: "theorem", pageId: "D1" },
+      { id: "axiom", kind: "axiom", pageId: "S2" },
+      { id: "note", kind: "note", pageId: "S2" },
+    ];
+    const articleChains: Record<string, readonly string[]> = { S1: ["S1"], D1: ["S1", "D1"], S2: ["S2"] };
+    const articleNumbers = numberStatements(
+      articleItems.map((item) => ({ ...item, chain: articleChains[item.pageId] ?? [item.pageId] })),
+      articleTree,
+      defaultStatementNumbering(),
+      article,
+    );
+    expect(articleItems.map((item) => mathematics.formatStatementNumber(articleNumbers.get(item.id) ?? { kind: item.kind, parts: [] }))).toEqual([
+      "1.1",
+      "1.2",
+      "1",
+      "2.0.1",
     ]);
   });
 

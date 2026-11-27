@@ -303,7 +303,7 @@ test.describe("comments in the column", () => {
     await show(page, noted, 1);
     await page.locator(".ProseMirror p").first().click();
     await page.keyboard.press("End");
-    await page.keyboard.type("/");
+    await page.keyboard.type("\\");
     await expect(page.getByRole("menu")).toBeVisible();
     await page.getByPlaceholder("Search").fill("Add Comment");
     await page.keyboard.press("ArrowDown");
@@ -315,7 +315,7 @@ test.describe("comments in the column", () => {
     await page.keyboard.press("Escape");
     await expect.poll(() => docText(page)).toContain("Second.");
     await expect.poll(() => docText(page)).toContain("A note on the paragraph.");
-    expect(await docText(page)).not.toContain('"text":"/"');
+    expect(await docText(page)).not.toContain('"text":"\\\\"');
   });
 
   test("Alt-Command-M adds a comment", async ({ page }) => {
@@ -452,7 +452,7 @@ test.describe("footnotes in the column", () => {
     await settle(page);
     await page.locator(".ProseMirror p").first().click();
     await page.keyboard.press("End");
-    await page.keyboard.type("/");
+    await page.keyboard.type("\\");
     await expect(page.getByRole("menu")).toBeVisible();
     await page.getByPlaceholder("Search").fill("Footnote");
     await page.keyboard.press("ArrowDown");

@@ -158,7 +158,7 @@ describe("quotationAllowed", () => {
 
 describe("insertBlockquote", () => {
   test("replaces a slash and leaves the caret in the quotation", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Before /" }] }] });
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Before \\" }] }] });
     caretIn(editor, "paragraph");
     quotationRow(editor).onSelect?.();
     /* The editor keeps an empty paragraph after a block that ends the page. */
@@ -167,12 +167,12 @@ describe("insertBlockquote", () => {
     expect(editor.getJSON().content?.[2]?.content).toBeUndefined();
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
     expect(editor.state.selection.$from.node(-1).type.name).toBe("blockquote");
-    expect(editor.state.doc.textContent).not.toContain("/");
+    expect(editor.state.doc.textContent).not.toContain("\\");
     editor.destroy();
   });
 
   test("replaces an empty slash with the quotation", () => {
-    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "/" }] }] });
+    const editor = editorWith({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "\\" }] }] });
     caretIn(editor, "paragraph");
     expect(insertBlockquote(editor, { from: 1, to: 2 })).not.toBeNull();
     expect(editor.getJSON().content?.map((node) => node.type)).toEqual(["blockquote", "paragraph"]);
@@ -190,21 +190,21 @@ describe("insertBlockquote", () => {
           attrs: { kind: "theorem", id: "t" },
           content: [
             { type: "statementName" },
-            { type: "paragraph", content: [{ type: "text", text: "Let /" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Let \\" }] },
             {
               type: "bulletList",
-              content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item /" }] }] }],
+              content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item \\" }] }] }],
             },
           ],
         },
       ],
     });
-    caretAtText(editor, "Let /");
+    caretAtText(editor, "Let \\");
     expect(insertBlockquote(editor, { from: editor.state.selection.from - 1, to: editor.state.selection.from })).not.toBeNull();
     const statement = editor.getJSON().content?.[0];
     expect(statement?.content?.map((node) => node.type)).toEqual(["statementName", "paragraph", "blockquote", "bulletList"]);
 
-    caretAtText(editor, "Item /");
+    caretAtText(editor, "Item \\");
     expect(insertBlockquote(editor, { from: editor.state.selection.from - 1, to: editor.state.selection.from })).not.toBeNull();
     const listItem = editor.getJSON().content?.[0]?.content?.find((node) => node.type === "bulletList")?.content?.[0];
     expect(listItem?.content?.map((node) => node.type)).toEqual(["paragraph", "blockquote"]);
@@ -219,7 +219,7 @@ describe("insertBlockquote", () => {
           type: "statement",
           attrs: { kind: "theorem", id: "t" },
           content: [
-            { type: "statementName", content: [{ type: "text", text: "Name /" }] },
+            { type: "statementName", content: [{ type: "text", text: "Name \\" }] },
             { type: "paragraph" },
           ],
         },

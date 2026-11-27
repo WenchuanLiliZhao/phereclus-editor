@@ -305,10 +305,10 @@ describe("insertStatement", () => {
     editor.destroy();
   });
 
-  test("deletes a slash and leaves the text that preceded it", () => {
+  test("deletes a backslash and leaves the text that preceded it", () => {
     const editor = editorWith({
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "See /" }] }],
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See \\" }] }],
     });
     editor.commands.setTextSelection(6);
     const pos = insertStatement(editor, "definition", { from: 5, to: 6 });

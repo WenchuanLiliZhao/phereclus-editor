@@ -464,7 +464,7 @@ export function parseStatementNumbering(value: unknown): StatementNumbering | nu
  * Statement numbering for a folder that does not store one. Each call returns a new object.
  * Theorem begins with the page number. Definition, notation, proposition, corollary, lemma,
  * problem, and postulation share its register. Axiom and solution run through the book.
- * Example, note, and remark continue under the previous statement.
+ * Example, note, and remark continue under the previous statement that is numbered within a page.
  */
 export function defaultStatementNumbering(): StatementNumbering {
   const share = (): StatementCounter => ({ relation: "share", with: "theorem" });
@@ -485,23 +485,44 @@ export function defaultStatementNumbering(): StatementNumbering {
   };
 }
 
-/** The page's number as its parts are shown. A page without a number has none. */
-function pagePrefix(page: PageNumber | null): { values: number[]; formats: NumeralFormat[] } {
+type Lead = { values: number[]; formats: NumeralFormat[] };
+
+/**
+ * The prefix a statement within `page` prints.
+ * The shown parts of the page come first. Each level of `rules` below the page is a zero.
+ * That zero is the counter TeX prints for a level the cursor has not stepped, as section \(0\) at the head of a chapter.
+ * A page with no number has an empty prefix. A page already at the last level gains no zero.
+ */
+function structuralLead(page: PageNumber | null, rules: readonly LevelRule[]): Lead {
   if (page === null) return { values: [], formats: [] };
-  const shown = page.parts.filter((part) => part.shown);
-  return { values: shown.map((part) => part.value), formats: shown.map((part) => part.format) };
+  const values: number[] = [];
+  const formats: NumeralFormat[] = [];
+  for (const part of page.parts) {
+    if (!part.shown) continue;
+    values.push(part.value);
+    formats.push(part.format);
+  }
+  const own = page.parts[page.parts.length - 1];
+  if (own === undefined) return { values, formats };
+  for (let depth = own.depth + 1; depth < rules.length; depth += 1) {
+    const rule = rules[depth];
+    if (rule === undefined) break;
+    values.push(0);
+    formats.push(rule.format);
+  }
+  return { values, formats };
 }
 
 type StatementHost = {
   key: string;
-  lead: { values: number[]; formats: NumeralFormat[] };
+  page: PageNumber | null;
 };
 
 /**
  * The host of a page-relation statement.
  * The walk starts at the end of `chain`, which is the page, and moves toward the root.
  * An id in `unnumbered` is the shared register, with no prefix.
- * Otherwise the first id whose page number is present is the host. The prefix is that page's number, and the register key is that id.
+ * Otherwise the first id whose page number is present is the host. The register key is that id.
  * When no id has a number, the shared register is used and there is no prefix.
  * A page that is merely deeper than the numbered levels therefore keeps the nearest numbered ancestor.
  * A page that is unnumbered, or that has an unnumbered ancestor, keeps the shared register instead.
@@ -514,11 +535,18 @@ function hostOf(
   for (let index = chain.length - 1; index >= 0; index -= 1) {
     const id = chain[index];
     if (id === undefined) continue;
-    if (unnumbered.has(id)) return { key: unnumberedKey, lead: pagePrefix(null) };
+    if (unnumbered.has(id)) return { key: unnumberedKey, page: null };
     const page = pages.get(id) ?? null;
-    if (page !== null) return { key: id, lead: pagePrefix(page) };
+    if (page !== null) return { key: id, page };
   }
-  return { key: unnumberedKey, lead: pagePrefix(null) };
+  return { key: unnumberedKey, page: null };
+}
+
+/** The structural prefix of `host`. Levels below the host are zero. A host without a number has none. */
+function leadOf(host: StatementHost, numbering: NumberingSettings | null): Lead {
+  if (host.page === null || numbering === null) return { values: [], formats: [] };
+  const rules = host.page.range === "appendix" ? numbering.appendix : numbering.main;
+  return structuralLead(host.page, rules);
 }
 
 /**
@@ -528,14 +556,16 @@ function hostOf(
  * A statement on a page takes its host from `chain`, which lists the ancestor
  * ids and then the page id. The walk starts at the page. An id in `unnumbered`
  * selects the shared register and no prefix. Otherwise the first id with a
- * page number is the host: that number is the prefix, and the register key is
- * that id. When no id has a number, the shared register is used and there is
- * no prefix. A page that is only deeper than the rules therefore keeps a
- * numbered ancestor. An unnumbered ancestor does not.
+ * page number is the host, and the register key is that id. The prefix is the
+ * host's number, and each level of the structure below the host is zero. When
+ * no id has a number, the shared register is used and there is no prefix. A
+ * page that is only deeper than the rules therefore keeps a numbered ancestor,
+ * already at the last level, and adds no zero. An unnumbered ancestor does not.
  * A sub does not step a register. It continues under the previous statement
- * that is not a sub, as that number and then 1, 2, 3, until a statement that is
- * not a sub appears. Before any such statement, the parent is the host's
- * number followed by 0.
+ * that is numbered within a page, as that number and then 1, 2, 3, until a
+ * statement that is not a sub appears. A statement through the book ends that
+ * run and is not a parent. Before any parent, and after such a statement, the
+ * parent is the host's prefix followed by 0.
  * When numbering is absent or disabled, a page relation has no prefix and uses
  * the shared register.
  * A repeated id keeps the later number.
@@ -560,12 +590,13 @@ export function numberStatements(
     const owner = resolveOwner(occurrence.kind, settings, extras);
     const relation = counterOf(settings, owner, extras).relation;
     const host =
-      pages === null
-        ? { key: unnumberedKey, lead: pagePrefix(null) }
+      pages === null || active === null
+        ? { key: unnumberedKey, page: null }
         : hostOf(occurrence.chain, pages, unnumbered);
+    const lead = leadOf(host, active);
     if (relation === "sub") {
       subCount += 1;
-      const base = previous ?? { parts: [...host.lead.values, 0], formats: [...host.lead.formats, "arabic"] };
+      const base = previous ?? { parts: [...lead.values, 0], formats: [...lead.formats, "arabic"] };
       numbers.set(occurrence.id, {
         kind: occurrence.kind,
         parts: [...base.parts, subCount],
@@ -575,14 +606,14 @@ export function numberStatements(
       continue;
     }
 
-    const lead = relation === "book" ? pagePrefix(null) : host.lead;
+    const prefix = relation === "book" ? { values: [], formats: [] } : lead;
     const key = relation === "book" ? "" : host.key;
     const register = `${owner}\0${key}`;
     const value = (registers.get(register) ?? 0) + 1;
     registers.set(register, value);
-    const parts = [...lead.values, value];
-    const formats: NumeralFormat[] = [...lead.formats, "arabic"];
-    previous = { parts, formats };
+    const parts = [...prefix.values, value];
+    const formats: NumeralFormat[] = [...prefix.formats, "arabic"];
+    previous = relation === "book" ? null : { parts, formats };
     subCount = 0;
     numbers.set(occurrence.id, { kind: occurrence.kind, parts, formats, join });
   }

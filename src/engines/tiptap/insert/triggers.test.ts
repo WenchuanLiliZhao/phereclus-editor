@@ -1,5 +1,5 @@
 /**
- * The slash and the at sign that open a menu.
+ * The backslash and the at sign that open a menu.
  */
 
 import { TextSelection } from "@tiptap/pm/state";
@@ -9,10 +9,10 @@ import { atRange, slashRange, typedChange } from "./triggers.ts";
 import { editorWith } from "../math/testing.ts";
 
 describe("menu marks", () => {
-  test("a slash at the end of a paragraph is a menu range", () => {
+  test("a backslash at the end of a paragraph is a menu range", () => {
     const editor = editorWith({
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "See /" }] }],
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See \\" }] }],
     });
     editor.commands.setTextSelection(6);
     expect(slashRange(editor.state)).toEqual({ from: 5, to: 6 });
@@ -86,7 +86,7 @@ describe("menu marks", () => {
     named.destroy();
   });
 
-  test("an at sign after a formula is not a menu range, and a slash after a formula is only the slash", () => {
+  test("an at sign after a formula is not a menu range, and a backslash after a formula is only the backslash", () => {
     const at = editorWith({
       type: "doc",
       content: [
@@ -109,7 +109,7 @@ describe("menu marks", () => {
       content: [
         {
           type: "paragraph",
-          content: [{ type: "inlineMath", attrs: { latex: "x" } }, { type: "text", text: "/" }],
+          content: [{ type: "inlineMath", attrs: { latex: "x" } }, { type: "text", text: "\\" }],
         },
       ],
     });
@@ -128,7 +128,7 @@ describe("menu marks", () => {
       if (node.type.name === "inlineMath") names.push(node.type.name);
     });
     expect(names).toEqual(["inlineMath"]);
-    expect(slash.state.doc.textContent).not.toContain("/");
+    expect(slash.state.doc.textContent).not.toContain("\\");
     slash.destroy();
   });
 
@@ -145,7 +145,7 @@ describe("menu marks", () => {
 
     const slash = editorWith({
       type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text: "See/ below" }] }],
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See\\ below" }] }],
     });
     slash.commands.setTextSelection(5);
     const range = slashRange(slash.state);
@@ -191,7 +191,7 @@ describe("menu marks", () => {
     expect(kept).toEqual(["qed"]);
     at.destroy();
 
-    const slash = proof("By induction /");
+    const slash = proof("By induction \\");
     const slashEnd = caretBeforeQed(slash);
     expect(slashRange(slash.state)).toEqual({ from: slashEnd - 1, to: slashEnd });
     slash.destroy();

@@ -143,7 +143,7 @@ async function chooseSlash(page: Page, label: string) {
 async function insertTheorem(page: Page) {
   await setDoc(page, emptyParagraph);
   await editor(page).locator("p").first().click();
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await chooseSlash(page, "Theorem");
   await expect(page.locator("[data-statement-name]")).toBeVisible();
   await expect.poll(() => caretPlace(page)).toBe("name");
@@ -220,7 +220,7 @@ test("a statement name takes an inline formula and refuses a block formula", asy
   expect(JSON.stringify(named.content?.slice(1) ?? [])).not.toContain("inlineMath");
   expect(JSON.stringify(named)).not.toContain("blockMath");
 
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Inline math" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Block math" })).toHaveCount(0);
@@ -243,7 +243,7 @@ test("the statement body offers block math and does not hold a heading", async (
   await insertTheorem(page);
   await page.keyboard.press("Enter");
   await expect.poll(() => caretPlace(page)).toBe("statement");
-  await page.keyboard.type("/");
+  await page.keyboard.type("\\");
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Block math" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Itemize" })).toBeVisible();
