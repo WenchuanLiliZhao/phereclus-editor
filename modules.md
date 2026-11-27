@@ -76,5 +76,3 @@ A module imports from a module that does not know it.
 - The schema check imports the engine. The engine imports the blocks. A block does not import the engine.
 - The shell imports the workspace. The workspace does not import the shell or the window.
 - The lab imports the document and the engine. Those two do not import the lab.
-
-`doc/` records work this stage leaves for later. It is not a module of the program.
