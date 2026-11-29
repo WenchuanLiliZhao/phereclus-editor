@@ -1,13 +1,15 @@
 /**
  * An unnumbered environment, in the shape of a TeX environment such as proof.
  * The stored node is the kind. The head is the first child. An empty head
- * shows the kind's word. Text in the head replaces that word.
+ * shows the kind's word. Text in the head replaces that word. A proof draws
+ * an open square at its end. The square is not stored.
  */
 
 import { mergeAttributes, Node } from "@tiptap/core";
 import { statementBody } from "../statement/index.ts";
 import { environmentHeadPlugin } from "./head.ts";
 import { environmentKeys } from "./keys.ts";
+import { qedPlugin } from "./qed.ts";
 import "./environment.scss";
 
 const body = statementBody.join(" | ");
@@ -36,6 +38,8 @@ const Environment = Node.create({
   content: `environmentHead (${body})+`,
   defining: true,
   isolating: true,
+  // The head takes the caret, so the start of the environment is no gap.
+  allowGapCursor: false,
 
   addExtensions() {
     return [EnvironmentHead, environmentKeys];
@@ -60,7 +64,7 @@ const Environment = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [environmentHeadPlugin()];
+    return [environmentHeadPlugin(), qedPlugin()];
   },
 });
 

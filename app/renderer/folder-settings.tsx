@@ -7,7 +7,7 @@ import type { JSX } from "react";
 import { Braces, List, Pilcrow, TextQuote } from "lucide-react";
 import type { StatementNumbering } from "../../src/numbering/index.ts";
 import type { NotebookNotation } from "../../src/notation/notation.ts";
-import { EnvironmentSettings, MarkSettings } from "./settings-environments.tsx";
+import { EnvironmentSettings } from "./settings-environments.tsx";
 import { ListSettings, ReferenceSettings } from "./settings-lists.tsx";
 import { MacroSettings } from "./settings-macros.tsx";
 import { SettingsPages } from "./settings-nav.tsx";
@@ -60,7 +60,6 @@ export function FolderSettings({
           content: (
             <>
               <EnvironmentSettings notation={notation} onNotation={onNotation} />
-              <MarkSettings />
             </>
           ),
         },

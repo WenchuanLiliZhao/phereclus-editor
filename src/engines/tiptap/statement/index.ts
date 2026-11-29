@@ -12,6 +12,7 @@ import { drawStatementId } from "../../../blocks/statement/id.ts";
 import { statementBody } from "../../../blocks/statement/index.ts";
 import { aliasesOf, type NameRun } from "../../../blocks/statement/targets.ts";
 import type { DocNode } from "../../../document/node.ts";
+import { dropQedMarks } from "../environment/index.ts";
 import { placeBlock } from "../shared/place.ts";
 
 export type { NameRun, StatementTarget, StatementTargets } from "../../../blocks/statement/targets.ts";
@@ -121,26 +122,32 @@ function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind
 }
 
 /**
- * The selection a document should open on, when the opening caret stands in an empty name.
- * That caret draws the name prompt. The name was not being edited, so the caret moves into the body.
- * A name that holds text is left as it is, and so is a caret that is already in the body.
+ * The selection a document should open on, when the opening caret stands in a title.
+ * The title is set from the menu, so the caret moves into the body.
+ * A caret that is already in the body is left as it is.
  */
 export function openedSelection(state: EditorState): TextSelection | null {
   const selection = state.selection;
   if (!selection.empty) return null;
   const at = selection.$from;
-  if (at.parent.type.name !== "statementName" || at.parent.content.size !== 0) return null;
-  const next = TextSelection.near(state.doc.resolve(at.after()), 1);
-  if (!(next instanceof TextSelection)) return null;
-  if (next.$from.parent.type.name === "statementName" || next.eq(selection)) return null;
+  const parent = at.parent.type.name;
+  if ((parent !== "statementName" && parent !== "environmentHead") || at.depth < 2) return null;
+  const container = at.node(-1);
+  const body = container.childCount > 1 ? container.child(1) : null;
+  if (!body?.isTextblock) return null;
+  const bodyPos = at.before(-1) + 1 + container.child(0).nodeSize + 1;
+  const next = TextSelection.create(state.doc, bodyPos);
+  if (next.eq(selection)) return null;
   return next;
 }
 
-/** Places the caret at the start of the name of the statement at `pos`. */
-function caretInName(tr: Transaction, pos: number): Transaction | null {
+/** Places the caret at the start of the first body block of the statement at `pos`. */
+function landInBody(tr: Transaction, pos: number): Transaction | null {
   const node = tr.doc.nodeAt(pos);
-  if (!node || node.type.name !== "statement" || node.firstChild?.type.name !== "statementName") return null;
-  return tr.setSelection(TextSelection.create(tr.doc, pos + 2));
+  const name = node?.firstChild;
+  const body = node && node.childCount > 1 ? node.child(1) : null;
+  if (!node || node.type.name !== "statement" || name?.type.name !== "statementName" || !body?.isTextblock) return null;
+  return tr.setSelection(TextSelection.create(tr.doc, pos + 1 + name.nodeSize + 1));
 }
 
 function statementTransaction(
@@ -156,7 +163,7 @@ function statementTransaction(
     insertAfter: (selection) => !(selection instanceof TextSelection),
     opens: false,
     continues: true,
-    land: caretInName,
+    land: landInBody,
   });
 }
 
@@ -164,7 +171,7 @@ function statementTransaction(
  * Inserts a statement and returns its position.
  * A slash range is deleted. An empty paragraph is replaced. Text before the
  * slash stays, and the statement stands after it. The caret is placed in the
- * empty name. The result is null when the schema refuses the node.
+ * body. The result is null when the schema refuses the node.
  */
 export function insertStatement(
   editor: Editor,
@@ -180,7 +187,7 @@ export function insertStatement(
   if (!tr) return null;
   editor.view.dispatch(tr);
   const at = editor.state.selection.$from;
-  if (at.parent.type.name !== "statementName") return null;
+  if (at.depth < 2 || at.node(-1).type.name !== "statement") return null;
   return at.before(-1);
 }
 
@@ -259,11 +266,13 @@ function upgradeStatement(node: DocNode): DocNode[] {
  * hold, and a nested statement, move to after the statement. An empty body
  * gains an empty paragraph. A non-empty aliases list is kept, and an empty
  * list is not stored. A comments list is kept when it has a string, and only
- * the string entries are kept. A document already in the current shape is unchanged.
+ * the string entries are kept. A stored qed mark is removed. A document already
+ * in the current shape is unchanged.
  */
 export function upgradeStatements(doc: DocNode): DocNode {
-  if (doc.type !== "doc") return doc;
-  const content = (doc.content ?? []).flatMap((child) => {
+  const source = dropQedMarks(doc);
+  if (source.type !== "doc") return source;
+  const content = (source.content ?? []).flatMap((child) => {
     if (child.type === "statement") return upgradeStatement(child);
     const part = extractStatements(child);
     const nodes: DocNode[] = [];
@@ -271,5 +280,5 @@ export function upgradeStatements(doc: DocNode): DocNode {
     nodes.push(...part.lifted);
     return nodes;
   });
-  return { ...doc, content };
+  return { ...source, content };
 }

@@ -127,12 +127,12 @@ describe("quotationAllowed", () => {
     }
 
     caretAtText(editor, "Name");
-    expect(quotationAllowed(editor.state)).toBe(false);
-    expect(labelsOf(editor)).not.toContain("Quotation");
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.parent.textContent).toBe("Body");
 
     caretAtText(editor, "Proof");
-    expect(quotationAllowed(editor.state)).toBe(false);
-    expect(labelsOf(editor)).not.toContain("Quotation");
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(editor.state.selection.$from.parent.textContent).toBe("Done");
 
     caretAtText(editor, "Caption");
     expect(quotationAllowed(editor.state)).toBe(false);
@@ -206,8 +206,8 @@ describe("insertBlockquote", () => {
 
     caretAtText(editor, "Item \\");
     expect(insertBlockquote(editor, { from: editor.state.selection.from - 1, to: editor.state.selection.from })).not.toBeNull();
-    const listItem = editor.getJSON().content?.[0]?.content?.find((node) => node.type === "bulletList")?.content?.[0];
-    expect(listItem?.content?.map((node) => node.type)).toEqual(["paragraph", "blockquote"]);
+    const bullet = editor.getJSON().content?.[0]?.content?.find((node) => node.type === "bulletList") as JSONContent | undefined;
+    expect(bullet?.content?.[0]?.content?.map((node) => node.type)).toEqual(["paragraph", "blockquote"]);
     editor.destroy();
   });
 
@@ -225,9 +225,12 @@ describe("insertBlockquote", () => {
         },
       ],
     });
-    caretIn(editor, "statementName");
+    let slash = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === "Name \\") slash = pos + node.text.length;
+    });
     const before = editor.getJSON();
-    expect(insertBlockquote(editor, { from: editor.state.selection.from - 1, to: editor.state.selection.from })).toBeNull();
+    expect(insertBlockquote(editor, { from: slash - 1, to: slash })).toBeNull();
     expect(editor.getJSON()).toEqual(before);
     editor.destroy();
   });

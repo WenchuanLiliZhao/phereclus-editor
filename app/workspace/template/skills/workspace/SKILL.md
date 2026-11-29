@@ -27,7 +27,7 @@ The editor owns `.agents/skills/phereclus/` and `.agents/rules/phereclus/`, and 
 
 ## Settings
 
-`settings.json` applies to every notebook. A missing file, a file that is not JSON, and a file that is not settings are the default, and the default is not written back. The preset marks `qed` and `qedstep` are not keys of this file. The page skill states the `qed` node.
+`settings.json` applies to every notebook. A missing file, a file that is not JSON, and a file that is not settings are the default, and the default is not written back.
 
 ```json
 {

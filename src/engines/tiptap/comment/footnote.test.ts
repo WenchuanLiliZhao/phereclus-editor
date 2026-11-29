@@ -7,7 +7,6 @@ import { Editor, type JSONContent } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "../../../document/node.ts";
-import { checkDoc } from "../../../document/check.ts";
 import { addFootnote, footnoteAllowed, footnoteNumbers, footnoteText, writeFootnote } from "./footnote.ts";
 import { collectNotes } from "./layout.ts";
 import { tiptapExtensions } from "../schema/index.ts";
@@ -87,7 +86,6 @@ describe("footnote node", () => {
     const notes = collectNotes(editor, null);
     expect(notes.filter((note) => note.kind === "footnote").map((note) => note.label)).toEqual(["1", "2"]);
     expect(notes.filter((note) => note.kind === "comment").map((note) => note.text)).toEqual(["Beside the block."]);
-    expect(checkDoc(page)).toBeNull();
     expect(JSON.stringify(storedJSON(editor))).toContain('"type":"footnote"');
     expect(footnoteText(editor.state.doc.nodeAt(first))).toBe("The first note.");
     release(editor, element);
@@ -111,12 +109,12 @@ describe("footnote node", () => {
     release(editor, element);
   });
 
-  test("a name and a code block cannot hold a footnote", () => {
+  test("a selection aimed at a name moves into the body, and a code block cannot hold a footnote", () => {
     const { editor, element } = mounted(page);
     const name = nodePos(editor, "statementName") + 1;
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, name)));
-    expect(footnoteAllowed(editor.state)).toBe(false);
-    expect(addFootnote(editor)).toBe(false);
+    expect(editor.state.selection.$from.parent.textContent).toBe("Body");
+    expect(footnoteAllowed(editor.state)).toBe(true);
     const code = nodePos(editor, "codeBlock") + 1;
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, code)));
     expect(footnoteAllowed(editor.state)).toBe(false);

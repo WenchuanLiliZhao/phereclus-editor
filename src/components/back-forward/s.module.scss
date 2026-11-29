@@ -13,9 +13,14 @@
 }
 
 .backForward > button {
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
   transition:
-    background-color var(--motion-ink) linear,
-    color var(--motion-ink) linear;
+    background-color 140ms linear,
+    color 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms, 0ms;
+  }
 }
 
 .backForward > button:not(:disabled) {

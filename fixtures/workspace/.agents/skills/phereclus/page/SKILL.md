@@ -64,9 +64,8 @@ The node names and attributes the schema accepts:
 | `statementName` | `text` and `inlineMath`, and no marks. |
 | `statementRef` | Inline, no content. `target` is a statement id. `form` is `full`, `number`, or `name`; `full` is the default and may be omitted. |
 | `pageRef` | Inline, no content. `target` is the id of a page of the same notebook. `form` is `full`, `number`, or `name`; `full` is the default and may be omitted. The full form of a numbered page reads as its level and its number, such as Chapter 3, and the full form of any other page is its title. The number and the title are not stored. |
-| `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof`, `paragraph`, or an added form. A direct child of `doc`. `comments`. |
+| `environment` | `environmentHead`, then the same blocks as a statement body. `kind` is `proof`, `paragraph`, or an added form. A direct child of `doc`. `comments`. A proof draws an open square at the end of its last paragraph, or on a line of its own when that block is not a paragraph. The square is not stored. |
 | `environmentHead` | `text` and `inlineMath`, and no marks. |
-| `qed` | Inline, no content. `kind` is `end` or `step`. |
 | `footnote` | Inline, no content. `text` is the note. The number is not stored. It may stand where an inline formula may stand, except in a statement name and an environment head. |
 | `figure` | No content. The figures skill states `form`, `src`, `caption`, `kind`, `params`, and `width`. `comments`. |
 | `table` | One or more `tableRow`. `comments`. |

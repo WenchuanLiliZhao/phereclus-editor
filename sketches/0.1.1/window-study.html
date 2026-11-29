@@ -112,12 +112,6 @@
   /* Motion. The share of its entrance that an exit takes, so that an exit is the shorter. */
   --motion-exit-share: 0.6;
 
-  /* Motion. The curves. An entrance decelerates, an exit accelerates, and a change that begins and ends
-     in place eases at both ends. None of them overshoots. */
-  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
-  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
-
   /* Motion. The distance a menu travels from its trigger, and a page from below its place. */
   --motion-lift: var(--sp-1);
   --motion-rise: var(--sp-2);
@@ -184,7 +178,8 @@ body {
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
   font-family: var(--control-family);
-  transition: grid-template-columns var(--motion-travel) var(--ease-move);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
+  transition: grid-template-columns var(--motion-travel) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .window[data-sidebar="closed"] {
@@ -256,7 +251,8 @@ body {
   min-width: 0;
   overflow: hidden;
   border-right: 1px solid var(--color-border-primary);
-  transition: border-color var(--motion-travel) var(--ease-move);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
+  transition: border-color var(--motion-travel) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .window[data-sidebar="closed"] .sidebar {
@@ -358,7 +354,8 @@ body {
 
 .disclosure .icon {
   transform: rotate(90deg);
-  transition: transform var(--motion-move) var(--ease-move);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
+  transition: transform var(--motion-move) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .branch[data-expanded="false"] > .row .disclosure .icon {
@@ -368,19 +365,22 @@ body {
 .children {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--motion-move) var(--ease-enter);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
+  transition: grid-template-rows var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .branch[data-expanded="false"] > .children {
   grid-template-rows: 0fr;
   transition-duration: calc(var(--motion-move) * var(--motion-exit-share));
-  transition-timing-function: var(--ease-exit);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.5, 0, 0.75, 0). Staying inside the spec would have kept the exit curve as a custom property. */
+  transition-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
 }
 
 .childrenInner {
   min-height: 0;
   overflow: hidden;
-  transition: opacity var(--motion-move) var(--ease-enter);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
+  transition: opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .branch[data-expanded="false"] > .children > .childrenInner {
@@ -454,9 +454,10 @@ body {
   border-radius: var(--radius);
   background: var(--color-bg-secondary);
   transform: translateX(var(--ground-x, 0px));
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
   transition:
-    transform var(--motion-move) var(--ease-move),
-    width var(--motion-move) var(--ease-move);
+    transform var(--motion-move) cubic-bezier(0.65, 0, 0.35, 1),
+    width var(--motion-move) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .tabGround[data-still] {
@@ -532,9 +533,10 @@ body {
 
 .themeMarks > .icon {
   grid-area: 1 / 1;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
   transition:
-    opacity var(--motion-move) var(--ease-enter),
-    transform var(--motion-move) var(--ease-enter);
+    opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .window:not(.dark) .themeMarks > .toLight,
@@ -570,9 +572,10 @@ body {
   transform: translateY(calc(-1 * var(--motion-lift))) scale(var(--motion-grow-from));
   transform-origin: top right;
   pointer-events: none;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.5, 0, 0.75, 0). Staying inside the spec would have kept the exit curve as a custom property. */
   transition:
-    opacity calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit),
-    transform calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit),
+    opacity calc(var(--motion-move) * var(--motion-exit-share)) cubic-bezier(0.5, 0, 0.75, 0),
+    transform calc(var(--motion-move) * var(--motion-exit-share)) cubic-bezier(0.5, 0, 0.75, 0),
     visibility 0s linear calc(var(--motion-move) * var(--motion-exit-share));
 }
 
@@ -581,9 +584,10 @@ body {
   visibility: visible;
   transform: none;
   pointer-events: auto;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
   transition:
-    opacity var(--motion-move) var(--ease-enter),
-    transform var(--motion-move) var(--ease-enter),
+    opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1),
     visibility 0s;
 }
 
@@ -815,24 +819,28 @@ body {
 .source {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.5, 0, 0.75, 0). Staying inside the spec would have kept the exit curve as a custom property. */
+  transition: grid-template-rows calc(var(--motion-move) * var(--motion-exit-share)) cubic-bezier(0.5, 0, 0.75, 0);
 }
 
 .display[data-open] .source {
   grid-template-rows: 1fr;
-  transition: grid-template-rows var(--motion-move) var(--ease-enter);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
+  transition: grid-template-rows var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sourceClip {
   min-height: 0;
   overflow: hidden;
   opacity: 0;
-  transition: opacity calc(var(--motion-move) * var(--motion-exit-share)) var(--ease-exit);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.5, 0, 0.75, 0). Staying inside the spec would have kept the exit curve as a custom property. */
+  transition: opacity calc(var(--motion-move) * var(--motion-exit-share)) cubic-bezier(0.5, 0, 0.75, 0);
 }
 
 .display[data-open] .sourceClip {
   opacity: 1;
-  transition: opacity var(--motion-move) var(--ease-enter);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
+  transition: opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sourceText {
@@ -922,12 +930,14 @@ body {
    travels it returns by the move step. The page and its notes do not withdraw. */
 
 .yield {
-  transition: opacity var(--motion-move) var(--ease-enter);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
+  transition: opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .window[data-writing] .yield {
   opacity: var(--yield-ink);
-  transition: opacity var(--motion-yield) var(--ease-move);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
+  transition: opacity var(--motion-yield) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 /* Two themes and Motion. The exchange of the theme.
@@ -948,7 +958,7 @@ body {
 <script>
   /* Immersion. The formulas.
 
-     MathJax sets the formulas in mathjax-bonum, the face the editor uses, from the copy under
+     MathJax sets the formulas in Computer Modern, the face the editor uses, from the copy under
      node_modules. A formula is not text the writer edits in place, so each is closed to the caret once it
      is drawn; its source is edited beneath it. The menu of the combined component turns speech on from
      its own settings and then loads sre/speech-worker.js, which is not beside the component and cannot
@@ -994,7 +1004,7 @@ body {
     },
   };
 </script>
-<script defer src="../../node_modules/@mathjax/mathjax-bonum-font/tex-mml-chtml-mathjax-bonum.js"></script>
+<script defer src="../../node_modules/@mathjax/mathjax-newcm-font/tex-mml-chtml-mathjax-newcm.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -1175,7 +1185,7 @@ body {
 <script>
 /* The behaviour of the sketch.
 
-   Each section names the principle it serves. The durations and the curves are read from the tuning at
+   Each section names the principle it serves. The durations are read from the tuning at
    the head of the style, so a tuning there reaches the script as well. */
 
 /* Motion. The tokens.
@@ -1204,9 +1214,10 @@ function motion() {
     move,
     travel: duration("--motion-travel"),
     exit: move * parseFloat(token("--motion-exit-share")),
-    enter: token("--ease-enter"),
-    leave: token("--ease-exit"),
-    glide: token("--ease-move"),
+    /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. These three strings write the ordinary curves. Staying inside the spec would have read the curve custom properties from the document. */
+    enter: "cubic-bezier(0.16, 1, 0.3, 1)",
+    leave: "cubic-bezier(0.5, 0, 0.75, 0)",
+    glide: "cubic-bezier(0.65, 0, 0.35, 1)",
     rise: token("--motion-rise"),
   };
 }

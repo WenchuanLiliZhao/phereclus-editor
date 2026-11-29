@@ -29,9 +29,14 @@
   /* Departs from the spec. A line takes the medium weight. In the sidebar the lines take the regular weight, as in the sketch, so the table of contents reads quieter than the page. Inside the spec the lines would take the medium weight. */
   :global([data-line]) {
     font-weight: 400;
+    /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
     transition:
-      background-color var(--motion-ink) linear,
-      color var(--motion-ink) linear;
+      background-color 140ms linear,
+      color 140ms linear;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0ms, 0ms;
+    }
   }
 
   /* The tools of the head take the secondary ink, and the menu of a row the tertiary. Each takes the primary under the pointer. */
@@ -45,10 +50,15 @@
 
   section > div:first-child button[data-size],
   :global([data-line]) button[data-size] {
+    /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
     transition:
-      opacity var(--motion-ink) linear,
-      background-color var(--motion-ink) linear,
-      color var(--motion-ink) linear;
+      opacity 140ms linear,
+      background-color 140ms linear,
+      color 140ms linear;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0ms, 0ms, 0ms;
+    }
 
     &:hover,
     &:focus-visible,
@@ -87,9 +97,14 @@
 
 .foot > :last-child button {
   color: var(--color-text-secondary);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
   transition:
-    background-color var(--motion-ink) linear,
-    color var(--motion-ink) linear;
+    background-color 140ms linear,
+    color 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms, 0ms;
+  }
 }
 
 .foot > :last-child button:hover,

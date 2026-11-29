@@ -128,7 +128,7 @@ describe("comment attribute", () => {
 });
 
 describe("comment target", () => {
-  test("the chord takes the innermost bar, the statement for a name, and the item for its only paragraph", () => {
+  test("the chord takes the innermost bar, the body when a name was aimed at, and the item for its only paragraph", () => {
     const { editor, element } = mounted(sample);
     const item = nodePos(editor, "listItem");
     const itemText = nodePos(editor, "paragraph") + 1;
@@ -137,12 +137,12 @@ describe("comment target", () => {
     const selected = NodeSelection.create(editor.state.doc, nodePos(editor, "paragraph"));
     expect(commentTarget(editor.state.doc, selected)).toBe(item);
 
-    const statement = nodePos(editor, "statement");
     const name = nodePos(editor, "statementName") + 1;
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, name)));
-    expect(commentTarget(editor.state.doc, editor.state.selection)).toBe(statement);
-
     const body = nodePos(editor, "paragraph", 1);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, name)));
+    expect(editor.state.selection.$from.parent.textContent).toBe("Body");
+    expect(commentTarget(editor.state.doc, editor.state.selection)).toBe(body);
+
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, body + 1)));
     expect(commentTarget(editor.state.doc, editor.state.selection)).toBe(body);
     release(editor, element);

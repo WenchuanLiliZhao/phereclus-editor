@@ -1,5 +1,5 @@
-/* MathJax CHTML, TeX Gyre Bonum, the formula face of the Reading sheet.
-   The faces below are the ones this Article sheet uses. */
+/* MathJax CHTML, TeX Gyre Bonum, for markup that arrives already set in that face.
+   A formula the editor draws is TeX Gyre Bonum, and that drawing brings its own sheet. */
 
 mjx-container[overflow="scroll"][display] {
   overflow: auto clip;

@@ -19,15 +19,18 @@ import {
   type PreviewOf,
 } from "../../src/engines/tiptap/index.ts";
 import sheet from "../../src/style/index.scss?inline";
-import type { PageTargets, StatementTargets } from "./targets.ts";
+import type { PageTarget, PageTargets, StatementTargets } from "./targets.ts";
 import styles from "./page.module.scss";
 
 function composing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
-function ancestorTitle(title: string): string {
-  return title === "" ? "Untitled" : title;
+/** The level and the number of a numbered page. A page with no number has none. */
+function numberedHead(target: PageTarget | undefined): string | undefined {
+  if (target === undefined || target.numeral === "") return undefined;
+  if (target.word === "") return target.numeral;
+  return `${target.word} ${target.numeral}`;
 }
 
 function figureNames(doc: DocNode | null, form: "image" | "program"): string[] {
@@ -54,7 +57,6 @@ export function Page({
   activeId,
   doc,
   title,
-  number,
   statementNumbers,
   statementTargets,
   pageTargets,
@@ -68,8 +70,6 @@ export function Page({
   onRevealed,
   deck,
   updated,
-  notebookTitle,
-  parents,
   onDoc,
   onTitle,
   onDeck,
@@ -77,7 +77,6 @@ export function Page({
   activeId: string | null;
   doc: DocNode | undefined;
   title: string;
-  number: string;
   statementNumbers: ReadonlyMap<string, string>;
   statementTargets: StatementTargets;
   pageTargets: PageTargets;
@@ -91,8 +90,6 @@ export function Page({
   onRevealed: () => void;
   deck: DeckValue;
   updated: string;
-  notebookTitle: string;
-  parents: readonly string[];
   onDoc: (id: string, doc: DocNode) => void;
   onTitle: (id: string, title: string) => void;
   onDeck: (id: string, deck: DeckValue) => void;
@@ -179,10 +176,7 @@ export function Page({
   const problem = openedDoc === null ? null : checkDoc(openedDoc);
   const updatedAt = readUpdated(updated);
 
-  const name =
-    open === null || activeId === null
-      ? undefined
-      : [notebookTitle, ...parents].map(ancestorTitle).join(" \u00b7 ");
+  const name = open === null || activeId === null ? undefined : numberedHead(pageTargets.get(pageId));
 
   const holding = activeId !== null && (deckHold === activeId || deckHoldRef.current === activeId);
   const showDeck = open !== null && activeId !== null && (deckHasText(deck) || titleFocused || holding);
@@ -228,25 +222,14 @@ export function Page({
         }}
       />
     );
-  const titleField =
-    titleInput === null ? null : number === "" ? (
-      titleInput
-    ) : (
-      <span className={styles.titleLine}>
-        <span className={styles.number}>{number}</span>
-        <span className={styles.indexGap}>{"  "}</span>
-        {titleInput}
-      </span>
-    );
-
   return (
     <div className={styles.folio}>
       <div className={styles.page}>
         <Sheet variant="documentation" className={styles.sheet}>
-          {titleField === null ? null : (
+          {titleInput === null ? null : (
             <Masthead
               name={name}
-              title={titleField}
+              title={titleInput}
               deck={deckNode}
               record={updatedAt === null ? undefined : [<MastheadDate key="date" date={updatedAt} />]}
             />

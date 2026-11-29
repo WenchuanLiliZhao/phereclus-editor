@@ -155,7 +155,7 @@ describe("menu marks", () => {
     slash.destroy();
   });
 
-  test("a mark before the qed of a proof is a menu range, and its range keeps the qed", () => {
+  test("a mark before an inline formula is a menu range, and its range keeps the formula", () => {
     const proof = (text: string) =>
       editorWith({
         type: "doc",
@@ -165,34 +165,34 @@ describe("menu marks", () => {
             attrs: { kind: "proof" },
             content: [
               { type: "environmentHead" },
-              { type: "paragraph", content: [{ type: "text", text }, { type: "qed", attrs: { kind: "end" } }] },
+              { type: "paragraph", content: [{ type: "text", text }, { type: "inlineMath", attrs: { latex: "x" } }] },
             ],
           },
         ],
       });
-    const caretBeforeQed = (editor: ReturnType<typeof editorWith>) => {
+    const caretBeforeFormula = (editor: ReturnType<typeof editorWith>) => {
       let pos = -1;
       editor.state.doc.descendants((node, at) => {
-        if (node.type.name === "qed") pos = at;
+        if (node.type.name === "inlineMath") pos = at;
       });
       editor.commands.setTextSelection(pos);
       return pos;
     };
 
     const at = proof("By induction @");
-    const atEnd = caretBeforeQed(at);
+    const atEnd = caretBeforeFormula(at);
     const range = atRange(at.state);
     expect(range).toEqual({ from: atEnd - 1, to: atEnd });
     if (range) at.view.dispatch(at.state.tr.delete(range.from, range.to));
     const kept: string[] = [];
     at.state.doc.descendants((node) => {
-      if (node.type.name === "qed") kept.push(node.type.name);
+      if (node.type.name === "inlineMath") kept.push(node.type.name);
     });
-    expect(kept).toEqual(["qed"]);
+    expect(kept).toEqual(["inlineMath"]);
     at.destroy();
 
     const slash = proof("By induction \\");
-    const slashEnd = caretBeforeQed(slash);
+    const slashEnd = caretBeforeFormula(slash);
     expect(slashRange(slash.state)).toEqual({ from: slashEnd - 1, to: slashEnd });
     slash.destroy();
   });

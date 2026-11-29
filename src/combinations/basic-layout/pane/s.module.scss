@@ -168,7 +168,12 @@ section.group > .head + * {
 
 .head [data-reveal] {
   opacity: 0;
-  transition: opacity var(--motion-ink) linear;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
+  transition: opacity 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
 }
 
 .head:hover [data-reveal],
@@ -219,7 +224,12 @@ section.group > .head + * {
   background: none;
   border: 0;
   border-radius: 0;
-  transition: color var(--motion-ink) linear;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
+  transition: color 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
 }
 
 .headingPress:hover,

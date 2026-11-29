@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "These pages stand before the numbered parts. They open a short sample on curves and surfaces."
+          }
+        ]
+      }
+    ]
+  }
+}

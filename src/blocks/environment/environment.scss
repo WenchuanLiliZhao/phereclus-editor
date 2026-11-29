@@ -1,6 +1,6 @@
 /* An environment in the reading.
 
-   The head runs in, and a period follows it unless the head already ends in
+   The head stands in the first line, and a period follows it unless the head already ends in
    punctuation. The gap after the head is a labelsep. Italic, bold, and the
    body come from the folder. Until that face is published the head is italic
    and the body is roman. Paragraph's head is bold and roman even before the
@@ -18,7 +18,9 @@
 }
 
 [data-environment-head] {
-  float: left;
+  /* Departs from the spec. A run-in head in the sheet floats beside the paragraph, and a line after the first is shortened for the whole height of that float. The head of an environment is inline in the first line, so a later line keeps the full measure. A rule inside the spec would float the head. */
+  display: inline;
+  cursor: pointer;
   margin: 0 0.5em 0 0;
   font-family: var(--scale-family);
   font-size: var(--scale-body);
@@ -64,7 +66,6 @@
 }
 
 [data-environment]:has(> :nth-child(2):not(p)) > [data-environment-head] {
-  float: none;
   display: block;
   margin: 0 0 var(--sp-3) 0;
 }
@@ -76,14 +77,6 @@
 [data-environment-head]:not([data-empty]):not([data-punct])::after,
 [data-environment-head][data-empty][data-label]::after {
   content: ".";
-}
-
-/* The word turns to a prompt only in an editor that has focus. A selection
-   left in an empty head after the editor loses focus, and a reading that
-   cannot be edited, draw the word as a head. */
-.ProseMirror-focused [data-environment-head][data-empty][data-caret][data-label]::before,
-.ProseMirror-focused [data-environment-head][data-empty][data-caret][data-label]::after {
-  color: var(--color-text-negative);
 }
 
 [data-live-reading] .ProseMirror [data-environment] + p {
@@ -108,6 +101,7 @@
 }
 
 [data-live-reading] .ProseMirror [data-environment] > [data-environment-head] + p {
+  display: inline;
   margin-top: 0;
   text-indent: 0;
 }

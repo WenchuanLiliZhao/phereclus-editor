@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "At a point of a surface, the product of the two principal curvatures is the Gaussian curvature "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "K"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

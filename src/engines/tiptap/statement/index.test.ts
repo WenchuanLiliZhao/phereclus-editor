@@ -6,7 +6,6 @@
 
 import { Editor, type JSONContent } from "@tiptap/core";
 import { Fragment, Slice, type Node as ProseNode } from "@tiptap/pm/model";
-import { GapCursor } from "@tiptap/pm/gapcursor";
 import { TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "../../../document/node.ts";
@@ -191,8 +190,8 @@ describe("statementDoc", () => {
 });
 
 describe("openedSelection", () => {
-  test("moves an opening caret out of an empty name and into the body", () => {
-    const editor = editorWith({
+  test("opens in the body, whether the name is empty or already holds text", () => {
+    const empty = editorWith({
       type: "doc",
       content: [
         {
@@ -205,17 +204,15 @@ describe("openedSelection", () => {
         },
       ],
     });
-    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
-    const next = openedSelection(editor.state);
-    expect(next).not.toBeNull();
-    if (next) editor.view.dispatch(editor.state.tr.setSelection(next));
-    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
-    expect(editor.state.selection.$from.parent.textContent).toBe("Let X be a set.");
-    editor.destroy();
-  });
+    expect(empty.state.selection.$from.parent.type.name).toBe("statementName");
+    const intoBody = openedSelection(empty.state);
+    expect(intoBody).not.toBeNull();
+    if (intoBody) empty.view.dispatch(empty.state.tr.setSelection(intoBody));
+    expect(empty.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(empty.state.selection.$from.parent.textContent).toBe("Let X be a set.");
+    empty.destroy();
 
-  test("leaves a caret in a name that holds text", () => {
-    const editor = editorWith({
+    const named = editorWith({
       type: "doc",
       content: [
         {
@@ -223,18 +220,23 @@ describe("openedSelection", () => {
           attrs: { kind: "definition", id: "s" },
           content: [
             { type: "statementName", content: [{ type: "text", text: "Topology" }] },
-            { type: "paragraph" },
+            { type: "paragraph", content: [{ type: "text", text: "Body" }] },
           ],
         },
       ],
     });
-    expect(openedSelection(editor.state)).toBeNull();
-    editor.destroy();
+    expect(named.state.selection.$from.parent.type.name).toBe("statementName");
+    const namedBody = openedSelection(named.state);
+    expect(namedBody).not.toBeNull();
+    if (namedBody) named.view.dispatch(named.state.tr.setSelection(namedBody));
+    expect(named.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(named.state.selection.$from.parent.textContent).toBe("Body");
+    named.destroy();
   });
 });
 
 describe("caretInBody", () => {
-  test("is true in a body paragraph and in a list inside that body, and false in the name and at the top", () => {
+  test("is true in a body paragraph and in a list inside that body, and a caret aimed at a title moves there", () => {
     const editor = editorWith({
       type: "doc",
       content: [
@@ -261,13 +263,15 @@ describe("caretInBody", () => {
     caretIn(editor, "paragraph", 0);
     expect(caretInBody(editor.state)).toBe(false);
     caretIn(editor, "statementName");
-    expect(caretInBody(editor.state)).toBe(false);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(caretInBody(editor.state)).toBe(true);
     caretIn(editor, "paragraph", 1);
     expect(caretInBody(editor.state)).toBe(true);
     caretIn(editor, "paragraph", 2);
     expect(caretInBody(editor.state)).toBe(true);
     caretIn(editor, "environmentHead");
-    expect(caretInBody(editor.state)).toBe(false);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(caretInBody(editor.state)).toBe(true);
     caretIn(editor, "paragraph", 3);
     expect(caretInBody(editor.state)).toBe(true);
     editor.destroy();
@@ -287,7 +291,7 @@ describe("insertStatement", () => {
     expect(inserted?.attrs.kind).toBe("claim");
   });
 
-  test("replaces an empty paragraph and leaves the caret in the name", () => {
+  test("replaces an empty paragraph and leaves the caret in the body", () => {
     const editor = editorWith({ type: "doc", content: [{ type: "paragraph" }] });
     const pos = insertStatement(editor, "theorem");
     expect(pos).not.toBeNull();
@@ -298,7 +302,7 @@ describe("insertStatement", () => {
     expect(ENTITY_ID_PATTERN.test(String(inserted?.attrs.id))).toBe(true);
     expect(inserted?.child(0).type.name).toBe("statementName");
     expect(inserted?.child(1).type.name).toBe("paragraph");
-    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
     expect(JSON.stringify(editor.getJSON())).not.toContain('"number"');
     editor.commands.undo();
     expect(editor.state.doc.child(0).type.name).toBe("paragraph");
@@ -423,6 +427,35 @@ describe("upgradeStatements", () => {
     expect(upgradeStatements(doc)).toEqual(doc);
   });
 
+  test("drops a stored qed and the space before it, and the page still opens", () => {
+    const stored: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "environment",
+          attrs: { kind: "proof" },
+          content: [
+            { type: "environmentHead" },
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Done. " },
+                { type: "qed", attrs: { kind: "end" } },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const upgraded = upgradeStatements(stored);
+    expect(JSON.stringify(upgraded)).not.toContain('"qed"');
+    expect(upgraded.content?.[0]?.content?.[1]?.content?.[0]?.text).toBe("Done.");
+    const editor = editorWith(upgraded);
+    expect(editor.state.doc.textContent).toBe("Done.");
+    expect(editor.view.dom.querySelector("[data-qed]")).not.toBeNull();
+    editor.destroy();
+  });
+
   test("keeps a non-empty aliases list", () => {
     const doc: DocNode = {
       type: "doc",
@@ -462,100 +495,30 @@ describe("upgradeStatements", () => {
 });
 
 describe("statement keys", () => {
-  test("Enter in the name moves into the body, and Backspace at its start returns", () => {
+  test("a selection placed in the name moves into the body, and text the browser writes into the name goes to the caret", () => {
     const editor = editorWith({
       type: "doc",
       content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
         statement("t", [
-          { type: "statementName" },
+          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
           { type: "paragraph", content: [{ type: "text", text: "Body" }] },
         ]),
       ],
     });
     caretIn(editor, "statementName");
-    expect(press(editor, "Enter")).toBe(true);
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
-    expect(editor.state.selection.$from.parentOffset).toBe(0);
-    expect(press(editor, "Backspace")).toBe(true);
-    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
-    expect(editor.state.doc.textContent).toBe("Body");
-    editor.destroy();
-  });
-
-  test("ArrowUp in the name enters the paragraph above, and stays when nothing is above", () => {
-    const editor = editorWith({
-      type: "doc",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
-        statement("t", [
-          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
-          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
-        ]),
-      ],
-    });
-    caretIn(editor, "statementName");
-    expect(press(editor, "ArrowUp")).toBe(true);
-    expect(editor.state.selection.toJSON().type).not.toBe("gapcursor");
-    expect(editor.state.selection.$from.parent.textContent).toBe("Before");
-    editor.destroy();
-
-    const first = editorWith({
-      type: "doc",
-      content: [
-        statement("t", [
-          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
-          { type: "paragraph" },
-        ]),
-      ],
-    });
-    caretIn(first, "statementName");
-    expect(press(first, "ArrowUp")).toBe(true);
-    expect(first.state.selection.toJSON().type).not.toBe("gapcursor");
-    expect(first.state.selection.$from.parent.type.name).toBe("statementName");
-    first.destroy();
-  });
-
-  test("ArrowDown from the paragraph above enters the name", () => {
-    const editor = editorWith({
-      type: "doc",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
-        statement("t", [
-          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
-          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
-        ]),
-      ],
-    });
-    let end = 1;
+    expect(editor.state.selection.$from.parent.textContent).toBe("Body");
+    let namePos = -1;
     editor.state.doc.descendants((node, pos) => {
-      if (node.isText && node.text === "Before") end = pos + node.text.length;
+      if (namePos < 0 && node.type.name === "statementName") namePos = pos + 1;
     });
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)));
-    expect(press(editor, "ArrowDown")).toBe(true);
-    expect(editor.state.selection.toJSON().type).not.toBe("gapcursor");
-    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
-    expect(editor.state.selection.$from.parentOffset).toBe(0);
-    editor.destroy();
-  });
-
-  test("a gap cursor over a statement is moved into the name", () => {
-    const editor = editorWith({
-      type: "doc",
-      content: [
-        { type: "paragraph", content: [{ type: "text", text: "Before" }] },
-        statement("t", [
-          { type: "statementName", content: [{ type: "text", text: "Cauchy" }] },
-          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
-        ]),
-      ],
-    });
-    let statementPos = -1;
-    editor.state.doc.descendants((node, pos) => {
-      if (statementPos < 0 && node.type.name === "statement") statementPos = pos;
-    });
-    editor.view.dispatch(editor.state.tr.setSelection(new GapCursor(editor.state.doc.resolve(statementPos))));
-    expect(editor.state.selection.toJSON().type).not.toBe("gapcursor");
-    expect(editor.state.selection.$from.parent.type.name).toBe("statementName");
+    const refused = editor.view.someProp("handleTextInput", (handle) =>
+      handle(editor.view, namePos, namePos, "X", () => editor.state.tr),
+    );
+    expect(refused).toBe(true);
+    expect(editor.state.doc.textContent).toBe("BeforeCauchyXBody");
+    expect(editor.state.selection.$from.parent.textContent).toBe("XBody");
     editor.destroy();
   });
 
@@ -612,6 +575,33 @@ describe("statement keys", () => {
     expect(editor.state.doc.childCount).toBe(2);
     expect(editor.state.doc.child(0).type.name).toBe("statement");
     expect(editor.state.doc.child(0).attrs.id).toBe("t");
+    editor.destroy();
+  });
+
+  test("Enter in a list inside a statement leaves the list, and the next Enter leaves the statement", () => {
+    const editor = editorWith({
+      type: "doc",
+      content: [
+        statement("t", [
+          { type: "statementName" },
+          {
+            type: "bulletList",
+            content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] }],
+          },
+        ]),
+      ],
+    });
+    caretIn(editor, "paragraph");
+    editor.commands.setTextSelection(editor.state.selection.$from.end());
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("listItem");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.node(-1).type.name).toBe("statement");
+    expect(editor.state.selection.$from.parent.textContent).toBe("");
+    expect(press(editor, "Enter")).toBe(true);
+    expect(editor.state.selection.$from.depth).toBe(1);
+    expect(editor.state.doc.child(0).type.name).toBe("statement");
+    expect(editor.state.doc.child(0).textContent).toBe("Item");
     editor.destroy();
   });
 
@@ -675,20 +665,6 @@ describe("statement keys", () => {
     editor.destroy();
   });
 
-  test("three dollars in a name stay text", () => {
-    const editor = editorWith({
-      type: "doc",
-      content: [statement("t", [{ type: "statementName" }, { type: "paragraph" }])],
-    });
-    caretIn(editor, "statementName");
-    const from = editor.state.selection.from;
-    const applied = editor.view.someProp("handleTextInput", (handle) =>
-      handle(editor.view, from, from, "$$$a$$$", () => editor.state.tr),
-    );
-    expect(applied).not.toBe(true);
-    expect(JSON.stringify(editor.getJSON())).not.toContain("blockMath");
-    editor.destroy();
-  });
 });
 
 describe("stored statement aliases", () => {

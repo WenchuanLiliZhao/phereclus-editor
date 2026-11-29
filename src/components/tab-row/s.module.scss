@@ -23,9 +23,14 @@
   font-family: var(--control-family);
   font-size: var(--control-text-medium);
   color: var(--color-text-secondary);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
   transition:
-    background-color var(--motion-ink) linear,
-    color var(--motion-ink) linear;
+    background-color 140ms linear,
+    color 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms, 0ms;
+  }
 
   &[aria-selected="true"] {
     background: var(--color-bg-secondary);
@@ -41,9 +46,14 @@
 
 .tab .close {
   color: var(--color-text-tertiary);
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the durations. This declaration writes 140ms, and 0ms under prefers-reduced-motion. Staying inside the spec would have kept the ink duration as a custom property. */
   transition:
-    background-color var(--motion-ink) linear,
-    color var(--motion-ink) linear;
+    background-color 140ms linear,
+    color 140ms linear;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms, 0ms;
+  }
 }
 
 .tab .close:hover,

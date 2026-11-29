@@ -155,7 +155,7 @@ test("a pointer that rests on a reference previews the statement, and leaving cl
   await expect(preview).toHaveCount(0);
 });
 
-test("an unnamed statement shows the name prompt only in an editor that has focus", async ({ page }) => {
+test("an unnamed statement shows the period on the head", async ({ page }) => {
   await setDoc(page, {
     type: "doc",
     content: [
@@ -180,7 +180,7 @@ test("an unnamed statement shows the name prompt only in an editor that has focu
     editor?.commands.focus();
     editor?.commands.setTextSelection(2);
   });
-  await expect.poll(() => marks("[data-testid='tiptap-editor']")).toEqual({ name: '"(Name)."', head: "none" });
+  await expect.poll(() => marks("[data-testid='tiptap-editor']")).toEqual({ name: "none", head: '"."' });
   await reading.blur();
   await expect.poll(() => marks("[data-testid='tiptap-editor']")).toEqual({ name: "none", head: '"."' });
 
@@ -436,7 +436,7 @@ test("a typed mark opens its menu anywhere in a block, and a caret moved after a
           { type: "environmentHead" },
           {
             type: "paragraph",
-            content: [{ type: "text", text: "We claim and\\or more" }, { type: "qed", attrs: { kind: "end" } }],
+            content: [{ type: "text", text: "We claim and\\or more" }],
           },
         ],
       },
@@ -489,7 +489,6 @@ test("a typed mark opens its menu anywhere in a block, and a caret moved after a
   expect(chosen).toContain('"text":"We claim "');
   expect(chosen).toContain('"text":" and\\\\or more"');
   expect(chosen).toContain("statementRef");
-  expect(chosen).toContain('"type":"qed"');
 
   await caretAfter("and\\");
   await page.keyboard.press("ArrowLeft");

@@ -2,8 +2,8 @@
  * The numerals a host publishes for the statements in one editor.
  * The map is not part of the document, and it is not an undo step.
  * The same plugin draws the head at the start of each name.
- * A click on the head opens the panel through the bound slot. It does not
- * place the caret in the name. The block does not import the engine.
+ * A click on the name, including the head, opens the panel through the bound
+ * slot. It does not place the caret in the name. The block does not import the engine.
  */
 
 import type { Editor } from "@tiptap/core";
@@ -26,9 +26,7 @@ export function bindStatementPanel(open: ((view: EditorView, statementPos: numbe
   openStatementPanel = open;
 }
 
-function statementAtHead(view: EditorView, head: HTMLElement): number | null {
-  const name = head.parentElement;
-  if (!(name instanceof HTMLElement)) return null;
+function statementAtName(view: EditorView, name: HTMLElement): number | null {
   const pos = view.posAtDOM(name, 0);
   const at = view.state.doc.resolve(pos);
   for (let depth = at.depth; depth > 0; depth -= 1) {
@@ -49,13 +47,6 @@ function sameNumbers(left: ReadonlyMap<string, string>, right: ReadonlyMap<strin
 
 function knownKind(value: unknown): value is string {
   return typeof value === "string" && environmentWord(value) !== "";
-}
-
-function caretInName(state: EditorState, namePos: number): boolean {
-  const selection = state.selection;
-  if (!selection.empty) return false;
-  const at = selection.$from;
-  return at.parent.type.name === "statementName" && at.before() === namePos;
 }
 
 function headDecorations(state: EditorState): DecorationSet {
@@ -85,9 +76,27 @@ function headDecorations(state: EditorState): DecorationSet {
       ),
     );
     if (name.content.size === 0) {
-      const attrs: Record<string, string> = { "data-empty": "true" };
-      if (caretInName(state, namePos)) attrs["data-caret"] = "true";
-      decorations.push(Decoration.node(namePos, namePos + name.nodeSize, attrs));
+      decorations.push(Decoration.node(namePos, namePos + name.nodeSize, { "data-empty": "true" }));
+    }
+    // The first paragraph shares its line with the name. Chrome paints a caret at
+    // the start of that paragraph before the closing parenthesis, which is only a
+    // stylesheet mark. A zero-width box at the start of the paragraph gives the
+    // caret a place after that mark. It is not contenteditable=false: such a widget
+    // on the caret's own line makes Chrome refuse a caret before it.
+    const body = node.child(1);
+    if (body?.type.name === "paragraph") {
+      decorations.push(
+        Decoration.widget(
+          namePos + name.nodeSize + 1,
+          () => {
+            const anchor = document.createElement("span");
+            anchor.dataset.caretAnchor = "";
+            anchor.append(document.createTextNode("\u200b"));
+            return anchor;
+          },
+          { side: -1, ignoreSelection: true, key: `caret-anchor:${id}:${pos}` },
+        ),
+      );
     }
   });
   return DecorationSet.create(state.doc, decorations);
@@ -114,11 +123,11 @@ export function statementNumbersPlugin(): Plugin<ReadonlyMap<string, string>> {
           const raw = event.target;
           const element = raw instanceof Element ? raw : raw instanceof Node ? raw.parentElement : null;
           if (!(element instanceof HTMLElement)) return false;
-          const head = element.closest("[data-testid='statement-head']");
-          if (!(head instanceof HTMLElement)) return false;
+          const name = element.closest("[data-statement-name]");
+          if (!(name instanceof HTMLElement)) return false;
           // The press is taken here, so the caret does not move into the name.
           event.preventDefault();
-          const statementPos = statementAtHead(view, head);
+          const statementPos = statementAtName(view, name);
           if (statementPos !== null) openStatementPanel?.(view, statementPos);
           return true;
         },

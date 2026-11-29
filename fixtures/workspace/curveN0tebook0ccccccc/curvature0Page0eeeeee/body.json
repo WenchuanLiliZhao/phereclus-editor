@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "As a point moves along a plane curve, the unit tangent changes direction. The rate of that change is the curvature "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\kappa"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

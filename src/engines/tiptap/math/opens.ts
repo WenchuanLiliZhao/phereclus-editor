@@ -1,12 +1,12 @@
 /**
  * The paragraph that continues a block formula.
- * Enter opens it, Backspace closes it or selects the formula, and ArrowDown
- * makes the line when the formula ends its container.
+ * Enter opens it, and Backspace closes it or selects the formula.
+ * ArrowDown on a selected block formula moves the selection downward and adds nothing.
  */
 
 import { Extension, type Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import type { EditorState } from "@tiptap/pm/state";
 
 function continuation(state: EditorState): { pos: number; opens: boolean } | null {
@@ -43,22 +43,15 @@ function selectFormula(editor: Editor): boolean {
   return true;
 }
 
-/* A selected block formula that ends its container has no line below it inside
-   that container. ArrowDown makes that line, a continuation, as the page keeps a
-   paragraph after a block that ends it. Where a block follows, the key is left
-   to the default motion. */
-function continueBelow(editor: Editor): boolean {
+/* ArrowDown on a selected block formula moves downward and adds nothing.
+   When the formula ends its container, the selection moves onto the block that
+   follows the container. When nothing follows, the selection stays on the formula.
+   Command-Return in the open field is what adds the continuation. */
+function selectBelow(editor: Editor): boolean {
   const selection = editor.state.selection;
   if (!(selection instanceof NodeSelection) || selection.node.type.name !== "blockMath") return false;
-  const $end = editor.state.doc.resolve(selection.to);
-  if ($end.nodeAfter) return false;
-  const paragraph = editor.schema.nodes.paragraph;
-  if (!paragraph) return false;
-  const index = $end.index();
-  if (!$end.parent.canReplaceWith(index, index, paragraph)) return false;
-  let tr = editor.state.tr.insert(selection.to, paragraph.create({ opens: false }));
-  tr = tr.setSelection(TextSelection.create(tr.doc, selection.to + 1));
-  editor.view.dispatch(tr.scrollIntoView());
+  const next = Selection.findFrom(editor.state.doc.resolve(selection.to), 1);
+  if (next) editor.view.dispatch(editor.state.tr.setSelection(next).scrollIntoView());
   return true;
 }
 
@@ -99,7 +92,7 @@ export const ParagraphOpens = Extension.create({
         if (found.opens) return setOpens(this.editor, false);
         return selectFormula(this.editor);
       },
-      ArrowDown: () => continueBelow(this.editor),
+      ArrowDown: () => selectBelow(this.editor),
     };
   },
 });

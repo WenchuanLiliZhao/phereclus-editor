@@ -13,6 +13,7 @@ import {
   Menu,
   shell,
   type BrowserWindowConstructorOptions,
+  type NativeImage,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
   type MessageBoxOptions,
@@ -76,8 +77,12 @@ import { readOpenApp, readRecentWorkspaces, readRememberedWorkspace, rememberOpe
 import { listAssets, resolveAsset } from "../workspace/assets.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** The red disc. Electron takes a bitmap, so the drawing is painted into one. */
+const markFile = join(here, "../../../../design-system/site/public/logo/red.svg");
 
 let openedFolder: string | null = null;
+/** A window opened only to paint the mark must not be read as the last window closing. */
+let paintingMark = false;
 
 // `PHERECLUS_WORKSPACE` names the workspace for a development run or a test, and it is not remembered.
 // Otherwise the shell opens the workspace it created last.
@@ -708,7 +713,40 @@ async function installMenu(): Promise<void> {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createWindow(): void {
+/**
+ * The mark of the application, taken from the red disc.
+ * The disc is painted once, with the corners outside it left clear.
+ */
+async function applicationIcon(): Promise<NativeImage | null> {
+  if (!existsSync(markFile)) return null;
+  const svg = (await readFile(markFile, "utf8")).replace("<svg ", '<svg width="1024" height="1024" ');
+  const page = `<!doctype html><html><head><style>html,body{margin:0;width:1024px;height:1024px;overflow:hidden;background:transparent}</style></head><body>${svg}</body></html>`;
+  paintingMark = true;
+  try {
+    const view = new BrowserWindow({
+      show: false,
+      width: 1024,
+      height: 1024,
+      frame: false,
+      transparent: true,
+      webPreferences: { offscreen: true, sandbox: true },
+    });
+    try {
+      await view.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`);
+      await view.webContents.executeJavaScript(
+        "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+      );
+      const image = await view.webContents.capturePage();
+      return image.isEmpty() ? null : image;
+    } finally {
+      view.destroy();
+    }
+  } finally {
+    paintingMark = false;
+  }
+}
+
+function createWindow(icon: NativeImage | null): void {
   // On macOS the hidden title bar is the inset frame. The lights are centred on the row of tabs.
   // The window is opaque, so the sidebar and the page stand on the one paper the document paints.
   const frame: BrowserWindowConstructorOptions =
@@ -720,6 +758,7 @@ function createWindow(): void {
       : {};
   const window = new BrowserWindow({
     title: "Phereclus",
+    ...(icon ? { icon } : {}),
     ...frame,
     webPreferences: {
       contextIsolation: true,
@@ -748,11 +787,13 @@ function createWindow(): void {
 }
 
 app.on("window-all-closed", () => {
-  app.quit();
+  if (!paintingMark) app.quit();
 });
 
 void app.whenReady().then(async () => {
+  const icon = await applicationIcon();
+  if (icon && process.platform === "darwin") app.dock?.setIcon(icon);
   await restoreFolder();
   await installMenu();
-  createWindow();
+  createWindow(icon);
 });

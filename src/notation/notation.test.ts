@@ -58,6 +58,7 @@ describe("parseNotation", () => {
       }),
     ).toEqual({
       ...defaultNotation(),
+      macros: [{ name: "qed", arguments: 0, definition: "\\blacksquare", description: "Taken." }],
       forms: [{ id: "aside", label: "Remark", description: "A note.", titleItalic: true, titleBold: false, body: "normal" }],
     });
     expect(parseNotation({ environments: [], macros: [] })?.forms).toEqual([]);

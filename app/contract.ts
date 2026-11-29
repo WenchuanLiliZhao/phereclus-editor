@@ -127,9 +127,8 @@ export type NotebookPatch = Partial<Pick<NotebookMeta, "title" | "style" | "numb
 
 /**
  * Statements, environments, and macros for every notebook in the opened folder.
- * Marks are preset and are not stored. A notebook may still carry the same two
- * keys. This stage does not apply those keys. How a notebook would replace this
- * value is left open.
+ * A notebook may still carry the same two keys. This stage does not apply those
+ * keys. How a notebook would replace this value is left open.
  */
 export type WorkspaceSettings = {
   statements: StatementNumbering;

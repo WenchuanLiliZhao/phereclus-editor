@@ -1,17 +1,16 @@
 /**
- * Inserts an environment or a qed mark.
+ * Inserts an environment.
  * A slash range is deleted. An empty paragraph is replaced by the environment.
  * The caret is placed in the body, so the head keeps its word until it is edited.
+ * A stored qed mark is removed on read. A proof draws its own square.
  */
 
 import type { Editor } from "@tiptap/core";
 import { type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { DocNode } from "../../../document/node.ts";
 import { formKindSet } from "../../../notation/notation.ts";
 import { placeBlock } from "../shared/place.ts";
-import { holds } from "../shared/transaction.ts";
-
-export type QedKind = "step" | "end";
 
 function environmentNode(type: NodeType, head: NodeType, paragraph: NodeType, kind: string): ProseNode {
   return type.create({ kind }, [head.create(), paragraph.create()]);
@@ -69,21 +68,40 @@ export function insertEnvironment(
 }
 
 /**
- * Inserts a qed mark in place of `range`.
- * The result is false when the parent cannot hold an inline atom.
+ * Removes every stored qed mark.
+ * A mark that follows a word takes the space that was kept before it.
+ * A page that holds no mark is returned as it was.
  */
-export function insertQed(editor: Editor, kind: QedKind, range: { from: number; to: number }): boolean {
-  const type = editor.schema.nodes.qed;
-  if (!type) return false;
-  let tr = editor.state.tr.delete(range.from, range.to);
-  const at = tr.selection.$from;
-  if (!at.parent.isTextblock || !at.parent.canReplaceWith(at.index(), at.index(), type)) return false;
-  const node = type.create({ kind });
-  const pos = at.pos;
-  tr = tr.insert(pos, node);
-  const after = Math.min(pos + node.nodeSize, tr.doc.content.size);
-  tr = tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
-  if (!holds(tr)) return false;
-  editor.view.dispatch(tr);
-  return true;
+export function dropQedMarks(doc: DocNode): DocNode {
+  return stripQed(doc) ?? doc;
+}
+
+function stripQed(node: DocNode): DocNode | null {
+  const content = node.content;
+  if (!content || content.length === 0) return null;
+  let changed = false;
+  const next: DocNode[] = [];
+  for (const child of content) {
+    if (child.type === "qed") {
+      changed = true;
+      const previous = next[next.length - 1];
+      if (previous?.type === "text" && typeof previous.text === "string") {
+        const text = previous.text.replace(/\s+$/u, "");
+        if (text.length === 0) next.pop();
+        else if (text !== previous.text) next[next.length - 1] = { ...previous, text };
+      }
+      continue;
+    }
+    const stripped = stripQed(child);
+    if (stripped) {
+      changed = true;
+      next.push(stripped);
+    } else next.push(child);
+  }
+  if (!changed) return null;
+  if (next.length === 0) {
+    const { content: _content, ...rest } = node;
+    return rest;
+  }
+  return { ...node, content: next };
 }

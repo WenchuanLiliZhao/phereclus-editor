@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "preface0Page0aaaaaaaa",
+      "children": []
+    },
+    {
+      "id": "curves0Page00bbbbbbbb",
+      "children": [
+        {
+          "id": "planeCurve0Page0ccccc",
+          "children": [
+            {
+              "id": "arcLength0Page0dddddd",
+              "children": []
+            },
+            {
+              "id": "curvature0Page0eeeeee",
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "histNote00Page0ffffff",
+          "children": []
+        },
+        {
+          "id": "spaceCurve0Page0ggggg",
+          "children": [
+            {
+              "id": "torsion0Page000hhhhhh",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "surfaces0Page00iiiiii",
+      "children": [
+        {
+          "id": "firstForm0Page0jjjjjj",
+          "children": [
+            {
+              "id": "lengths0Page000kkkkkk",
+              "children": []
+            },
+            {
+              "id": "area0Page0000000lllll",
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "gaussian0Page00mmmmmm",
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "linearAlg0Page0nnnnnn",
+      "children": [
+        {
+          "id": "bilinear0Page0ooooooo",
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "bibliog0Page0000ppppp",
+      "children": []
+    }
+  ]
+}

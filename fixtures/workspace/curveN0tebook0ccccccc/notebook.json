@@ -1,0 +1,45 @@
+{
+  "title": "Curves and surfaces",
+  "created": "2026-11-15T01:00:00.000Z",
+  "updated": "2026-11-15T01:00:00.000Z",
+  "style": "mathematics",
+  "numbering": {
+    "enabled": true,
+    "mainFrom": "curves0Page00bbbbbbbb",
+    "appendixFrom": "linearAlg0Page0nnnnnn",
+    "backFrom": "bibliog0Page0000ppppp",
+    "join": ".",
+    "main": [
+      {
+        "format": "Roman",
+        "shownBelow": false,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "appendix": [
+      {
+        "format": "Alph",
+        "shownBelow": true,
+        "restarts": false
+      },
+      {
+        "format": "arabic",
+        "shownBelow": true,
+        "restarts": true
+      }
+    ],
+    "unnumbered": [
+      "histNote00Page0ffffff"
+    ]
+  }
+}

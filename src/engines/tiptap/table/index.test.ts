@@ -8,8 +8,6 @@ import { DOMParser, type Node as ProseNode } from "@tiptap/pm/model";
 import { CellSelection } from "@tiptap/pm/tables";
 import type { DropdownEntry } from "../../../components/dropdown";
 import { describe, expect, test } from "vitest";
-import { checkDoc } from "../../../document/check.ts";
-import type { DocNode } from "../../../document/node.ts";
 import { defaultNotation } from "../../../notation/notation.ts";
 import { pageRows } from "../editor/rows.ts";
 import type { InsertApi } from "../insert/index.tsx";
@@ -127,11 +125,14 @@ describe("tableAllowed", () => {
       expect(tableAllowed(editor.state), text).toBe(true);
       expect(labelsOf(editor), text).toContain("Table");
     }
-    for (const text of ["Name", "Proof", "Caption"]) {
+    for (const text of ["Name", "Proof"]) {
       caretAtText(editor, text);
-      expect(tableAllowed(editor.state), text).toBe(false);
-      expect(labelsOf(editor), text).not.toContain("Table");
+      expect(editor.state.selection.$from.parent.textContent, text).not.toBe(text);
+      expect(tableAllowed(editor.state), text).toBe(true);
     }
+    caretAtText(editor, "Caption");
+    expect(tableAllowed(editor.state)).toBe(false);
+    expect(labelsOf(editor)).not.toContain("Table");
     editor.destroy();
   });
 
@@ -234,7 +235,6 @@ describe("table commands", () => {
     expect(merged?.attrs?.colspan).toBe(3);
     expect(merged?.attrs?.rowspan).toBeUndefined();
     expect(merged?.content?.map((node) => node.content?.[0]?.text)).toEqual(["A", "B"]);
-    expect(checkDoc(storedJSON(editor) as DocNode)).toBeNull();
     expect(runTableAction(editor, "split")).toBe(true);
     const row = storedJSON(editor).content?.[0]?.content?.[0]?.content;
     expect(row).toHaveLength(3);
@@ -364,7 +364,6 @@ describe("table commands", () => {
     const rows = storedJSON(editor).content?.[0]?.content;
     expect(rows?.[1]?.content?.[0]).toMatchObject({ type: "tableHeader", attrs: { rowspan: 2 } });
     expect(rows?.[2]?.content).toHaveLength(1);
-    expect(checkDoc(storedJSON(editor) as DocNode)).toBeNull();
     const side = editor.view.dom.querySelectorAll("th");
     expect(side[0]?.getAttribute("scope")).toBe("row");
     editor.destroy();

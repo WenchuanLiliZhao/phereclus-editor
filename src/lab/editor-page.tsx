@@ -11,6 +11,7 @@ import {
 } from "../engines/tiptap/index.ts";
 import basic from "../../fixtures/docs/basic.json";
 import "./demo.ts";
+import { labCaret, placeCaret, pointAfter } from "./caret.ts";
 import { defaultStatementNumbering, numberStatements, styleOf } from "../numbering/index.ts";
 import { labMentions } from "./fake-pm.ts";
 
@@ -77,6 +78,9 @@ export function EditorPage() {
 
   useEffect(() => {
     window.__demo = {
+      caret: labCaret,
+      placeCaret,
+      pointAfter,
       getDoc() {
         return doc;
       },

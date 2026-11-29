@@ -283,6 +283,9 @@ describe("statement panel host", () => {
       await pressEnter(editor);
       const field = aliasesField();
       expect(field).not.toBeNull();
+      const panel = document.querySelector("[data-testid='statement-panel']");
+      expect(panel?.textContent).toContain("Name");
+      expect(panel?.textContent).toContain("Aliases");
       await act(async () => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
         setter?.call(field, " Cauchy , , Schwarz, Cauchy ");

@@ -29,6 +29,7 @@ import { tiptapExtensions } from "../schema/index.ts";
 import "../schema/focus.scss";
 import { storedJSON } from "../schema/stored.ts";
 import { openedSelection, publishStatementTargets, type StatementTargets } from "../statement/index.ts";
+import { EnvironmentPanelHost } from "../environment/panel.tsx";
 import { StatementPanelHost } from "../statement/panel.tsx";
 import { EditorFrame } from "./frame.tsx";
 import { usePageKeys } from "./keys.ts";
@@ -213,6 +214,7 @@ export function TiptapEditor({
       <ReferencePreviewHost editor={editor} previewOf={previewOf} />
       {insert.overlays}
       <StatementPanelHost editor={editor} />
+      <EnvironmentPanelHost editor={editor} />
       <ListPanelHost editor={editor} />
       <TableMenuHost editor={editor} />
       <EditorFrame

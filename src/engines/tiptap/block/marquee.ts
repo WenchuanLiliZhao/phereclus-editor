@@ -182,6 +182,25 @@ function edgeSpeed(port: Port, y: number): number {
   return 0;
 }
 
+function lineGap(view: EditorView, pos: number, y: number): number {
+  const line = view.coordsAtPos(pos);
+  return y < line.top ? line.top - y : y > line.bottom ? y - line.bottom : 0;
+}
+
+/**
+ * The caret for a press outside the text. A press that lands between two
+ * blocks, such as beside the end of a line that runs in after a head, takes
+ * the side whose line is nearer the pointer.
+ */
+function caretBeside(view: EditorView, pos: number, y: number): Selection {
+  const $pos = view.state.doc.resolve(pos);
+  if ($pos.parent.inlineContent) return TextSelection.near($pos);
+  const before = Selection.findFrom($pos, -1, true);
+  const after = Selection.findFrom($pos, 1, true);
+  if (!before || !after) return before ?? after ?? TextSelection.near($pos);
+  return lineGap(view, before.head, y) <= lineGap(view, after.head, y) ? before : after;
+}
+
 const MARQUEE = "block-marquee";
 const BOX = "block-marquee-box";
 
@@ -370,7 +389,7 @@ class Marquee {
       const left = Math.min(Math.max(drag.x, prose.left + 1), prose.right - 1);
       const top = Math.min(Math.max(drag.y, prose.top + 1), prose.bottom - 1);
       const found = view.posAtCoords({ left, top });
-      if (found) selection = TextSelection.near(doc.resolve(found.pos));
+      if (found) selection = caretBeside(view, found.pos, top);
     }
     if (selection && !selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(selection));
     view.focus();

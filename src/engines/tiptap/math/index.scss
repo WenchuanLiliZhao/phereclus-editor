@@ -1,7 +1,7 @@
 /* The formula in the reading.
 
-   The guide sets a formula at the em of its line. A block formula is part of
-   the reading. It is centered in the measure, by the shift TeX uses, half of
+   A formula takes the em of its line. A block formula is part of the reading
+   and takes the body step, so that em is the body. It is centered in the measure, by the shift TeX uses, half of
    the width that remains after the formula, and it is not indented. A display
    that finds no break within the measure scrolls across rather than run under
    the edge.
@@ -10,6 +10,11 @@
    MathJax writes that face on the element, so the rule is important. */
 
 .tiptap-mathematics-render[data-type="block-math"] {
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  font-weight: var(--scale-weight);
+  font-style: var(--scale-style);
+  line-height: var(--scale-body-line-height);
   text-align: center;
   text-indent: 0;
 }

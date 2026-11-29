@@ -1,7 +1,8 @@
 /**
- * The panel of a statement.
- * It edits the aliases and copies a reference in the full form. The block
- * opens it through a slot, and Enter on a selected statement opens it too.
+ * The menu of a statement.
+ * It edits the name and the aliases, and copies a reference in the full form.
+ * Each field shows its name. The block opens it through a slot, and Enter on
+ * a selected statement opens it too.
  */
 
 import type { Editor } from "@tiptap/core";
@@ -14,6 +15,7 @@ import { bindStatementPanel, readStatementNumbers } from "../../../blocks/statem
 import { aliasesOf, readStatementTargets } from "../../../blocks/statement/targets.ts";
 import { environmentWord } from "../../../notation/notation.ts";
 import { gapOf, isImeKey, scrollParent } from "../shared/dom.ts";
+import { replaceTitle, titleText } from "../shared/title.ts";
 import styles from "./panel.module.scss";
 
 function knownKind(value: unknown): value is string {
@@ -51,6 +53,34 @@ export function writeStatementAliases(
   if (sameAliases(aliasesOf(node.attrs.aliases), next)) return false;
   const tr = closeHistory(editor.state.tr);
   tr.setNodeMarkup(statementPos, undefined, { ...node.attrs, aliases: [...next] });
+  editor.view.dispatch(tr);
+  return true;
+}
+
+/**
+ * Writes the name and the aliases when either differs.
+ * One history group holds both, so one undo restores the menu.
+ */
+export function writeStatementMenu(
+  editor: Editor,
+  statementPos: number,
+  title: string,
+  tags: readonly string[],
+  draft = "",
+): boolean {
+  const node = editor.state.doc.nodeAt(statementPos);
+  if (!node || node.type.name !== "statement") return false;
+  const next = commitTags(tags, draft);
+  const aliasSame = sameAliases(aliasesOf(node.attrs.aliases), next);
+  const titleSame = titleText(node) === title;
+  if (aliasSame && titleSame) return false;
+  let tr = closeHistory(editor.state.tr);
+  if (!titleSame) tr = replaceTitle(tr, statementPos, title);
+  if (!aliasSame) {
+    const live = tr.doc.nodeAt(statementPos);
+    if (!live) return false;
+    tr = tr.setNodeMarkup(statementPos, undefined, { ...live.attrs, aliases: [...next] });
+  }
   editor.view.dispatch(tr);
   return true;
 }
@@ -96,15 +126,19 @@ function headElement(editor: Editor, statementPos: number): HTMLElement | null {
   return head instanceof HTMLElement ? head : null;
 }
 
-function openingAliases(editor: Editor, pos: number): string[] {
+function openingNode(editor: Editor, pos: number): ProseNode | null {
   const node = editor.state.doc.nodeAt(pos);
-  if (!node || node.type.name !== "statement") return [];
-  return aliasesOf(node.attrs.aliases);
+  if (!node || node.type.name !== "statement") return null;
+  return node;
 }
 
 function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number; onClose: () => void }) {
-  const [tags, setTags] = useState<readonly string[]>(() => openingAliases(editor, pos));
+  const opened = openingNode(editor, pos);
+  const [title, setTitle] = useState(() => (opened ? titleText(opened) : ""));
+  const [tags, setTags] = useState<readonly string[]>(() => (opened ? aliasesOf(opened.attrs.aliases) : []));
   const [draft, setDraft] = useState("");
+  const titleRef = useRef(title);
+  titleRef.current = title;
   const tagsRef = useRef(tags);
   tagsRef.current = tags;
   const draftRef = useRef(draft);
@@ -115,7 +149,7 @@ function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number;
   onCloseRef.current = onClose;
 
   const leave = () => {
-    writeStatementAliases(editor, pos, tagsRef.current, draftRef.current);
+    writeStatementMenu(editor, pos, titleRef.current, tagsRef.current, draftRef.current);
     onCloseRef.current();
   };
   const leaveRef = useRef(leave);
@@ -125,6 +159,8 @@ function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number;
     const field = fieldRef.current;
     if (!field) return;
     const focus = () => {
+      // A field of the panel that already holds the focus keeps it; a frame can arrive after the reader has moved on.
+      if (panelRef.current?.contains(document.activeElement)) return;
       field.focus();
       const end = field.value.length;
       field.setSelectionRange(end, end);
@@ -190,6 +226,13 @@ function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number;
     };
   }, [editor, pos]);
 
+  const onNameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!leavesOnPanelKey(event.nativeEvent)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    leave();
+  };
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (!leavesOnPanelKey(event.nativeEvent)) return;
     event.preventDefault();
@@ -198,7 +241,7 @@ function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number;
   };
 
   const onCopy = () => {
-    writeStatementAliases(editor, pos, tagsRef.current, draftRef.current);
+    writeStatementMenu(editor, pos, titleRef.current, tagsRef.current, draftRef.current);
     const live = editor.state.doc.nodeAt(pos);
     const plain = live ? referencePlain(editor.state, live) : null;
     const id = live && typeof live.attrs.id === "string" ? live.attrs.id : "";
@@ -239,18 +282,34 @@ function StatementPanel({ editor, pos, onClose }: { editor: Editor; pos: number;
         event.preventDefault();
       }}
     >
-      <Tags
-        edge="none"
-        label="Aliases"
-        value={tags}
-        draft={draft}
-        inputRef={fieldRef}
-        onChange={(next, word) => {
-          setTags(next);
-          setDraft(word);
-        }}
-        onKeyDown={onKeyDown}
-      />
+      <label className={styles.field}>
+        <span className={styles.key}>Name</span>
+        {/* Departs from the spec. The package exports no text field, so this control is native. A rule inside the spec would use a control the package exports. */}
+        <input
+          ref={fieldRef}
+          className={styles.text}
+          type="text"
+          aria-label="Name"
+          spellCheck={false}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          onKeyDown={onNameKeyDown}
+        />
+      </label>
+      <div className={styles.field}>
+        <span className={styles.key}>Aliases</span>
+        <Tags
+          edge="none"
+          label="Aliases"
+          value={tags}
+          draft={draft}
+          onChange={(next, word) => {
+            setTags(next);
+            setDraft(word);
+          }}
+          onKeyDown={onKeyDown}
+        />
+      </div>
       <button type="button" className={styles.copy} onClick={onCopy}>
         Copy reference
       </button>

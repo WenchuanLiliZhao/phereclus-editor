@@ -1187,18 +1187,18 @@ test("the page menu mark shows on hover, and a right click opens the same menu",
   }
 });
 
-test("every page carries the notebook in its eyebrow, and the date is updated", async () => {
+test("a page with no number draws no eyebrow, and the date is updated", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
     app = await launch(folder);
     const window = await app.firstWindow();
-    await openFieldNotes(window);
+    await window.getByRole("button", { name: "Field notes", exact: true }).click();
     await sidebar(window).getByText("Notes", { exact: true }).click();
     const title = window.getByRole("textbox", { name: "Title" });
     const header = window.locator("header");
     await expect(title).toHaveValue("Notes");
-    await expect(header.getByText("Field notes", { exact: true })).toBeVisible();
+    await expect(header.getByText("Field notes", { exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Brief", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Deck", exact: true })).toHaveCount(0);
     await expect(window.getByText("2026-11-13T06:05:03.427Z")).toHaveCount(0);
@@ -1207,7 +1207,7 @@ test("every page carries the notebook in its eyebrow, and the date is updated", 
     await title.click();
     await expect(window.getByRole("button", { name: "Brief", exact: true })).toHaveCount(0);
     await expect(window.getByRole("button", { name: "Deck", exact: true })).toHaveCount(0);
-    await expect(header.getByText("Field notes", { exact: true })).toBeVisible();
+    await expect(header.getByText("Field notes", { exact: true })).toHaveCount(0);
     const deck = window.getByRole("textbox", { name: "Deck" });
     await expect(deck).toBeVisible();
     await deck.click();
@@ -1217,10 +1217,10 @@ test("every page carries the notebook in its eyebrow, and the date is updated", 
 
     await sidebar(window).getByText("Draft", { exact: true }).click();
     await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Draft");
-    await expect(header.getByText("Field notes · Overview", { exact: true })).toBeVisible();
+    await expect(header.getByText("Field notes · Overview", { exact: true })).toHaveCount(0);
     await window.getByRole("textbox", { name: "Title" }).click();
     await expect(window.getByRole("button", { name: "Brief", exact: true })).toHaveCount(0);
-    await expect(header.getByText("Field notes · Overview", { exact: true })).toBeVisible();
+    await expect(header.getByText("Field notes · Overview", { exact: true })).toHaveCount(0);
   } finally {
     await app?.close();
   }
@@ -1449,7 +1449,7 @@ test("a list mark follows its template and keeps the ink of the item", async () 
   }
 });
 
-test("Settings holds the statements, environments, marks, and macros of the folder", async () => {
+test("Settings holds the statements, environments, and macros of the folder", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
@@ -1468,7 +1468,7 @@ test("Settings holds the statements, environments, marks, and macros of the fold
     await expect(window.getByText("(a) (b) (c)", { exact: true })).toBeVisible();
     await expect(window.getByRole("button", { name: "Reference color", exact: true })).toBeVisible();
     await window.getByRole("button", { name: "Environments", exact: true }).click();
-    await expect(window.getByText("Marks", { exact: true })).toBeVisible();
+    await expect(window.getByText("Proof", { exact: true })).toBeVisible();
     await window.getByRole("button", { name: "Macros", exact: true }).click();
     await expect(window.getByRole("button", { name: "New macro", exact: true })).toBeVisible();
     await window.getByRole("button", { name: "Statements", exact: true }).click();
@@ -1611,11 +1611,48 @@ test("Curves and surfaces numbers its pages", async () => {
     app = await launch(folder);
     const window = await app.firstWindow();
     await window.setViewportSize({ width: 1440, height: 1200 });
-    await openCurves(window);
+    await openCurvesCover(window);
+    const toc = sidebar(window).getByRole("tree", { name: "Table of contents" });
     for (const title of ["Preface", "Historical note", "Bibliography"]) {
-      await expect(contents(window).getByRole("button", { name: title, exact: true })).toHaveCount(1);
+      await expect(toc.getByRole("button", { name: title, exact: true })).toHaveCount(1);
     }
-    await expect(contents(window).getByRole("button", { name: "1.2 Curvature", exact: true })).toHaveCount(1);
+    await expect(toc.getByRole("button", { name: "1.2 Curvature", exact: true })).toHaveCount(1);
+
+    const header = window.locator("header");
+    await sidebar(window).getByText("I Curves", { exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Curves");
+    const eyebrow = header.getByText("Part I", { exact: true });
+    await expect(eyebrow).toBeVisible();
+    const ink = await eyebrow.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const probe = document.createElement("span");
+      probe.style.fontSize = "var(--scale-body)";
+      probe.style.color = "var(--color-text-primary)";
+      document.body.append(probe);
+      const expected = getComputedStyle(probe);
+      const read = {
+        size: style.fontSize,
+        color: style.color,
+        expectedSize: expected.fontSize,
+        expectedColor: expected.color,
+      };
+      probe.remove();
+      return read;
+    });
+    expect(ink.size).toBe(ink.expectedSize);
+    expect(ink.color).toBe(ink.expectedColor);
+
+    await sidebar(window).getByText("1 Plane curves", { exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Plane curves");
+    await expect(header.getByText("Chapter 1", { exact: true })).toBeVisible();
+
+    await sidebar(window).getByText("1.1 Arc length", { exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Arc length");
+    await expect(header.getByText("Section 1.1", { exact: true })).toBeVisible();
+
+    await sidebar(window).getByText("Preface", { exact: true }).click();
+    await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Preface");
+    await expect(header.getByText(/^(Part|Chapter|Section|Appendix) /)).toHaveCount(0);
   } finally {
     await app?.close();
   }

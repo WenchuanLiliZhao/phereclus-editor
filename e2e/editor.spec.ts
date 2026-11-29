@@ -350,10 +350,8 @@ test("Enter after a block formula indents a new paragraph, and Backspace returns
   await page.keyboard.press("Shift+Meta+e");
   await expect(page.getByTestId("math-source")).toBeFocused();
   await page.keyboard.type("x");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+Enter");
   await expect(page.getByTestId("math-source")).toHaveCount(0);
-  await expect(page.locator(".tiptap-mathematics-render.ProseMirror-selectednode")).toHaveCount(1);
-  await page.keyboard.press("ArrowDown");
   await page.keyboard.type("where x is real");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Enter");

@@ -1,8 +1,8 @@
-/* The panel of a statement.
+/* The menu of a statement.
 
    It stands under the head and takes the edge, the ground, and the shade of
-   a menu, as the field of an inline formula does. The aliases are the tags
-   field, which draws no edge of its own. */
+   a menu. Each field shows its name. The aliases are the tags field, which
+   draws no edge of its own. */
 
 .panel {
   position: fixed;
@@ -21,6 +21,37 @@
 
 .away {
   visibility: hidden;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-1);
+  margin: 0;
+}
+
+.key {
+  margin: 0;
+  font-family: var(--control-family);
+  font-size: var(--scale-caption);
+  line-height: var(--scale-caption-line-height);
+  color: var(--color-text-secondary);
+}
+
+.text {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-medium);
+  margin: 0;
+  padding: 0 var(--control-inset-medium);
+  font-family: var(--control-family);
+  font-size: var(--control-text-medium);
+  line-height: var(--control-height-medium);
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius);
 }
 
 .copy {

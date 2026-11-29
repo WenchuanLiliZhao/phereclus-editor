@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "This notebook is a short account of curves and surfaces. It writes the curvature of a plane curve as "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "\\kappa"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -11,7 +11,7 @@ import { insertMath } from "./insert.ts";
 import { caretAtParagraphAfterFormula, editorWith, latexOf, press } from "./testing.ts";
 
 describe("paragraph opens", () => {
-  test("ArrowDown on a selected formula that ends its container makes a continuation", () => {
+  test("ArrowDown on a selected formula that ends its container moves into the following block", () => {
     const editor = editorWith({
       type: "doc",
       content: [
@@ -31,8 +31,8 @@ describe("paragraph opens", () => {
     press(editor, "ArrowDown");
     const at = editor.state.selection.$from;
     expect(at.parent.type.name).toBe("paragraph");
-    expect(at.parent.attrs.opens).toBe(false);
-    expect(at.node(at.depth - 1).type.name).toBe("statement");
+    expect(at.depth).toBe(1);
+    expect(editor.state.doc.child(0).childCount).toBe(2);
     editor.destroy();
   });
 
@@ -47,6 +47,7 @@ describe("paragraph opens", () => {
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)));
     press(editor, "ArrowDown");
     expect(editor.state.doc.childCount).toBe(2);
+    expect(editor.state.selection.$from.parent.textContent).toBe("after");
     editor.destroy();
   });
 

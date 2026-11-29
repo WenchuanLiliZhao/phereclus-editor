@@ -43,10 +43,10 @@
   max-width: var(--sheet-nine);
   margin: 0 0 var(--sp-4);
   font-family: var(--scale-family);
-  font-weight: var(--scale-weight);
+  font-weight: bold;
   font-style: var(--scale-style);
-  font-size: var(--scale-heading);
-  line-height: var(--scale-heading-line-height);
+  font-size: var(--scale-crosshead);
+  line-height: var(--scale-crosshead-line-height);
   letter-spacing: var(--scale-tracking);
   text-transform: var(--scale-case);
   color: var(--color-text-emph);

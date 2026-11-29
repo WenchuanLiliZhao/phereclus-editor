@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "doc": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "The sample measures a plane curve from a point fixed on it. That distance is the arc length "
+          },
+          {
+            "type": "inlineMath",
+            "attrs": {
+              "latex": "s"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

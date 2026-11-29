@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { Button } from "../../src/components/button";
-import { presetMarks, type NotebookMacro, type NotebookNotation } from "../../src/notation/notation.ts";
+import type { NotebookMacro, NotebookNotation } from "../../src/notation/notation.ts";
 import { carry } from "./settings-form.tsx";
 import styles from "./notebook-settings.module.scss";
 
@@ -113,8 +113,6 @@ export function MacroSettings({
   notation: NotebookNotation;
   onNotation: (next: NotebookNotation) => void;
 }) {
-  const reserved = new Set(presetMarks.map((item) => item.name));
-
   function replaceMacro(index: number, next: NotebookMacro) {
     onNotation(carry(notation, { macros: notation.macros.map((item, place) => (place === index ? next : item)) }));
   }
@@ -131,12 +129,7 @@ export function MacroSettings({
         <MacroRow
           key={index}
           item={item}
-          taken={
-            new Set([
-              ...reserved,
-              ...notation.macros.filter((_, place) => place !== index).map((macro) => macro.name),
-            ])
-          }
+          taken={new Set(notation.macros.filter((_, place) => place !== index).map((macro) => macro.name))}
           onChange={(next) => replaceMacro(index, next)}
           onRemove={() => onNotation(carry(notation, { macros: notation.macros.filter((_, place) => place !== index) }))}
         />

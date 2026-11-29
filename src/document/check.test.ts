@@ -1,5 +1,6 @@
 import { Editor, type JSONContent } from "@tiptap/core";
-import { Node } from "@tiptap/pm/model";
+import { DOMParser, Node } from "@tiptap/pm/model";
+import { CellSelection, mergeCells } from "@tiptap/pm/tables";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,36 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../../fixtures/docs"
 
 function load(name: string): DocNode {
   return JSON.parse(readFileSync(join(root, name), "utf8")) as DocNode;
+}
+
+function mounted(content: JSONContent) {
+  const element = document.createElement("div");
+  document.body.append(element);
+  const editor = new Editor({ element, extensions: tiptapExtensions(), content });
+  return { editor, element };
+}
+
+function release(editor: Editor, element: HTMLElement) {
+  editor.destroy();
+  element.remove();
+}
+
+function paragraph(text?: string): JSONContent {
+  return text ? { type: "paragraph", content: [{ type: "text", text }] } : { type: "paragraph" };
+}
+
+function cell(type: "tableCell" | "tableHeader", text?: string, attrs?: Record<string, unknown>): JSONContent {
+  return { type, attrs, content: [paragraph(text)] };
+}
+
+function cellPositions(doc: Node): number[] {
+  const found: number[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "tableCell" && node.type.name !== "tableHeader") return;
+    found.push(pos);
+    return false;
+  });
+  return found;
 }
 
 describe("stored documents", () => {
@@ -41,6 +72,75 @@ describe("stored documents", () => {
     const editor = new Editor({ extensions: tiptapExtensions(), content: doc as JSONContent });
     expect(storedJSON(editor)).toEqual(doc);
     editor.destroy();
+  });
+
+  test("a page with a footnote matches the editor schema", () => {
+    const doc: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { comments: ["Beside the block."] },
+          content: [
+            { type: "text", text: "Before " },
+            { type: "footnote", attrs: { text: "The first note." } },
+            { type: "text", text: " after." },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Later " },
+            { type: "footnote", attrs: { text: "The second note." } },
+          ],
+        },
+        {
+          type: "statement",
+          attrs: { kind: "theorem", id: "theorem0000000000000" },
+          content: [
+            { type: "statementName", content: [{ type: "text", text: "Name" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+          ],
+        },
+        { type: "codeBlock", content: [{ type: "text", text: "x = 1" }] },
+      ],
+    };
+    expect(checkDoc(doc)).toBeNull();
+  });
+
+  test("a stored merged table matches the editor schema", () => {
+    const { editor, element } = mounted({
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [cell("tableHeader", "A"), cell("tableHeader"), cell("tableHeader", "B")],
+            },
+          ],
+        },
+      ],
+    });
+    const cells = cellPositions(editor.state.doc);
+    const first = cells[0];
+    const last = cells[2];
+    if (first === undefined || last === undefined) throw new Error("No cell.");
+    editor.view.dispatch(editor.state.tr.setSelection(CellSelection.create(editor.state.doc, first, last)));
+    expect(mergeCells(editor.state, (tr) => editor.view.dispatch(tr))).toBe(true);
+    expect(checkDoc(storedJSON(editor) as DocNode)).toBeNull();
+    release(editor, element);
+  });
+
+  test("a stored pasted table matches the editor schema", () => {
+    const { editor, element } = mounted({ type: "doc", content: [{ type: "paragraph" }] });
+    const holder = document.createElement("div");
+    holder.innerHTML = "<table><tr><td>A</td><td>B</td></tr><tr><th rowspan=\"2\">Side</th><td>C</td></tr><tr><td colspan=\"1\">D</td></tr></table>";
+    const parsed = DOMParser.fromSchema(editor.schema).parse(holder);
+    editor.view.dispatch(editor.state.tr.replaceWith(0, editor.state.doc.content.size, parsed.content));
+    expect(checkDoc(storedJSON(editor) as DocNode)).toBeNull();
+    release(editor, element);
   });
 
   test("a statement inside a block quote is refused", () => {
@@ -288,7 +388,7 @@ describe("statement shape", () => {
     ).not.toBeNull();
   });
 
-  test("accepts a proof and a qed mark, and refuses a nested environment", () => {
+  test("accepts a proof and refuses a nested environment", () => {
     const doc: DocNode = {
       type: "doc",
       content: [
@@ -297,13 +397,7 @@ describe("statement shape", () => {
           attrs: { kind: "proof" },
           content: [
             { type: "environmentHead", content: [{ type: "text", text: "Sketch." }] },
-            {
-              type: "paragraph",
-              content: [
-                { type: "text", text: "Done" },
-                { type: "qed", attrs: { kind: "step" } },
-              ],
-            },
+            { type: "paragraph", content: [{ type: "text", text: "Done" }] },
           ],
         },
       ],
@@ -325,19 +419,5 @@ describe("statement shape", () => {
         ],
       })?.message,
     ).toBe("An environment is nested.");
-    expect(
-      checkDoc({
-        type: "doc",
-        content: [
-          {
-            type: "environment",
-            content: [
-              { type: "environmentHead", content: [{ type: "qed", attrs: { kind: "end" } }] },
-              { type: "paragraph" },
-            ],
-          },
-        ],
-      }),
-    ).not.toBeNull();
   });
 });

@@ -140,14 +140,6 @@
   --motion-move: 260ms;
   --motion-travel: 440ms;
 
-  /* Motion. The share of its entrance that an exit takes. */
-  --motion-exit-share: 0.6;
-
-  /* Motion. The curves. None of them overshoots. */
-  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0);
-  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
-
   /* The cover. Its insets, the width of the column of words, the room between the columns, and the
      width below which the columns stand one above the other, a number of body steps. */
   --cover-pad-block: var(--sp-6);
@@ -394,9 +386,10 @@ body {
 
 .marks > .icon {
   grid-area: 1 / 1;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.16, 1, 0.3, 1). Staying inside the spec would have kept the entrance curve as a custom property. */
   transition:
-    opacity var(--motion-move) var(--ease-enter),
-    transform var(--motion-move) var(--ease-enter);
+    opacity var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--motion-move) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cover:not(.dark) .marks > .toLight,
@@ -799,9 +792,10 @@ body {
 
 .glyphs > .icon {
   grid-area: 1 / 1;
+  /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This declaration writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have kept the move curve as a custom property. */
   transition:
     opacity var(--motion-ink) linear,
-    transform var(--motion-move) var(--ease-move);
+    transform var(--motion-move) cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .glyphs > .disclosure {
@@ -1115,7 +1109,7 @@ body {
 <script>
   /* Immersion. The formulas.
 
-     MathJax sets the formulas in mathjax-bonum, the face the editor uses, from the copy under
+     MathJax sets the formulas in Computer Modern, the face the editor uses, from the copy under
      node_modules. The combined component builds a menu, and that menu turns speech on from its own
      settings, whatever this page has said. It then starts a worker that loads sre/speech-worker.js
      from beside the component. That file is not there, and a page opened as a file cannot load a
@@ -1156,7 +1150,7 @@ body {
     },
   };
 </script>
-<script defer src="../../node_modules/@mathjax/mathjax-bonum-font/tex-mml-chtml-mathjax-bonum.js"></script>
+<script defer src="../../node_modules/@mathjax/mathjax-newcm-font/tex-mml-chtml-mathjax-newcm.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -1294,7 +1288,7 @@ body {
 <script>
 /* The behaviour of the cover.
 
-   Each section names the principle it serves. The durations, the curves, and the lengths are read from
+   Each section names the principle it serves. The durations and the lengths are read from
    the tuning at the head of the style, so that a tuning there reaches the script as well. */
 
 /* Motion. The tokens. */
@@ -1562,7 +1556,8 @@ for (const button of switches) {
     exchange.ready.then(() => {
       root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
-        { duration: travel, easing: token("--ease-move"), pseudoElement: "::view-transition-new(root)" },
+        /* Departs from the spec. Motion is a value of the system, and motion.scss holds the curves. This easing writes cubic-bezier(0.65, 0, 0.35, 1). Staying inside the spec would have read the move curve from the document. */
+        { duration: travel, easing: "cubic-bezier(0.65, 0, 0.35, 1)", pseudoElement: "::view-transition-new(root)" },
       );
     });
   });

@@ -1,12 +1,12 @@
 /**
- * The environments and the marks of the folder.
- * Proof and Paragraph are preset. A form the folder adds stands with them, and the marks follow.
+ * The environments of the folder.
+ * Proof and Paragraph are preset. A form the folder adds stands with them.
  */
 
 import { useState } from "react";
 import { Button } from "../../src/components/button";
 import { Dropdown } from "../../src/components/dropdown";
-import { builtinForms, defaultProofFace, presetMarks, type FormFace, type NotebookForm, type NotebookNotation } from "../../src/notation/notation.ts";
+import { builtinForms, defaultProofFace, type FormFace, type NotebookForm, type NotebookNotation } from "../../src/notation/notation.ts";
 import { BodyMenu, carry } from "./settings-form.tsx";
 import styles from "./notebook-settings.module.scss";
 
@@ -170,26 +170,6 @@ export function EnvironmentSettings({
       >
         New environment
       </Button>
-    </div>
-  );
-}
-
-export function MarkSettings() {
-  return (
-    <div className={styles.group}>
-      <div className={styles.groupName}>Marks</div>
-      <p className={styles.line}>
-        qedstep and qed are preset. They stand in the text, not in a formula. Each stands at the right of its line, a
-        quad after the words before it. When the quad and the mark do not fit, the mark stands alone on the next line,
-        still at the right.
-      </p>
-      {presetMarks.map((item) => (
-        <div key={item.name} className={styles.entry}>
-          <span className={`${styles.fieldName} ${styles.code}`}>{item.name}</span>
-          <p className={`${styles.line} ${styles.code}`}>{item.renders}</p>
-          <p className={styles.accountCopy}>{item.description}</p>
-        </div>
-      ))}
     </div>
   );
 }

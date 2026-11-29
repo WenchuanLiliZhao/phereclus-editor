@@ -7,7 +7,7 @@ import type { Editor } from "@tiptap/core";
 import type { DropdownEntry } from "../../../components/dropdown";
 import { addFootnote, footnoteAllowed } from "../comment/footnote.ts";
 import { addComment, commentTarget } from "../comment/index.ts";
-import { insertEnvironment, insertQed, type QedKind } from "../environment/index.ts";
+import { insertEnvironment } from "../environment/index.ts";
 import { insertFigure } from "../figure/index.ts";
 import { inlineFieldAt } from "../inline/index.ts";
 import type { InsertApi } from "../insert/index.tsx";
@@ -16,7 +16,7 @@ import { slashRange } from "../insert/triggers.ts";
 import { insertList } from "../list/index.ts";
 import { insertBlockquote, quotationAllowed } from "../quote/index.ts";
 import { insertTable, tableAllowed } from "../table/index.ts";
-import { formKindSet, presetMarks, statementKindSet, statementWord, builtinEnvironments, builtinForms, type NotebookNotation } from "../../../notation/notation.ts";
+import { formKindSet, statementKindSet, statementWord, builtinEnvironments, builtinForms, type NotebookNotation } from "../../../notation/notation.ts";
 import { slashDeletion } from "../reference/menu.ts";
 import { caretInBody, insertStatement } from "../statement/index.ts";
 
@@ -64,13 +64,6 @@ export function pageRows(
           label: command.label,
           onSelect: () => chooseEnvironment(command.id, api),
         }));
-  const marks = presetMarks
-    .filter((command) => matches(command.name))
-    .map((command) => ({
-      key: command.name,
-      label: command.name,
-      onSelect: () => chooseQed(command.name === "qedstep" ? "step" : "end", api),
-    }));
   const lists = [
     { key: "itemize", label: "Itemize", onSelect: () => chooseList("bulletList", api) },
     { key: "enumerate", label: "Enumerate", onSelect: () => chooseList("orderedList", api) },
@@ -83,7 +76,6 @@ export function pageRows(
   if (environments.length > 0) {
     items.push({ key: "environments", label: "Environments", items: rankedByQuery(environments, needle) });
   }
-  if (marks.length > 0) items.push({ key: "marks", label: "Marks", items: rankedByQuery(marks, needle) });
   return items;
 
   function withSlash(rowApi: InsertApi): Editor | null {
@@ -148,16 +140,6 @@ export function pageRows(
     if (!range) return;
     const pos = insertEnvironment(live, kind, range, formKindSet(notationOf().forms));
     if (pos == null) return;
-    live.view.focus();
-  }
-
-  function chooseQed(kind: QedKind, rowApi: InsertApi) {
-    const live = withSlash(rowApi);
-    if (!live) return;
-    const range = slashRange(live.state);
-    rowApi.closeSlash();
-    if (!range) return;
-    if (!insertQed(live, kind, range)) return;
     live.view.focus();
   }
 

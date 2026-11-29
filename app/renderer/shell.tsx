@@ -199,15 +199,6 @@ function findTitle(nodes: readonly PageNode[], id: string): string | undefined {
   return undefined;
 }
 
-function parentTitles(nodes: readonly PageNode[], id: string, ancestors: string[] = []): string[] | null {
-  for (const node of nodes) {
-    if (node.id === id) return ancestors;
-    const nested = parentTitles(node.children, id, [...ancestors, node.title]);
-    if (nested !== null) return nested;
-  }
-  return null;
-}
-
 function dropBodies(current: Map<string, DocNode>, ids: ReadonlySet<string>): Map<string, DocNode> {
   let changed = false;
   const next = new Map(current);
@@ -1325,7 +1316,6 @@ export function Shell() {
       ? ""
       : (findTitle(drawn?.tree ?? [], location.pageId) ?? entry?.title ?? "");
   const pageOpening = opening?.id === activePageAddress ? opening : null;
-  const parents = location.kind === "page" ? (parentTitles(drawn?.tree ?? [], location.pageId) ?? []) : [];
   const notebookSummary =
     activeNotebookId === null ? undefined : notebooks.find((notebook) => notebook.id === activeNotebookId);
   const bookStyle = notebookSummary?.style ?? "mathematics";
@@ -1529,9 +1519,6 @@ export function Shell() {
         title={title}
         deck={pageOpening?.deck ?? ""}
         updated={pageOpening?.updated ?? ""}
-        notebookTitle={notebookSummary?.title ?? ""}
-        parents={parents}
-        number={numbers.get(location.pageId) ?? ""}
         statementNumbers={statementNumbers}
         statementTargets={statementTargets}
         pageTargets={pageTargets}

@@ -146,7 +146,7 @@ async function insertTheorem(page: Page) {
   await page.keyboard.type("\\");
   await chooseSlash(page, "Theorem");
   await expect(page.locator("[data-statement-name]")).toBeVisible();
-  await expect.poll(() => caretPlace(page)).toBe("name");
+  await expect.poll(() => caretPlace(page)).toBe("statement");
 }
 
 async function dragBar(page: Page, depth: string, target: Locator, position: { x: number; y: number }) {
@@ -195,42 +195,24 @@ test("a theorem from the slash menu keeps kind and id and an empty name", async 
   expect(JSON.stringify(doc)).not.toContain('"name":');
 });
 
-test("a statement name takes an inline formula and refuses a block formula", async ({ page }) => {
+test("the statement menu sets the name and shows the field names", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.type("Cauchy");
-  await page.keyboard.press("Shift+Meta+e");
-  await expect(page.getByTestId("math-source")).toHaveCount(0);
-  expect(JSON.stringify(await readDoc(page))).not.toContain("blockMath");
-  expect(JSON.stringify(await readDoc(page))).not.toContain("inlineMath");
-
-  await page.keyboard.press("Meta+e");
-  await expect(page.getByTestId("math-source")).toBeFocused();
-  await page.keyboard.type("a");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("math-source")).toHaveCount(0);
-  await expect.poll(() => caretPlace(page)).toBe("name");
-
+  await page.getByTestId("statement-head").click();
+  await expect(page.getByTestId("statement-panel").getByText("Name", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("statement-panel").getByText("Aliases", { exact: true })).toBeVisible();
+  const name = page.getByRole("textbox", { name: "Name" });
+  await expect(name).toBeFocused();
+  await name.fill("Cauchy");
+  await name.press("Enter");
+  await expect(name).toHaveCount(0);
   const named = statementOf(await readDoc(page));
-  expect(named.attrs).not.toHaveProperty("name");
-  const name = named.content?.[0];
-  expect(name?.type).toBe("statementName");
-  expect(textOf(name)).toContain("Cauchy");
-  expect(JSON.stringify(name)).toContain('"type":"inlineMath"');
-  expect(JSON.stringify(name)).toContain('"latex":"a"');
-  expect(JSON.stringify(named.content?.slice(1) ?? [])).not.toContain("inlineMath");
+  expect(textOf(named.content?.[0])).toBe("Cauchy");
+  expect(JSON.stringify(named)).not.toContain("inlineMath");
   expect(JSON.stringify(named)).not.toContain("blockMath");
-
-  await page.keyboard.type("\\");
-  await expect(page.getByRole("menu")).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Inline math" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Block math" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Quotation" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Theorem" })).toHaveCount(0);
 });
 
-test("Enter in an empty name moves into the body", async ({ page }) => {
+test("inserting a theorem leaves the caret in the body", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await expect.poll(() => caretPlace(page)).toBe("statement");
   const statement = statementOf(await readDoc(page));
   expect(textOf(statement.content?.[0])).toBe("");
@@ -241,7 +223,6 @@ test("Enter in an empty name moves into the body", async ({ page }) => {
 
 test("the statement body offers block math and does not hold a heading", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await expect.poll(() => caretPlace(page)).toBe("statement");
   await page.keyboard.type("\\");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -263,7 +244,6 @@ test("the statement body offers block math and does not hold a heading", async (
 
 test("Enter splits a paragraph inside a statement", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.type("Alpha");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Beta");
@@ -283,7 +263,6 @@ test("Enter splits a paragraph inside a statement", async ({ page }) => {
 
 test("two Enters leave a statement and undo restores the leaving", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.type("Alpha");
   await page.keyboard.press("Enter");
   await expect.poll(() => caretPlace(page)).toBe("statement");
@@ -304,7 +283,6 @@ test("two Enters leave a statement and undo restores the leaving", async ({ page
 
 test("Enter in the only body block leaves the caret and keeps the block", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await expect.poll(() => caretPlace(page)).toBe("statement");
   await expect(page.locator("[data-statement] > p")).toHaveCount(1);
   await page.keyboard.press("Enter");
@@ -316,7 +294,6 @@ test("Enter in the only body block leaves the caret and keeps the block", async 
 
 test("Enter in an empty middle paragraph does not split the statement", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.type("Before");
   await page.keyboard.press("Enter");
   await page.keyboard.type("X");
@@ -344,7 +321,6 @@ test("Enter in an empty middle paragraph does not split the statement", async ({
 
 test("a following empty paragraph is reused when a statement is left", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.type("Lead");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Alpha");
@@ -378,15 +354,12 @@ test("a following empty paragraph is reused when a statement is left", async ({ 
 
 test("Enter after a block formula opens a paragraph, the next Enter leaves, and Backspace selects the formula", async ({ page }) => {
   await insertTheorem(page);
-  await page.keyboard.press("Enter");
   await page.keyboard.type("Lead");
   await page.keyboard.press("Shift+Meta+e");
   await expect(page.getByTestId("math-source")).toBeFocused();
   await page.keyboard.type("x");
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+Enter");
   await expect(page.getByTestId("math-source")).toHaveCount(0);
-  await expect(page.locator(".tiptap-mathematics-render.ProseMirror-selectednode")).toHaveCount(1);
-  await page.keyboard.press("ArrowDown");
 
   const paragraph = page.locator("[data-statement] > .tiptap-mathematics-render[data-type='block-math'] + p");
   await expect(paragraph).toHaveCount(1);
@@ -526,9 +499,11 @@ test("a blurred editor hides its block bar", async ({ page }) => {
 test("a click on the head edits aliases and Enter stores them", async ({ page }) => {
   await insertTheorem(page);
   await page.getByTestId("statement-head").click();
+  await expect(page.getByTestId("statement-panel").getByText("Name", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("statement-panel").getByText("Aliases", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
   const field = page.getByRole("textbox", { name: "Aliases" });
   await expect(field).toBeVisible();
-  await expect(field).toBeFocused();
   const caretInName = await page.evaluate(() => {
     const node = document.activeElement;
     return node instanceof Element && Boolean(node.closest("[data-statement-name]"));

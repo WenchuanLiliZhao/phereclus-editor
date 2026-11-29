@@ -250,6 +250,7 @@ describe("notebook store", () => {
     const sketch = await readFile(join(fixtureRoot, sketchId, NOTEBOOK_FILE), "utf8");
     const curve = await readFile(join(fixtureRoot, curveId, NOTEBOOK_FILE), "utf8");
     const curveMeta = parseNotebook(curve);
+    const playbookMeta = parseNotebook(await readFile(join(fixtureRoot, "9GrVaK50rXCKMmRhkFmqq", NOTEBOOK_FILE), "utf8"));
     expect(await listNotebooks(fixtureRoot)).toEqual([
       {
         id: fieldId,
@@ -285,11 +286,21 @@ describe("notebook store", () => {
         id: "styleN0tebook0ddddddd",
         title: "Styles",
         created: "2026-11-16T01:00:00.000Z",
-        updated: "2026-11-16T01:00:00.000Z",
+        updated: "2026-11-26T12:01:07.939Z",
         style: "mathematics",
         numbering: defaultNumbering(),
         statements: defaultStatementNumbering(),
         notation: defaultNotation(),
+      },
+      {
+        id: "9GrVaK50rXCKMmRhkFmqq",
+        title: "UI/UX Design Playbook",
+        created: "2026-11-21T11:49:15.609Z",
+        updated: "2026-11-22T11:49:54.669Z",
+        style: playbookMeta.style,
+        numbering: playbookMeta.numbering,
+        statements: playbookMeta.statements,
+        notation: playbookMeta.notation,
       },
     ]);
     expect(await readFile(join(fixtureRoot, sketchId, marginId, META_FILE), "utf8")).toBe(

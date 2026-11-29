@@ -1,4 +1,4 @@
-/* A qed mark.
+/* The square a proof draws at its end.
 
    In text, amsthm sets `\unskip`, a break that is almost forbidden, an empty
    box, then `\nobreak\hfill\quad` and the symbol. The mark stays on the
@@ -10,7 +10,8 @@
    The symbol rests on the baseline. A pad of half the leading would set it
    on the bottom of the em box, a descender below the letters. The strut is
    an x in the face of the line, and the symbol, which has no baseline of
-   its own, meets the strut's. */
+   its own, meets the strut's. A proof that does not end in a paragraph
+   draws the same mark on a line of its own. */
 
 [data-qed] {
   float: right;
@@ -33,15 +34,28 @@
   visibility: hidden;
 }
 
-[data-qed="step"] [data-qed-mark] {
+[data-qed="end"] [data-qed-mark] {
   box-sizing: border-box;
   width: 0.6em;
   height: 0.675em;
   border: 0.04em solid currentColor;
 }
 
-[data-qed="end"] [data-qed-mark] {
-  width: 0.6em;
-  height: 0.6em;
-  background: currentColor;
+/* A line of its own keeps the voice of a paragraph, so its square is the square a paragraph draws. */
+[data-qed-line] {
+  display: flow-root;
+  font-family: var(--scale-family);
+  font-size: var(--scale-body);
+  line-height: var(--scale-body-line-height);
+}
+
+/* The empty paragraph that ends a proof keeps its line, and the square is drawn on it from the line that follows. */
+[data-qed-line][data-qed-over] {
+  margin-top: -1lh;
+  pointer-events: none;
+}
+
+/* A bottom margin on that paragraph would collapse with the pull above and lower the square. */
+[data-environment] > p:has(+ [data-qed-over]) {
+  margin-bottom: 0;
 }

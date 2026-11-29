@@ -1,10 +1,14 @@
 /**
  * The formula face.
  *
- * The guide sets a formula with MathJax, in mathjax-bonum, at the em of its
- * line. A display is centered in the measure by the shift TeX uses, half of
- * the width that remains after the formula, and a display that does not fit
- * the measure breaks. The TeX input is the kernel, ams, the
+ * A formula is set with MathJax, in TeX Gyre Bonum, at the em of its
+ * line. The ex is that face's own x-height, the middle the type scale reads
+ * on the math face, so a length taken in ex stays with the letters. The
+ * upright letters are the reading face, so the ascender and the descender
+ * of the two faces meet, and the math italic may stand across the middle
+ * line of the reading, as the type scale allows. A display is centered in
+ * the measure by the shift TeX uses, half of the width that remains after
+ * the formula, and a display that does not fit the measure breaks. The TeX input is the kernel, ams, the
  * extensions that input fetches when a command asks for them, and
  * mathtools. They are loaded here at the start, because this bundle has
  * no component loader. An unknown command stays an error, so the field can
@@ -125,6 +129,17 @@ function fontRoot(): string {
   return `${base.endsWith("/") ? base : `${base}/`}mathjax-bonum`;
 }
 
+/* The ex of a formula.
+
+   The type scale reads the middle of the math face as the ascent of its x.
+   That ascent is the face's x-height, and the ex is that height of the em. */
+
+function formulaEx(em: number): number {
+  const height = chtml?.font.params.x_height;
+  if (typeof height !== "number" || !(height > 0)) return em / 2;
+  return em * height;
+}
+
 function installFaces(output: CHTML<HTMLElement, Text, Document>) {
   if (Object.keys(dynamicFace).length === 0) {
     throw new Error("The formula face has no metric files.");
@@ -228,13 +243,13 @@ export function formulaReads(latex: string, display: boolean): boolean {
 
 /** Draw `latex`. The callback may run after a face file arrives. A later call does not cancel this one; the caller drops a stale result. */
 export function drawFormula(latex: string, display: boolean, width: number | null, em: number, place: Place) {
+  const documentMath = engine();
   const options = {
     display,
     em,
-    ex: em / 2,
+    ex: formulaEx(em),
     ...(width != null ? { containerWidth: width } : {}),
   };
-  const documentMath = engine();
   try {
     deliver(documentMath.convert(prepared(latex), options), place);
   } catch (error) {

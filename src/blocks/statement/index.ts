@@ -7,6 +7,7 @@
 
 import { mergeAttributes, Node } from "@tiptap/core";
 import { statementKeys } from "./keys.ts";
+import { titleGuard } from "../title.ts";
 import { statementGuard, statementNumbersPlugin } from "./guard.ts";
 import { readingFacePlugin } from "../reading-face.ts";
 import { StatementRef } from "./reference.ts";
@@ -64,6 +65,8 @@ const Statement = Node.create({
   content: `statementName (${body})+`,
   defining: true,
   isolating: true,
+  // The name takes the caret, so the start of the statement is no gap.
+  allowGapCursor: false,
 
   addExtensions() {
     return [StatementName, statementKeys, StatementRef];
@@ -102,7 +105,7 @@ const Statement = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [statementNumbersPlugin(), readingFacePlugin(), statementGuard(), statementTargetsPlugin()];
+    return [statementNumbersPlugin(), readingFacePlugin(), statementGuard(), statementTargetsPlugin(), titleGuard()];
   },
 });
 

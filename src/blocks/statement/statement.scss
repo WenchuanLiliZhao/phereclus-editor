@@ -2,7 +2,7 @@
 
    The head is the kind and the number, drawn at the start of the name. The
    parentheses and the period are drawn here, and they are not stored. When the
-   first block of the body is a paragraph, the name floats into that line. When
+   first block of the body is a paragraph, the name stands in that line. When
    it is not, the name stands on its own line and the period is omitted.
 
    A paragraph inside a statement takes the voice of a paragraph of the sheet.
@@ -19,7 +19,9 @@
 }
 
 [data-statement] > [data-statement-name] {
-  float: left;
+  /* Departs from the spec. A run-in head in the sheet floats beside the paragraph, and a line after the first is shortened for the whole height of that float. The head of a statement is inline in the first line, so a later line keeps the full measure. A rule inside the spec would float the head. */
+  display: inline;
+  cursor: pointer;
   margin: 0 0.5em 0 0;
   font-family: var(--scale-family);
   font-size: var(--scale-body);
@@ -46,7 +48,6 @@
 }
 
 [data-statement]:has(> :nth-child(2):not(p)) > [data-statement-name] {
-  float: none;
   display: block;
   margin: 0 0 var(--sp-3) 0;
 }
@@ -69,31 +70,12 @@
   content: ".";
 }
 
-/* The prompt stands only in an editor that has focus. A selection left in an
-   empty name after the editor loses focus, and a reading that cannot be
-   edited, draw the head and its period alone. */
-.ProseMirror-focused [data-statement-name][data-empty][data-caret] [data-testid="statement-head"]::after {
-  content: none;
-}
-
-.ProseMirror-focused [data-statement-name][data-empty][data-caret]::after {
-  content: "(Name).";
-  color: var(--color-text-negative);
-  font-weight: 400;
-  font-variant-caps: normal;
-  letter-spacing: normal;
-}
-
 [data-statement]:has(> :nth-child(2):not(p)) [data-statement-name]:not([data-empty])::after {
   content: ")";
 }
 
 [data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty] [data-testid="statement-head"]::after {
   content: none;
-}
-
-.ProseMirror-focused [data-statement]:has(> :nth-child(2):not(p)) [data-statement-name][data-empty][data-caret]::after {
-  content: "(Name)";
 }
 
 [data-live-reading] .ProseMirror [data-statement] > p {
@@ -114,8 +96,15 @@
 }
 
 [data-live-reading] .ProseMirror [data-statement] > [data-statement-name] + p {
+  display: inline;
   margin-top: 0;
   text-indent: 0;
+}
+
+/* The caret at the start of this paragraph otherwise paints before the closing parenthesis. */
+[data-caret-anchor] {
+  display: inline-block;
+  width: 0;
 }
 
 [data-statement][data-statement-body="italic"] {

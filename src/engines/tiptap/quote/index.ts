@@ -8,71 +8,25 @@ import type { Editor } from "@tiptap/core";
 import { Blockquote } from "@tiptap/extension-blockquote";
 import { Fragment, type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { leaveContainer } from "../../../blocks/empty-enter.ts";
 import { inlineFieldAt } from "../inline/index.ts";
 import { placeBlock } from "../shared/place.ts";
 
 /**
- * Enter on the last empty paragraph leaves the quotation, one level.
- * The paragraph is removed unless it is the quotation's only block, and the
- * caret stands in the paragraph after the quotation. A quotation inside a
- * statement or an environment stays inside that block. These run before the
- * default split, and a non-empty paragraph still splits where it stands.
+ * Enter in an empty paragraph leaves the quotation, one level, as an empty
+ * list item leaves its list. A quotation inside a statement or an environment
+ * stays inside that block. A non-empty paragraph still splits where it stands.
  */
-function leaveBlockquote(editor: Editor): boolean {
-  const selection = editor.state.selection;
-  if (!(selection instanceof TextSelection) || !selection.empty) return false;
-  const at = selection.$from;
-  if (at.parent.type.name !== "paragraph" || at.parent.content.size !== 0 || at.depth < 2) return false;
-  const quote = at.node(-1);
-  if (quote.type.name !== "blockquote") return false;
-  if (at.index(-1) !== quote.childCount - 1) return false;
-
-  const onlyChild = quote.childCount === 1;
-  const quotePos = at.before(-1);
-  const afterQuote = quotePos + quote.nodeSize;
-  let tr = editor.state.tr;
-  if (!onlyChild) tr = tr.delete(at.before(), at.after());
-
-  const mappedAfter = tr.mapping.map(afterQuote);
-  const next = tr.doc.nodeAt(mappedAfter);
-  const paragraph = editor.schema.nodes.paragraph;
-  if (!paragraph) return false;
-  if (next?.type.name === "paragraph" && next.content.size === 0) {
-    tr = tr.setSelection(TextSelection.create(tr.doc, mappedAfter + 1));
-  } else {
-    const slot = tr.doc.resolve(mappedAfter);
-    if (!slot.parent.canReplaceWith(slot.index(), slot.index(), paragraph)) return false;
-    tr = tr.insert(mappedAfter, paragraph.create());
-    tr = tr.setSelection(TextSelection.create(tr.doc, mappedAfter + 1));
-  }
-  editor.view.dispatch(tr);
-  return true;
+function leaveQuote(editor: Editor): boolean {
+  return leaveContainer(editor, { name: "blockquote", bodyStart: 0 });
 }
 
-/** An empty paragraph that is not the last block stays inside, so Enter does not split the quotation. */
-function splitEmptyQuote(editor: Editor): boolean {
-  const selection = editor.state.selection;
-  if (!(selection instanceof TextSelection) || !selection.empty) return false;
-  const at = selection.$from;
-  if (at.parent.type.name !== "paragraph" || at.parent.content.size !== 0 || at.depth < 2) return false;
-  const quote = at.node(-1);
-  if (quote.type.name !== "blockquote") return false;
-  if (at.index(-1) === quote.childCount - 1) return false;
-  const paragraph = editor.schema.nodes.paragraph;
-  if (!paragraph) return false;
-  const after = at.after();
-  let tr = editor.state.tr.insert(after, paragraph.create());
-  tr = tr.setSelection(TextSelection.create(tr.doc, after + 1));
-  editor.view.dispatch(tr);
-  return true;
-}
-
-/** The quotation, with Enter lifting its last empty paragraph one level. */
+/** The quotation, with Enter lifting an empty paragraph one level. */
 export const PageBlockquote = Blockquote.extend({
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
-      Enter: () => leaveBlockquote(this.editor) || splitEmptyQuote(this.editor),
+      Enter: () => leaveQuote(this.editor),
     };
   },
 });
