@@ -224,7 +224,9 @@ export function Page({
     );
   return (
     <div className={styles.folio}>
-      <div className={styles.page}>
+      {/* Each page takes a scroller of its own. A kept scroller keeps its place, and Chromium has been seen
+          to keep tiles of the earlier page in its layer, drawn where no element stands. */}
+      <div key={activeId ?? ""} className={styles.page}>
         <Sheet variant="documentation" className={styles.sheet}>
           {titleInput === null ? null : (
             <Masthead

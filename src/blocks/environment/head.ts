@@ -56,8 +56,28 @@ function headDecorations(state: EditorState): DecorationSet {
     } else if (endsWithPunct(head)) {
       attrs["data-punct"] = "true";
     }
-    if (Object.keys(attrs).length === 0) return;
-    decorations.push(Decoration.node(headPos, headPos + head.nodeSize, attrs));
+    if (Object.keys(attrs).length > 0) {
+      decorations.push(Decoration.node(headPos, headPos + head.nodeSize, attrs));
+    }
+    // The first paragraph shares its line with the head. Chrome paints a caret
+    // at the start of that paragraph before the period, which is only a
+    // stylesheet mark, once the head holds text. A zero-width box at the start
+    // of the paragraph gives the caret a place after that mark.
+    const body = node.child(1);
+    if (body?.type.name === "paragraph") {
+      decorations.push(
+        Decoration.widget(
+          headPos + head.nodeSize + 1,
+          () => {
+            const anchor = document.createElement("span");
+            anchor.dataset.caretAnchor = "";
+            anchor.append(document.createTextNode("\u200b"));
+            return anchor;
+          },
+          { side: -1, ignoreSelection: true, key: `caret-anchor:${pos}` },
+        ),
+      );
+    }
   });
   return DecorationSet.create(state.doc, decorations);
 }

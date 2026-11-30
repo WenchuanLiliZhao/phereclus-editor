@@ -50,6 +50,40 @@ describe("environments", () => {
     editor.destroy();
   });
 
+  test("the caret anchor stands at the start of the first paragraph", () => {
+    const renamed = editorWith(proofDoc({ type: "environmentHead", content: [{ type: "text", text: "Proof outline" }] }));
+    const anchor = renamed.view.dom.querySelector("[data-environment] > p [data-caret-anchor]");
+    expect(anchor).not.toBeNull();
+    expect(anchor?.closest("[data-environment-head]")).toBeNull();
+    renamed.destroy();
+
+    const empty = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "environment",
+          attrs: { kind: "proof" },
+          content: [{ type: "environmentHead" }, { type: "paragraph" }],
+        },
+      ],
+    });
+    expect(empty.view.dom.querySelector("[data-environment] > p [data-caret-anchor]")).not.toBeNull();
+    empty.destroy();
+
+    const formula = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "environment",
+          attrs: { kind: "proof" },
+          content: [{ type: "environmentHead" }, { type: "blockMath", attrs: { latex: "x" } }],
+        },
+      ],
+    });
+    expect(formula.view.dom.querySelector("[data-caret-anchor]")).toBeNull();
+    formula.destroy();
+  });
+
   test("a replaced head keeps its words, and a final period is not doubled", () => {
     const editor = editorWith(proofDoc({ type: "environmentHead", content: [{ type: "text", text: "Sketch" }] }));
     const head = editor.view.dom.querySelector("[data-environment-head]");
