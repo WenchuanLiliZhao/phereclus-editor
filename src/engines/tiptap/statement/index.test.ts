@@ -6,7 +6,7 @@
 
 import { Editor, type JSONContent } from "@tiptap/core";
 import { Fragment, Slice, type Node as ProseNode } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, test } from "vitest";
 import type { DocNode } from "../../../document/node.ts";
 import { ENTITY_ID_PATTERN } from "../../../grammar/mentions.ts";
@@ -232,6 +232,72 @@ describe("openedSelection", () => {
     expect(named.state.selection.$from.parent.type.name).toBe("paragraph");
     expect(named.state.selection.$from.parent.textContent).toBe("Body");
     named.destroy();
+  });
+
+  test("opens in the first item when the body starts with a list, and selects a formula", () => {
+    const listed = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [
+            { type: "statementName" },
+            {
+              type: "orderedList",
+              content: [
+                { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(listed.state.selection.$from.parent.type.name).toBe("statementName");
+    listed.view.dispatch(listed.state.tr.setMeta("addToHistory", false));
+    expect(listed.state.selection).toBeInstanceOf(TextSelection);
+    expect(listed.state.selection.$from.parent.textContent).toBe("One");
+    listed.destroy();
+
+    const opened = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [
+            { type: "statementName" },
+            {
+              type: "bulletList",
+              content: [
+                { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const intoItem = openedSelection(opened.state);
+    expect(intoItem).toBeInstanceOf(TextSelection);
+    if (intoItem) opened.view.dispatch(opened.state.tr.setSelection(intoItem));
+    expect(opened.state.selection.$from.parent.type.name).toBe("paragraph");
+    expect(opened.state.selection.$from.parent.textContent).toBe("One");
+    opened.destroy();
+
+    const formula = editorWith({
+      type: "doc",
+      content: [
+        {
+          type: "statement",
+          attrs: { kind: "definition", id: "s" },
+          content: [{ type: "statementName" }, { type: "blockMath", attrs: { latex: "x" } }],
+        },
+      ],
+    });
+    const intoFormula = openedSelection(formula.state);
+    expect(intoFormula).toBeInstanceOf(NodeSelection);
+    expect(intoFormula instanceof NodeSelection && intoFormula.node.type.name).toBe("blockMath");
+    formula.destroy();
   });
 });
 

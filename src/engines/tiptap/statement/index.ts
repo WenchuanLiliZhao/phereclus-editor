@@ -7,8 +7,9 @@
 import { isStatementKind } from "../../../numbering/index.ts";
 import type { Editor } from "@tiptap/core";
 import { type Node as ProseNode, type NodeType } from "@tiptap/pm/model";
-import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { TextSelection, type EditorState, type Selection, type Transaction } from "@tiptap/pm/state";
 import { drawStatementId } from "../../../blocks/statement/id.ts";
+import { selectionInBody } from "../../../blocks/title.ts";
 import { statementBody } from "../../../blocks/statement/index.ts";
 import { aliasesOf, type NameRun } from "../../../blocks/statement/targets.ts";
 import type { DocNode } from "../../../document/node.ts";
@@ -124,9 +125,10 @@ function statementNode(type: NodeType, name: NodeType, paragraph: NodeType, kind
 /**
  * The selection a document should open on, when the opening caret stands in a title.
  * The title is set from the menu, so the caret moves into the body.
+ * A body that holds text takes a caret at its start. An atom is selected as a node.
  * A caret that is already in the body is left as it is.
  */
-export function openedSelection(state: EditorState): TextSelection | null {
+export function openedSelection(state: EditorState): Selection | null {
   const selection = state.selection;
   if (!selection.empty) return null;
   const at = selection.$from;
@@ -134,9 +136,9 @@ export function openedSelection(state: EditorState): TextSelection | null {
   if ((parent !== "statementName" && parent !== "environmentHead") || at.depth < 2) return null;
   const container = at.node(-1);
   const body = container.childCount > 1 ? container.child(1) : null;
-  if (!body?.isTextblock) return null;
-  const bodyPos = at.before(-1) + 1 + container.child(0).nodeSize + 1;
-  const next = TextSelection.create(state.doc, bodyPos);
+  if (!body) return null;
+  const bodyPos = at.before(-1) + 1 + container.child(0).nodeSize;
+  const next = selectionInBody(state.doc, bodyPos, body);
   if (next.eq(selection)) return null;
   return next;
 }

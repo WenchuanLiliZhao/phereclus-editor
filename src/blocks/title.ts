@@ -2,10 +2,12 @@
  * The title of a statement and of an environment is not typed in the text.
  * The menu writes it. A selection that lands in the title moves on: into the
  * body, or, when it came from that body, to the block before the container.
+ * A body that holds text takes a caret at its start. An atom is selected as a node.
  * Backspace at the start of the first body block does not join the title.
  */
 
-import type { EditorState, Transaction } from "@tiptap/pm/state";
+import type { Node as ProseNode } from "@tiptap/pm/model";
+import type { EditorState, Selection, Transaction } from "@tiptap/pm/state";
 import { NodeSelection, Plugin, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
@@ -29,15 +31,26 @@ function cameFromBody(oldState: EditorState, containerPos: number): boolean {
   return false;
 }
 
+/**
+ * The selection that stands in the first body block.
+ * A text block, and a block that contains one, take a caret at the start of that text.
+ * An atom, which has no such place, is selected as a node.
+ */
+export function selectionInBody(doc: ProseNode, bodyPos: number, body: ProseNode): Selection {
+  if (body.isTextblock) return TextSelection.create(doc, bodyPos + 1);
+  const end = bodyPos + body.nodeSize;
+  const near = TextSelection.near(doc.resolve(Math.min(bodyPos + 1, doc.content.size)), 1);
+  if (near.from > bodyPos && near.to < end) return near;
+  return NodeSelection.create(doc, bodyPos);
+}
+
 function moveToBody(state: EditorState, containerPos: number): Transaction | null {
   const container = state.doc.nodeAt(containerPos);
   if (!container || container.childCount < 2) return null;
   const head = container.child(0);
   const body = container.child(1);
   const bodyPos = containerPos + 1 + head.nodeSize;
-  const next = body.isTextblock
-    ? TextSelection.create(state.doc, bodyPos + 1)
-    : NodeSelection.create(state.doc, bodyPos);
+  const next = selectionInBody(state.doc, bodyPos, body);
   if (next.eq(state.selection)) return null;
   return state.tr.setSelection(next);
 }
