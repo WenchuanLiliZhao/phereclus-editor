@@ -160,6 +160,15 @@ function collectTitles(nodes: readonly PageNode[], titles: Map<string, string>) 
   }
 }
 
+function titleInTree(nodes: readonly PageNode[], id: string): string | null {
+  for (const node of nodes) {
+    if (node.id === id) return node.title;
+    const nested = titleInTree(node.children, id);
+    if (nested !== null) return nested;
+  }
+  return null;
+}
+
 function pageIdsOf(listing: WorkspaceListing): Set<string> {
   const ids = new Set<string>();
   const walk = (nodes: readonly PageNode[]) => {
@@ -349,6 +358,12 @@ export function Shell() {
   }));
   const [listing, setListing] = useState<NotebookListing | null>(null);
   const [session, setSession] = useState<Session>(() => readWindowSession(window.sessionStorage));
+  const [collapsedByNotebook, setCollapsedByNotebook] = useState<Readonly<Record<string, readonly string[]>>>({});
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const restoredFor = useRef<number | null>(null);
+  const rememberedPage = useRef<string | null>(null);
+  const outlineTouched = useRef(false);
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
   const [intros, setIntros] = useState<Map<string, DocNode>>(() => new Map());
   const [bodyRevision, setBodyRevision] = useState<Map<string, number>>(() => new Map());
@@ -761,6 +776,51 @@ export function Shell() {
     show({ id: notebookSettingsAddress(notebookId), title: "Settings" }, "current");
   }
 
+  // One folder is restored once. A session that already has tabs is kept, which is a refresh.
+  // An empty session opens the page last read, or the notebook when that page is gone, or Home.
+  async function restoreReading(epoch: number, notebooks: readonly NotebookSummary[]) {
+    if (restoredFor.current === epoch) return;
+    restoredFor.current = epoch;
+    outlineTouched.current = false;
+    const api = window.workspace;
+    if (!api) return;
+    const reading = await api.readReading();
+    if (folderEpoch.current !== epoch) return;
+    if (reading !== null && !outlineTouched.current) setCollapsedByNotebook(reading.collapsed);
+    if (sessionRef.current.tabs.length > 0) {
+      const shown = currentEntry(sessionRef.current);
+      const parsed = shown === null ? null : locationOf(shown.id);
+      if (shown !== null && parsed !== null && parsed.kind === "page") {
+        rememberedPage.current = shown.id;
+        void api.rememberPage(parsed.notebookId, parsed.pageId);
+      }
+      return;
+    }
+    if (reading === null || reading.notebookId === null) return;
+    const notebook = notebooks.find((item) => item.id === reading.notebookId);
+    if (notebook === undefined) return;
+    let pageTitle: string | null = null;
+    if (reading.pageId !== null) {
+      const listing = await api.listTree(reading.notebookId).catch(() => null);
+      if (folderEpoch.current !== epoch || sessionRef.current.tabs.length > 0) return;
+      pageTitle = listing === null ? null : titleInTree(listing.tree, reading.pageId);
+    }
+    if (folderEpoch.current !== epoch || sessionRef.current.tabs.length > 0) return;
+    if (reading.pageId !== null && pageTitle !== null) {
+      show({ id: pageAddress(reading.notebookId, reading.pageId), title: pageTitle }, "current");
+      return;
+    }
+    show({ id: notebookAddress(notebook.id), title: notebook.title }, "current");
+  }
+
+  function onCollapsedChange(ids: readonly string[]) {
+    if (activeNotebookId === null) return;
+    outlineTouched.current = true;
+    const notebookId = activeNotebookId;
+    setCollapsedByNotebook((current) => ({ ...current, [notebookId]: ids }));
+    void window.workspace?.rememberCollapsed(notebookId, ids);
+  }
+
   // A new workspace replaces the one this window held, and the files Phereclus owns are read again.
   function adoptWorkspace(next: WorkspaceInfo, nextNotebooks: readonly NotebookSummary[]) {
     discardPending();
@@ -776,6 +836,10 @@ export function Shell() {
     setOpenApps(null);
     assignListing(null);
     setSession(emptySession);
+    sessionRef.current = emptySession;
+    rememberedPage.current = null;
+    outlineTouched.current = false;
+    setCollapsedByNotebook({});
     setBodies(new Map());
     setIntros(new Map());
     setBodyRevision(new Map());
@@ -786,6 +850,7 @@ export function Shell() {
     const folder = folderEpoch.current;
     const api = window.workspace;
     if (!api) return;
+    void restoreReading(folder, nextNotebooks);
     void api.listAssets().then(
       (next) => {
         if (folderEpoch.current === folder) setAssets(next);
@@ -1290,6 +1355,17 @@ export function Shell() {
     setRevealTarget((current) => (current !== null && current.address !== address ? null : current));
   }, [address]);
 
+  // The page in view is the one a later launch opens. Home, settings, and a notebook cover do not replace it.
+  // The write waits until this folder has been restored, so the empty session is not stored over the record.
+  useEffect(() => {
+    if (restoredFor.current !== folderEpoch.current) return;
+    const parsed = locationOf(address);
+    if (parsed === null || parsed.kind !== "page") return;
+    if (rememberedPage.current === address) return;
+    rememberedPage.current = address;
+    void window.workspace?.rememberPage(parsed.notebookId, parsed.pageId);
+  }, [address]);
+
   // A refresh keeps the tabs of this window. The store ends when the window does.
   useEffect(() => {
     try {
@@ -1408,6 +1484,7 @@ export function Shell() {
         if (cancelled || folderEpoch.current !== folder || notebooksEpoch.current !== epoch) return;
         setNotebooks(next);
         setSession((current) => forgetMissingNotebooks(current, new Set(next.map((notebook) => notebook.id))));
+        void restoreReading(folder, next);
       },
       () => undefined,
     );
@@ -1851,6 +1928,8 @@ export function Shell() {
         }}
         onToggleNumbered={toggleNumbered}
         onItemsChange={onItemsChange}
+        collapsedIds={activeNotebookId === null ? [] : (collapsedByNotebook[activeNotebookId] ?? [])}
+        onCollapsedChange={onCollapsedChange}
         workspaceTitle={workspace?.title ?? ""}
         apps={workspace !== null && workspace !== undefined && !creating ? openMenu(openApps, "workspace") : null}
         onOpenWorkspace={(appId) => {

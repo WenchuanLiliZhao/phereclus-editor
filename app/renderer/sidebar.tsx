@@ -19,6 +19,28 @@ import { openWhere, type OpenWhere } from "./session.ts";
 import styles from "./sidebar.module.scss";
 import warning from "./warning.module.scss";
 
+function idsInTree(nodes: readonly PageNode[]): Set<string> {
+  const ids = new Set<string>();
+  const walk = (list: readonly PageNode[]) => {
+    for (const node of list) {
+      ids.add(node.id);
+      walk(node.children);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+/** The closed ids that are still rows of this tree. An id the tree no longer has is left out. */
+function collapsedInTree(ids: readonly string[], nodes: readonly PageNode[]): ReadonlySet<string> {
+  const known = idsInTree(nodes);
+  const closed = new Set<string>();
+  for (const id of ids) {
+    if (known.has(id)) closed.add(id);
+  }
+  return closed;
+}
+
 function shownTitle(title: string): string {
   return title.length === 0 ? UNTITLED_TITLE : title;
 }
@@ -106,6 +128,8 @@ export function Sidebar({
   onDelete,
   onToggleNumbered,
   onItemsChange,
+  collapsedIds,
+  onCollapsedChange,
   workspaceTitle,
   apps,
   onOpenWorkspace,
@@ -126,6 +150,8 @@ export function Sidebar({
   onDelete: (id: string, title: string) => void;
   onToggleNumbered: (pageId: string) => void;
   onItemsChange: (items: readonly DirectoryItem[]) => void;
+  collapsedIds: readonly string[];
+  onCollapsedChange: (ids: readonly string[]) => void;
   workspaceTitle: string;
   apps: OpenAppMenu | null;
   onOpenWorkspace: (appId: string) => void;
@@ -205,6 +231,8 @@ export function Sidebar({
                 onToggleNumbered,
               )}
               onItemsChange={onItemsChange}
+              collapsed={collapsedInTree(collapsedIds, tree)}
+              onCollapsedChange={(closed) => onCollapsedChange([...closed])}
             />
           </div>
         </PaneGroup>

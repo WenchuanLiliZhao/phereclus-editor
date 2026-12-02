@@ -73,16 +73,19 @@ import {
   writeBody,
 } from "../workspace/node-store.ts";
 import { detectOpenApps, knownOpenApp, openInApp, openPlatform, currentOpenApp } from "./open-apps.ts";
+import { readReading, rememberCollapsed, rememberPage } from "./reading.ts";
 import { readOpenApp, readRecentWorkspaces, readRememberedWorkspace, rememberOpenApp, rememberWorkspace } from "./remembered.ts";
 import { listAssets, resolveAsset } from "../workspace/assets.ts";
 import { forgetObserved, watchWorkspace } from "../workspace/disk.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The red disc. Electron takes a bitmap, so the drawing is painted into one. */
-const markFile = join(here, "../../../../design-system/site/public/logo/red.svg");
+const markFile = join(here, "../assets/red.svg");
 
 let openedFolder: string | null = null;
 let stopWatch: (() => void) | null = null;
+/** A launch named by `PHERECLUS_WORKSPACE` does not read or write the reading record. */
+let readingHeld = false;
 
 /** Watch the folder the shell holds. A change this process did not write is sent to every window. */
 function followFolder(root: string | null): void {
@@ -106,8 +109,10 @@ async function restoreFolder(): Promise<void> {
   const candidate = process.env.PHERECLUS_WORKSPACE;
   if (typeof candidate === "string" && candidate.length > 0 && existsSync(candidate)) {
     openedFolder = candidate;
+    readingHeld = true;
     return;
   }
+  readingHeld = false;
   openedFolder = await readRememberedWorkspace(app.getPath("userData"));
 }
 
@@ -297,6 +302,22 @@ ipcMain.handle(workspaceChannels.readWorkspace, async (): Promise<WorkspaceInfo 
   return { title: await readWorkspaceTitle(openedFolder) };
 });
 
+ipcMain.handle(workspaceChannels.readReading, async () => {
+  if (openedFolder === null) return null;
+  return readReading(app.getPath("userData"), openedFolder, readingHeld);
+});
+
+ipcMain.handle(workspaceChannels.rememberPage, async (_event, notebook: unknown, page: unknown) => {
+  if (openedFolder === null || typeof notebook !== "string" || typeof page !== "string") return;
+  await rememberPage(app.getPath("userData"), openedFolder, notebook, page, readingHeld);
+});
+
+ipcMain.handle(workspaceChannels.rememberCollapsed, async (_event, notebook: unknown, collapsed: unknown) => {
+  if (openedFolder === null || typeof notebook !== "string" || !Array.isArray(collapsed)) return;
+  const ids = collapsed.filter((item): item is string => typeof item === "string");
+  await rememberCollapsed(app.getPath("userData"), openedFolder, notebook, ids, readingHeld);
+});
+
 // The parent is chosen here, so the window never receives a path.
 ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown): Promise<CreateWorkspaceResult> => {
   if (typeof title !== "string" || title.trim() === "") {
@@ -315,6 +336,7 @@ ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown):
   const created = await createWorkspace(parent, title, now());
   if (created.status === "refused") return created;
   openedFolder = created.root;
+  readingHeld = false;
   followFolder(created.root);
   await rememberOpened(created.root);
   return {
@@ -388,6 +410,7 @@ async function openKnownFolder(event: IpcMainInvokeEvent, root: string): Promise
     await normalizeWorkspace(root, now());
   }
   openedFolder = root;
+  readingHeld = false;
   followFolder(root);
   await rememberOpened(root);
   return {
@@ -775,7 +798,7 @@ function createWindow(icon: NativeImage | null): void {
         }
       : {};
   const window = new BrowserWindow({
-    title: "Phereclus",
+    title: "Phereclus Editor",
     ...(icon ? { icon } : {}),
     ...frame,
     webPreferences: {

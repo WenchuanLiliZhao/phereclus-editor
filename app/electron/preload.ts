@@ -69,6 +69,10 @@ const api: WorkspaceApi = {
   deletePage: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.deletePage, notebookId, id),
   deleteNotebook: (notebookId) => ipcRenderer.invoke(workspaceChannels.deleteNotebook, notebookId),
   openExternal: (url) => ipcRenderer.invoke(workspaceChannels.openExternal, url),
+  readReading: () => ipcRenderer.invoke(workspaceChannels.readReading),
+  rememberPage: (notebookId, pageId) => ipcRenderer.invoke(workspaceChannels.rememberPage, notebookId, pageId),
+  rememberCollapsed: (notebookId, collapsed) =>
+    ipcRenderer.invoke(workspaceChannels.rememberCollapsed, notebookId, collapsed),
   onDisk: (listener) => {
     const onNotice = (_event: unknown, notices: unknown) => {
       if (Array.isArray(notices)) listener(notices as DiskNotice[]);

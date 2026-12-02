@@ -40,11 +40,15 @@ export type DirectoryItem = {
 
    `items` is the list. With `onItemsChange`, the caller keeps the list; without it, the list keeps its own,
    beginning from `items`.
+   `collapsed` is the ids of the rows that are closed. With `onCollapsedChange`, the caller keeps that set;
+   without it, the list keeps its own, and every row starts open.
    `label` names the list for assistive technology, and it is not drawn. */
 
 export type DirectoryProps = {
     items: readonly DirectoryItem[];
     onItemsChange?: (items: readonly DirectoryItem[]) => void;
+    collapsed?: ReadonlySet<string>;
+    onCollapsedChange?: (collapsed: ReadonlySet<string>) => void;
     label?: string;
 };
 
@@ -225,10 +229,11 @@ function sameDrop(a: Drop | null, b: Drop | null): boolean {
 
 /* The list. */
 
-export function Directory({ items, onItemsChange, label = "Directory" }: DirectoryProps) {
+export function Directory({ items, onItemsChange, collapsed: collapsedProp, onCollapsedChange, label = "Directory" }: DirectoryProps) {
     const [own, setOwn] = useState(items);
     const list = onItemsChange ? items : own;
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+    const [ownCollapsed, setOwnCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+    const collapsed = onCollapsedChange !== undefined ? (collapsedProp ?? ownCollapsed) : ownCollapsed;
     const [drag, setDrag] = useState<Drag | null>(null);
 
     const rootRef = useRef<HTMLDivElement>(null);
@@ -248,6 +253,14 @@ export function Directory({ items, onItemsChange, label = "Directory" }: Directo
         if (next === listRef.current) return;
         if (onItemsChange) onItemsChange(next);
         else setOwn(next);
+    };
+
+    const updateCollapsed = (update: (closed: ReadonlySet<string>) => ReadonlySet<string>) => {
+        const next = update(collapsedRef.current);
+        if (next === collapsedRef.current) return;
+        collapsedRef.current = next;
+        if (onCollapsedChange) onCollapsedChange(next);
+        else setOwnCollapsed(next);
     };
 
     useEffect(() => () => endRef.current?.(), []);
@@ -317,7 +330,7 @@ export function Directory({ items, onItemsChange, label = "Directory" }: Directo
             commit(moveItem(listRef.current, current, drop.parentId, index));
             if (drop.kind !== "inside") return;
             const parentId = drop.parentId;
-            setCollapsed((closed) => {
+            updateCollapsed((closed) => {
                 if (!closed.has(parentId)) return closed;
                 const open = new Set(closed);
                 open.delete(parentId);
@@ -372,7 +385,7 @@ export function Directory({ items, onItemsChange, label = "Directory" }: Directo
             resting = parentId;
             if (!parentId || !collapsedRef.current.has(parentId)) return;
             timer = window.setTimeout(() => {
-                setCollapsed((closed) => {
+                updateCollapsed((closed) => {
                     if (!closed.has(parentId)) return closed;
                     const open = new Set(closed);
                     open.delete(parentId);
@@ -389,7 +402,7 @@ export function Directory({ items, onItemsChange, label = "Directory" }: Directo
     };
 
     const toggle = (id: string) => {
-        setCollapsed((closed) => {
+        updateCollapsed((closed) => {
             const next = new Set(closed);
             if (next.has(id)) next.delete(id);
             else next.add(id);

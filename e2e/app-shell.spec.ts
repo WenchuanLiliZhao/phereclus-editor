@@ -2005,3 +2005,48 @@ test("an asset row opens from the applications that are installed", async () => 
     await app?.close();
   }
 });
+
+test("a later launch opens the page last read and the rows that were closed", async () => {
+  const folder = requireWorkspace();
+  const dataDir = await mkdtemp(join(tmpdir(), "phereclus-electron-"));
+  electronProfiles.push(dataDir);
+  await writeFile(
+    join(dataDir, "shell.json"),
+    `${JSON.stringify({ workspace: folder, recent: [folder] }, null, 2)}\n`,
+    "utf8",
+  );
+  await writeFile(
+    join(dataDir, "reading.json"),
+    `${JSON.stringify(
+      {
+        [folder]: {
+          notebookId: fieldNotesId,
+          pageId: draftId,
+          collapsed: { [fieldNotesId]: [overviewId] },
+        },
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  const env = shellEnv(folder);
+  delete env.PHERECLUS_WORKSPACE;
+  let app: ElectronApplication | undefined;
+  try {
+    app = await electron.launch({
+      executablePath: electronPath,
+      cwd: editorRoot,
+      args: [`--user-data-dir=${dataDir}`, mainFile],
+      env,
+    });
+    const window = await productWindow(app);
+    await expect(openPages(window).getByRole("tab", { name: "Draft", selected: true })).toHaveCount(1);
+    const overview = window.locator(`[data-row="${overviewId}"]`);
+    await expect(overview.getByRole("button", { name: "Expand", exact: true })).toHaveCount(1);
+    await expect(window.locator(`[data-row="${draftId}"]`)).toHaveCount(0);
+    await expect(window.locator(`[data-row="${notesId}"]`)).toHaveCount(1);
+  } finally {
+    await app?.close();
+  }
+});
