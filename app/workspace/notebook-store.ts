@@ -5,8 +5,7 @@
  * followed. A folder of pages with no notebook file has no notebooks.
  */
 
-import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import { defaultNumbering, defaultStatementNumbering } from "../../src/numbering/index.ts";
@@ -17,6 +16,7 @@ import {
   type NotebookPatch,
   type NotebookSummary,
 } from "../contract.ts";
+import { commitText, readNoted } from "./disk.ts";
 import { allocateEntityId } from "./identity.ts";
 import { type TrashItem } from "./node-store.ts";
 import { applyNotebookPatch, formatNotebook, newNotebook, parseNotebook } from "./notebook.ts";
@@ -45,9 +45,7 @@ async function hasRegularFile(path: string): Promise<boolean> {
 }
 
 async function writeAtomic(path: string, text: string): Promise<void> {
-  const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
-  await writeFile(temporary, text, "utf8");
-  await rename(temporary, path);
+  await commitText(path, text);
 }
 
 async function takenIds(root: string): Promise<Set<string>> {
@@ -75,7 +73,7 @@ function unread(id: string): NotebookSummary {
 
 async function readSummary(directory: string, id: string): Promise<NotebookSummary> {
   try {
-    const meta = parseNotebook(await readFile(join(directory, NOTEBOOK_FILE), "utf8"));
+    const meta = parseNotebook(await readNoted(join(directory, NOTEBOOK_FILE)));
     return {
       id,
       title: meta.title,

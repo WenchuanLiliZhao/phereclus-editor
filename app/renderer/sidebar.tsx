@@ -143,6 +143,7 @@ export function Sidebar({
           <OpenIn apps={apps} onOpen={onOpenWorkspace} onCopy={onCopyWorkspace} />
         </div>
       }
+      overlay={<div data-window-drag="" />}
     >
       <PaneGroup>
         <div className={styles.lines}>

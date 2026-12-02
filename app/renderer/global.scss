@@ -59,3 +59,14 @@ html[data-inset] [data-chrome] [role="tab"] {
 html[data-inset] #sidebar-pages > :first-child {
   padding-top: calc(var(--control-height-medium) + 2 * var(--sp-2) + 1px);
 }
+
+/* Departs from the spec. The spec has no drag region. The head of the sidebar is the band the system lights stand in, and it drags the window with the row of tabs. The width rule at the end of the pane is left out of the band. Inside the spec that band would not drag. */
+html[data-inset] [data-window-drag] {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: var(--sp-2);
+  height: calc(var(--control-height-medium) + 2 * var(--sp-2) + 1px);
+  -webkit-app-region: drag;
+}

@@ -29,6 +29,26 @@ export const SIDEBAR_FILE = "sidebar.json";
 /** The settings of the opened folder, beside the notebook directories. */
 export const SETTINGS_FILE = "settings.json";
 
+/** The error a write throws when the file changed after the editor last read it. */
+export const STALE_FILE = "Stale file.";
+
+/**
+ * A change on disk that the editor did not just write.
+ * `notebooks` is a notebook added or removed. `notebook` is that notebook's own file.
+ * `tree` is the sidebar, or a page directory. `page` is `meta.json` or `body.json`.
+ * `figure` is a file under `figures/<src>/`.
+ */
+export type DiskNotice =
+  | { kind: "workspace" }
+  | { kind: "settings" }
+  | { kind: "assets" }
+  | { kind: "notebooks" }
+  | { kind: "notebook"; notebookId: string }
+  | { kind: "intro"; notebookId: string }
+  | { kind: "tree"; notebookId: string }
+  | { kind: "page"; notebookId: string; pageId: string }
+  | { kind: "figure"; notebookId: string; pageId: string; src: string };
+
 /** The directory of assets, beside the notebook directories. */
 export const ASSETS_DIR = "assets";
 
@@ -244,6 +264,8 @@ export type CreateWorkspaceResult =
  * `openWorkspaceIn` opens the workspace directory in the named application and stores the choice for the sidebar foot.
  * `copyWorkspacePath` puts the absolute path of the workspace directory on the clipboard. The window does not receive it.
  * `readIntro` yields an empty document when the notebook has no introduction file.
+ * `onDisk` reports a change on disk that the editor did not just write.
+ * The function it returns removes the listener. A write that finds the file already changed rejects with `Stale file.`
  */
 export type WorkspaceApi = {
   readWorkspace(): Promise<WorkspaceInfo | null>;
@@ -287,6 +309,7 @@ export type WorkspaceApi = {
   deleteNotebook(notebookId: string): Promise<readonly NotebookSummary[]>;
   /** Opens an `http`, `https`, or `mailto` address. Any other address is ignored. */
   openExternal(url: string): Promise<void>;
+  onDisk(listener: (notices: readonly DiskNotice[]) => void): () => void;
 };
 
 /** A program compiled for a sandboxed frame. The source is not included. */
@@ -332,6 +355,7 @@ export const workspaceEvents = {
   newWorkspace: "workspace:new-workspace-request",
   openWorkspace: "workspace:open-workspace-request",
   openRecent: "workspace:open-recent-request",
+  disk: "workspace:disk",
 } as const;
 
 declare global {

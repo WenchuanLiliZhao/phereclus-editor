@@ -75,12 +75,28 @@ import {
 import { detectOpenApps, knownOpenApp, openInApp, openPlatform, currentOpenApp } from "./open-apps.ts";
 import { readOpenApp, readRecentWorkspaces, readRememberedWorkspace, rememberOpenApp, rememberWorkspace } from "./remembered.ts";
 import { listAssets, resolveAsset } from "../workspace/assets.ts";
+import { forgetObserved, watchWorkspace } from "../workspace/disk.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The red disc. Electron takes a bitmap, so the drawing is painted into one. */
 const markFile = join(here, "../../../../design-system/site/public/logo/red.svg");
 
 let openedFolder: string | null = null;
+let stopWatch: (() => void) | null = null;
+
+/** Watch the folder the shell holds. A change this process did not write is sent to every window. */
+function followFolder(root: string | null): void {
+  stopWatch?.();
+  stopWatch = null;
+  forgetObserved();
+  if (root === null) return;
+  stopWatch = watchWorkspace(root, (notices) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
+      window.webContents.send(workspaceEvents.disk, notices);
+    }
+  });
+}
 /** A window opened only to paint the mark must not be read as the last window closing. */
 let paintingMark = false;
 
@@ -299,6 +315,7 @@ ipcMain.handle(workspaceChannels.createWorkspace, async (event, title: unknown):
   const created = await createWorkspace(parent, title, now());
   if (created.status === "refused") return created;
   openedFolder = created.root;
+  followFolder(created.root);
   await rememberOpened(created.root);
   return {
     status: "created",
@@ -371,6 +388,7 @@ async function openKnownFolder(event: IpcMainInvokeEvent, root: string): Promise
     await normalizeWorkspace(root, now());
   }
   openedFolder = root;
+  followFolder(root);
   await rememberOpened(root);
   return {
     status: "opened",
@@ -794,6 +812,7 @@ void app.whenReady().then(async () => {
   const icon = await applicationIcon();
   if (icon && process.platform === "darwin") app.dock?.setIcon(icon);
   await restoreFolder();
+  followFolder(openedFolder);
   await installMenu();
   createWindow(icon);
 });

@@ -69,6 +69,17 @@ function shellEnv(folder: string): { [key: string]: string } {
   return env;
 }
 
+// The icon is painted in a window that closes at once. The product window is the one that loads the renderer.
+async function productWindow(app: ElectronApplication): Promise<Page> {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const window = app.windows().find((page) => !page.isClosed() && page.url().includes("index.html"));
+    if (window !== undefined) return window;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return app.firstWindow();
+}
+
 async function launch(folder: string): Promise<ElectronApplication> {
   const dir = await mkdtemp(join(tmpdir(), "phereclus-electron-"));
   electronProfiles.push(dir);
@@ -242,6 +253,14 @@ async function accentColor(window: Page): Promise<string> {
 
 async function confirmDeletePage(window: Page): Promise<void> {
   const dialog = window.getByRole("dialog", { name: "Delete page" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("system trash");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+async function confirmDeleteNotebook(window: Page): Promise<void> {
+  const dialog = window.getByRole("dialog", { name: "Delete notebook" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("system trash");
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
@@ -425,6 +444,46 @@ test("a page click stays in the current tab, and command-click opens a tab", asy
     await back.click();
     await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Overview");
     await expect(openPages(window).getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "false");
+  } finally {
+    await app?.close();
+  }
+});
+
+async function tabTitles(window: Page): Promise<string[]> {
+  const tabs = openPages(window).getByRole("tab");
+  const count = await tabs.count();
+  const titles: string[] = [];
+  for (let index = 0; index < count; index++) {
+    const text = await tabs.nth(index).innerText();
+    titles.push(text.replace(/\s*Close\s*$/u, "").trim());
+  }
+  return titles;
+}
+
+test("a drag moves a tab along the row", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    const window = await productWindow(app);
+    await window.getByRole("button", { name: "Field notes", exact: true }).click();
+    const toc = sidebar(window).getByRole("tree", { name: "Table of contents" });
+    await toc.getByRole("button", { name: "Draft", exact: true }).click();
+    await toc.getByRole("button", { name: "Notes", exact: true }).click({ modifiers: ["Meta"] });
+    await expect.poll(() => tabTitles(window)).toEqual(["Draft", "Notes"]);
+
+    const notes = openPages(window).getByRole("tab", { name: "Notes" });
+    const draft = openPages(window).getByRole("tab", { name: "Draft" });
+    await notes.getByText("Notes", { exact: true }).dragTo(draft.getByText("Draft", { exact: true }), {
+      targetPosition: { x: 1, y: 4 },
+    });
+    await expect.poll(() => tabTitles(window)).toEqual(["Notes", "Draft"]);
+    await expect(notes).toHaveAttribute("aria-selected", "true");
+
+    await window.reload();
+    await expect.poll(() => tabTitles(window)).toEqual(["Notes", "Draft"]);
+    await expect(openPages(window).getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+    await expect(window.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Notes");
   } finally {
     await app?.close();
   }
@@ -1498,12 +1557,12 @@ test("Settings holds the statements, environments, and macros of the folder", as
   }
 });
 
-test("deleting a notebook asks for the confirmation phrase and leaves the others", async () => {
+test("deleting a notebook asks the same question from settings and from Home", async () => {
   const folder = requireWorkspace();
   let app: ElectronApplication | undefined;
   try {
     app = await launch(folder);
-    const window = await app.firstWindow();
+    const window = await productWindow(app);
     await window.getByRole("button", { name: "Sketchbook", exact: true }).click();
     await openNotebookActions(window);
     await window.getByRole("menuitem", { name: "Notebook settings", exact: true }).click();
@@ -1514,37 +1573,29 @@ test("deleting a notebook asks for the confirmation phrase and leaves the others
     await deleteNotebook.click();
     const dialog = window.getByRole("dialog", { name: "Delete notebook" });
     await expect(dialog).toContainText("system trash");
-    const phrase = dialog.locator("code");
-    await expect(phrase).toHaveText("I know what I am doing");
-    expect(
-      await phrase.evaluate((element) => {
-        const probe = document.createElement("div");
-        probe.style.background = "var(--color-bg-secondary)";
-        document.body.append(probe);
-        const ground = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return getComputedStyle(element).backgroundColor === ground;
-      }),
-    ).toBe(true);
-    const confirm = dialog.getByRole("button", { name: "Delete notebook", exact: true });
-    await expect(confirm).toBeDisabled();
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    const confirm = dialog.getByRole("button", { name: "Delete", exact: true });
     expect(await confirm.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(accent);
-    await dialog.getByRole("textbox", { name: "Confirmation" }).fill("I do not");
-    await expect(confirm).toBeDisabled();
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await window.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await sidebar(window).getByRole("button", { name: "Home", exact: true }).click();
     await expect(window.getByRole("button", { name: "Sketchbook", exact: true })).toBeVisible();
+
+    const cover = window.getByRole("listitem").filter({ has: window.getByRole("button", { name: "Sketchbook", exact: true }) });
+    await cover.getByRole("button", { name: "Notebook actions", exact: true }).click();
+    await window.getByRole("menuitem", { name: "Delete notebook", exact: true }).click();
+    await expect(dialog).toContainText("leave this workspace");
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(readdir(folder)).resolves.toContain(sketchbookId);
 
     await window.getByRole("button", { name: "Sketchbook", exact: true }).click();
     await openNotebookActions(window);
     await window.getByRole("menuitem", { name: "Notebook settings", exact: true }).click();
     await window.getByRole("button", { name: "Delete notebook", exact: true }).click();
-    await dialog.getByRole("textbox", { name: "Confirmation" }).fill("I know what I am doing");
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
-    await expect(dialog).toHaveCount(0);
-    await expect(shelfCovers(window)).toHaveText(["Field notes", "Curves and surfaces", "Styles", "New notebook"]);
+    await confirmDeleteNotebook(window);
+    await expect(window.getByRole("button", { name: "Sketchbook", exact: true })).toHaveCount(0);
+    await expect(window.getByRole("button", { name: "Field notes", exact: true })).toBeVisible();
     await expect(readdir(folder)).resolves.not.toContain(sketchbookId);
   } finally {
     await app?.close();
@@ -1599,6 +1650,49 @@ test("a formula in the page is previewed before it is written", async () => {
     expect(await readFile(body, "utf8")).not.toContain(latex);
     await window.keyboard.press("Escape");
     await expect.poll(async () => readFile(body, "utf8")).toContain(`"latex": "${latex}"`);
+  } finally {
+    await app?.close();
+  }
+});
+
+test("a page changed on disk is shown, and the editor does not write the old text back", async () => {
+  const folder = requireWorkspace();
+  let app: ElectronApplication | undefined;
+  try {
+    app = await launch(folder);
+    // The icon is painted in a window that closes at once. The product window is the one that loads the renderer.
+    const deadline = Date.now() + 10000;
+    let window: Page | undefined;
+    while (Date.now() < deadline) {
+      window = app.windows().find((page) => !page.isClosed() && page.url().includes("index.html"));
+      if (window !== undefined) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (window === undefined) window = await app.firstWindow();
+    await window.getByRole("button", { name: "Field notes", exact: true }).click();
+    const toc = sidebar(window).getByRole("tree", { name: "Table of contents" });
+    await expect(toc.getByRole("button", { name: "Overview", exact: true })).toBeVisible();
+    await toc.getByRole("button", { name: "Overview", exact: true }).click();
+    await expect(window.locator(".ProseMirror")).toContainText("A short note.");
+    const body = fieldFile(folder, overviewId, "body.json");
+    const meta = fieldFile(folder, overviewId, "meta.json");
+    const stored = JSON.parse(await readFile(body, "utf8")) as {
+      doc: { content: { content?: { text?: string }[] }[] };
+    };
+    const paragraph = stored.doc.content[0];
+    const text = paragraph?.content?.[0];
+    if (text === undefined) throw new Error("Overview has no paragraph.");
+    text.text = "From the workspace.";
+    await writeFile(body, `${JSON.stringify(stored, null, 2)}\n`);
+    const record = JSON.parse(await readFile(meta, "utf8")) as { title: string };
+    record.title = "Overview from disk";
+    await writeFile(meta, `${JSON.stringify(record, null, 2)}\n`);
+    await expect(window.locator(".ProseMirror")).toContainText("From the workspace.");
+    await expect(window.getByRole("textbox", { name: "Title" })).toHaveValue("Overview from disk");
+    await expect(sidebar(window).getByText("Overview from disk", { exact: true })).toBeVisible();
+    await window.waitForTimeout(700);
+    expect(await readFile(body, "utf8")).toContain("From the workspace.");
+    expect(await readFile(meta, "utf8")).toContain("Overview from disk");
   } finally {
     await app?.close();
   }

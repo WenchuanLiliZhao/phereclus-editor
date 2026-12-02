@@ -5,8 +5,7 @@
  * those keys. How a notebook would replace this file is left open.
  */
 
-import { randomBytes } from "node:crypto";
-import { readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import {
   defaultStatementNumbering,
@@ -20,6 +19,7 @@ import {
   type WorkspaceSettings,
   type WorkspaceSettingsPatch,
 } from "../contract.ts";
+import { commitText, readNoted } from "./disk.ts";
 
 function invalid(): never {
   throw new Error("Invalid settings.");
@@ -30,9 +30,7 @@ function isEnoent(error: unknown): boolean {
 }
 
 async function writeAtomic(path: string, text: string): Promise<void> {
-  const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
-  await writeFile(temporary, text, "utf8");
-  await rename(temporary, path);
+  await commitText(path, text);
 }
 
 /** Read a settings value. The result is null when either half cannot be read. */
@@ -67,16 +65,11 @@ export function formatWorkspaceSettings(settings: WorkspaceSettings): string {
   );
 }
 
-/**
- * The settings at `root`.
- * A missing file, a file that is not JSON, and a file that is not settings are the default.
- * The default is not written back.
- */
-export async function readSettings(root: string): Promise<WorkspaceSettings> {
+async function loadSettings(root: string, note: boolean): Promise<WorkspaceSettings> {
   const path = join(await realpath(root), SETTINGS_FILE);
   let text: string;
   try {
-    text = await readFile(path, "utf8");
+    text = note ? await readNoted(path) : await readFile(path, "utf8");
   } catch (error) {
     if (isEnoent(error)) return defaultWorkspaceSettings();
     throw error;
@@ -91,12 +84,22 @@ export async function readSettings(root: string): Promise<WorkspaceSettings> {
 }
 
 /**
+ * The settings at `root`.
+ * A missing file, a file that is not JSON, and a file that is not settings are the default.
+ * The default is not written back.
+ */
+export async function readSettings(root: string): Promise<WorkspaceSettings> {
+  return loadSettings(root, true);
+}
+
+/**
  * Apply a patch and write the file.
  * A field the patch does not name is left as it is.
  * A patch that is not settings throws `Invalid settings.`
  */
 export async function updateSettings(root: string, patch: WorkspaceSettingsPatch): Promise<WorkspaceSettings> {
-  const current = await readSettings(root);
+  // The read does not remember the file. The write is refused when the text last shown has changed.
+  const current = await loadSettings(root, false);
   const next = parseWorkspaceSettings({
     statements: patch.statements ?? current.statements,
     notation: patch.notation ?? current.notation,

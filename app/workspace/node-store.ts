@@ -6,8 +6,7 @@
  * until they are moved to the system trash. Symbolic links are skipped and not followed.
  */
 
-import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readdir, readFile, realpath, rename, rm, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
 import {
@@ -24,6 +23,7 @@ import {
   type WorkspaceListing,
 } from "../contract.ts";
 import { formatBody, newBody, readBodyValue } from "./body.ts";
+import { commitText, readNoted } from "./disk.ts";
 import { allocateEntityId } from "./identity.ts";
 import { applyPatch, formatMeta, newMeta, parseMeta, touch } from "./meta.ts";
 import { contains, formatSidebar, insertNode, parseSidebar, reconcile, removeNode } from "./sidebar.ts";
@@ -62,9 +62,7 @@ async function hasRegularFile(path: string): Promise<boolean> {
 }
 
 async function writeAtomic(path: string, text: string): Promise<void> {
-  const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
-  await writeFile(temporary, text, "utf8");
-  await rename(temporary, path);
+  await commitText(path, text);
 }
 
 async function presentNodeIds(root: string): Promise<string[]> {
@@ -104,7 +102,7 @@ async function readSidebarItems(root: string): Promise<readonly SidebarItem[]> {
     throw error;
   }
   if (info.isSymbolicLink() || !info.isFile()) return [];
-  const parsed = parseSidebar(await readFile(path, "utf8"));
+  const parsed = parseSidebar(await readNoted(path));
   return parsed === null ? [] : parsed.items;
 }
 
@@ -233,7 +231,7 @@ export async function listTree(root: string): Promise<WorkspaceListing> {
 export async function readBody(root: string, id: string): Promise<BodyFile> {
   const canonical = await realpath(root);
   const dir = await resolveNode(canonical, id);
-  return parseStoredBody(await readFile(join(dir, BODY_FILE), "utf8"));
+  return parseStoredBody(await readNoted(join(dir, BODY_FILE)));
 }
 
 function parseStoredBody(text: string): BodyFile {
@@ -267,7 +265,7 @@ export async function writeBody(
 export async function readMeta(root: string, id: string): Promise<NodeMeta> {
   const canonical = await realpath(root);
   const dir = await resolveNode(canonical, id);
-  return parseMeta(await readFile(join(dir, META_FILE), "utf8"));
+  return parseMeta(await readNoted(join(dir, META_FILE)));
 }
 
 /** Change the title or the aliases of one node, and mark it updated. */

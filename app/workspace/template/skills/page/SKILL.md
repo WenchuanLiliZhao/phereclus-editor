@@ -88,4 +88,4 @@ An ordered-list `label` is a template. The depth defaults live in `settings.json
 
 Keep the document valid for this schema. A statement `id` is unique among the statements of the notebook. Draw it with the id grammar the workspace skill states. An empty `id` is left empty.
 
-The editor does not watch the disk. The workspace skill states what to ask before changing a page the editor has open.
+The editor watches the disk. A change to an open page is shown. A write that has not reached the disk is dropped when that file has changed. The workspace skill states the same for the rest of the folder.

@@ -3,7 +3,7 @@
  */
 
 import { contextBridge, ipcRenderer } from "electron";
-import { workspaceChannels, workspaceEvents, type WorkspaceApi } from "../contract.ts";
+import { workspaceChannels, workspaceEvents, type DiskNotice, type WorkspaceApi } from "../contract.ts";
 
 const api: WorkspaceApi = {
   readWorkspace: () => ipcRenderer.invoke(workspaceChannels.readWorkspace),
@@ -69,6 +69,15 @@ const api: WorkspaceApi = {
   deletePage: (notebookId, id) => ipcRenderer.invoke(workspaceChannels.deletePage, notebookId, id),
   deleteNotebook: (notebookId) => ipcRenderer.invoke(workspaceChannels.deleteNotebook, notebookId),
   openExternal: (url) => ipcRenderer.invoke(workspaceChannels.openExternal, url),
+  onDisk: (listener) => {
+    const onNotice = (_event: unknown, notices: unknown) => {
+      if (Array.isArray(notices)) listener(notices as DiskNotice[]);
+    };
+    ipcRenderer.on(workspaceEvents.disk, onNotice);
+    return () => {
+      ipcRenderer.removeListener(workspaceEvents.disk, onNotice);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld("workspace", api);

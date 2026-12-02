@@ -97,4 +97,4 @@ A notebook is a real directory at this root, not a symbolic link, whose name mat
 
 An id is 21 characters from `A-Za-z0-9_-`. Draw each character from that alphabet. Keep the draw only when it matches that grammar and no sibling directory already has that name. A notebook id is unique among the directories at this root. A page id is unique among the directories of its notebook.
 
-The editor does not watch the disk. A change made while the editor has the notebook open is not shown until that notebook is reopened, and an open page may overwrite a file changed on disk the next time the editor saves. Before changing a file the editor has open, ask the user to close the tabs that show that notebook. After the change, the user reopens the notebook to see it.
+The editor watches the open workspace. A change to a page, a figure file, an introduction, a notebook, the sidebar, the folder settings, or the workspace title is shown while the window is open. A write that has not reached the disk is dropped when that file has changed, so the editor does not put the earlier text back.

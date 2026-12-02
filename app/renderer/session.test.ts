@@ -14,6 +14,7 @@ import {
   forward,
   openWhere,
   renamePage,
+  reorderTabs,
   showPage,
   tabViews,
   type PageRef,
@@ -109,6 +110,32 @@ describe("showPage", () => {
     session = activateTab(session, "t2");
     expect(currentPage(session)?.id).toBe("c");
     expect(canBack(session)).toBe(false);
+  });
+});
+
+describe("reorderTabs", () => {
+  test("moves a tab and keeps the pages it shows", () => {
+    let session = showPage(emptySession, page("a", "A"), "current", "t1");
+    session = showPage(session, page("b", "B"), "current", "x");
+    session = showPage(session, page("c", "C"), "new-tab", "t2");
+    session = showPage(session, page("d", "D"), "new-tab", "t3");
+    session = activateTab(session, "t1");
+    const moved = reorderTabs(session, "t1", 2);
+    expect(moved.tabs.map((tab) => tab.id)).toEqual(["t2", "t3", "t1"]);
+    expect(moved.activeId).toBe("t1");
+    expect(moved.tabs[2]?.entries.map((entry) => entry.id)).toEqual(["a", "b"]);
+    expect(moved.tabs[2]?.index).toBe(1);
+    expect(currentPage(moved)?.id).toBe("b");
+    expect(reorderTabs(moved, "t1", 2)).toBe(moved);
+    expect(reorderTabs(moved, "missing", 0)).toBe(moved);
+  });
+
+  test("lands on the nearer end when the place is past the row", () => {
+    let session = showPage(emptySession, page("a"), "current", "t1");
+    session = showPage(session, page("b"), "new-tab", "t2");
+    session = showPage(session, page("c"), "new-tab", "t3");
+    expect(reorderTabs(session, "t2", -4).tabs.map((tab) => tab.id)).toEqual(["t2", "t1", "t3"]);
+    expect(reorderTabs(session, "t2", 9).tabs.map((tab) => tab.id)).toEqual(["t1", "t3", "t2"]);
   });
 });
 

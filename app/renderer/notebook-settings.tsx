@@ -5,10 +5,9 @@
  * The window owns the saved value.
  */
 
-import { useState, type JSX, type KeyboardEvent } from "react";
+import type { JSX } from "react";
 import { Button } from "../../src/components/button";
 import { Dropdown } from "../../src/components/dropdown";
-import { Pop } from "../../src/components/pop";
 import { UNTITLED_TITLE, type PageNode } from "../contract.ts";
 import {
   appendixLevels,
@@ -25,12 +24,8 @@ import { SettingsPages } from "./settings-nav.tsx";
 import styles from "./notebook-settings.module.scss";
 import warning from "./warning.module.scss";
 
-/** The words that confirm deletion of a notebook. Any other text leaves the notebook where it is. */
-const deletePhrase = "I know what I am doing";
-
 /** What the notebook settings view is given. The window owns the saved value. The structure fixes the depth. */
 export type NotebookSettingsViewProps = {
-  title: string;
   settings: NumberingSettings;
   tree: readonly PageNode[];
   onSettings: (next: NumberingSettings) => void;
@@ -248,75 +243,15 @@ function LevelGroup({
   );
 }
 
-function NotebookDelete({ title, onDelete }: { title: string; onDelete: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [phrase, setPhrase] = useState("");
-  const shown = title.length === 0 ? UNTITLED_TITLE : title;
-  const confirmed = phrase === deletePhrase;
-
-  function close() {
-    setOpen(false);
-    setPhrase("");
-  }
-
-  function confirm() {
-    if (!confirmed) return;
-    close();
-    onDelete();
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || event.key !== "Enter") return;
-    event.preventDefault();
-    confirm();
-  }
-
+function NotebookDelete({ onDelete }: { onDelete: () => void }) {
   return (
-    <>
-      <Button
-        type="button"
-        variant="contained"
-        size="medium"
-        className={warning.button}
-        onClick={() => setOpen(true)}
-      >
-        Delete notebook
-      </Button>
-      <Pop open={open} label="Delete notebook" onClose={close}>
-        <p className={warning.copy}>{`Delete "${shown}".`}</p>
-        <p className={warning.copy}>
-          This moves the notebook, and every page it holds, to the system trash. The notebook leaves this library.
-          The system trash can restore it. Until then this window will not open it.
-        </p>
-        <p className={warning.copy}>
-          Type <code>{deletePhrase}</code> to confirm.
-        </p>
-        {/* Departs from the spec. The package exports no text field, so this control is a native input. A rule inside the spec would use a control the package exports. */}
-        <input
-          className={styles.phrase}
-          type="text"
-          aria-label="Confirmation"
-          value={phrase}
-          onChange={(event) => setPhrase(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <Button
-          type="button"
-          variant="contained"
-          size="medium"
-          className={`${warning.button} ${warning.confirm}`}
-          disabled={!confirmed}
-          onClick={confirm}
-        >
-          Delete notebook
-        </Button>
-      </Pop>
-    </>
+    <Button type="button" variant="contained" size="medium" className={warning.button} onClick={onDelete}>
+      Delete notebook
+    </Button>
   );
 }
 
 export function NotebookSettingsView({
-  title,
   settings,
   tree,
   onSettings,
@@ -388,7 +323,7 @@ export function NotebookSettingsView({
                   </div>
                 </>
               ) : null}
-              <NotebookDelete title={title} onDelete={onDelete} />
+              <NotebookDelete onDelete={onDelete} />
             </>
           ),
         },

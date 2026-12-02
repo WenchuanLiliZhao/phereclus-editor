@@ -11,8 +11,10 @@ import { Dropdown } from "../../src/components/dropdown";
 import type { DirectoryItem } from "../../src/components/directory";
 import {
   BODY_VERSION,
+  STALE_FILE,
   UNTITLED_TITLE,
   type CreateWorkspaceResult,
+  type DiskNotice,
   type OpenWorkspaceResult,
   type PresetReport,
   type RecentWorkspace,
@@ -103,6 +105,7 @@ import {
   forward,
   openWhere,
   renamePage,
+  reorderTabs,
   showPage,
   tabViews,
   type OpenWhere,
@@ -188,6 +191,20 @@ function withTitle(nodes: readonly PageNode[], id: string, title: string): reado
     return { id: node.id, title: nextTitle, children };
   });
   return changed ? next : nodes;
+}
+
+function sameJson(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isStaleError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes(STALE_FILE);
+}
+
+function bumpRevision(current: Map<string, number>, key: string): Map<string, number> {
+  const next = new Map(current);
+  next.set(key, (next.get(key) ?? 0) + 1);
+  return next;
 }
 
 function findTitle(nodes: readonly PageNode[], id: string): string | undefined {
@@ -334,6 +351,10 @@ export function Shell() {
   const [session, setSession] = useState<Session>(() => readWindowSession(window.sessionStorage));
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
   const [intros, setIntros] = useState<Map<string, DocNode>>(() => new Map());
+  const [bodyRevision, setBodyRevision] = useState<Map<string, number>>(() => new Map());
+  const [deckRevision, setDeckRevision] = useState<Map<string, number>>(() => new Map());
+  const [introRevision, setIntroRevision] = useState<Map<string, number>>(() => new Map());
+  const [figureStamp, setFigureStamp] = useState<Map<string, number>>(() => new Map());
   const [opening, setOpening] = useState<{ id: string; brief: string; deck: DeckValue; updated: string } | null>(null);
   const [revealTarget, setRevealTarget] = useState<{ id: string; address: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ address: string; title: string } | null>(null);
@@ -341,6 +362,17 @@ export function Shell() {
 
   const listingRef = useRef(listing);
   listingRef.current = listing;
+  const bodiesRef = useRef(bodies);
+  bodiesRef.current = bodies;
+  const introsRef = useRef(intros);
+  introsRef.current = intros;
+  const notebooksRef = useRef(notebooks);
+  notebooksRef.current = notebooks;
+  const libraryRef = useRef(library);
+  libraryRef.current = library;
+  const openingRef = useRef(opening);
+  openingRef.current = opening;
+  const applyDiskRef = useRef<(notices: readonly DiskNotice[]) => void>(() => undefined);
   const activeNotebookRef = useRef<string | null>(null);
   const treeEpoch = useRef(0);
   const folderEpoch = useRef(0);
@@ -439,7 +471,9 @@ export function Shell() {
         (summary) => {
           applyNotebookUpdated(id, summary.updated, folder);
         },
-        () => undefined,
+        (error: unknown) => {
+          if (isStaleError(error)) void applyDiskRef.current([{ kind: "notebook", notebookId: id }]);
+        },
       );
     });
   }
@@ -452,7 +486,9 @@ export function Shell() {
         (summary) => {
           applyNotebookUpdated(id, summary.updated, folder);
         },
-        () => undefined,
+        (error: unknown) => {
+          if (isStaleError(error)) void applyDiskRef.current([{ kind: "intro", notebookId: id }]);
+        },
       );
     });
   }
@@ -527,7 +563,11 @@ export function Shell() {
               currentOpening?.id === page ? { ...currentOpening, updated: meta.updated } : currentOpening,
             );
           },
-          () => undefined,
+          (error: unknown) => {
+            if (isStaleError(error)) {
+              void applyDiskRef.current([{ kind: "page", notebookId: target.notebookId, pageId: target.pageId }]);
+            }
+          },
         );
     }, writeDelay);
     pendingWrites.current.set(page, { ...existing, doc, bodyTimer });
@@ -551,7 +591,11 @@ export function Shell() {
             currentOpening?.id === page ? { ...currentOpening, updated: meta.updated } : currentOpening,
           );
         },
-        () => undefined,
+        (error: unknown) => {
+          if (isStaleError(error)) {
+            void applyDiskRef.current([{ kind: "page", notebookId: target.notebookId, pageId: target.pageId }]);
+          }
+        },
       );
     }, writeDelay);
     pendingWrites.current.set(page, { ...existing, patch, metaTimer });
@@ -637,7 +681,9 @@ export function Shell() {
     if (!api) return Promise.resolve();
     return api.updateSettings(patch).then(
       () => undefined,
-      () => undefined,
+      (error: unknown) => {
+        if (isStaleError(error)) void applyDiskRef.current([{ kind: "settings" }]);
+      },
     );
   }
 
@@ -701,6 +747,10 @@ export function Shell() {
     setSession((current) => activate(current, id));
   }
 
+  function reorderTab(id: string, toIndex: number) {
+    setSession((current) => reorderTabs(current, id, toIndex));
+  }
+
   // The cover asks for this tab or a new one. The tree is read when the notebook changes.
   function openNotebook(id: string, where: OpenWhere) {
     const title = notebooks.find((notebook) => notebook.id === id)?.title ?? "";
@@ -728,6 +778,10 @@ export function Shell() {
     setSession(emptySession);
     setBodies(new Map());
     setIntros(new Map());
+    setBodyRevision(new Map());
+    setDeckRevision(new Map());
+    setIntroRevision(new Map());
+    setFigureStamp(new Map());
     setOpening(null);
     const folder = folderEpoch.current;
     const api = window.workspace;
@@ -950,8 +1004,12 @@ export function Shell() {
         const updated = await api.movePage(notebookId, move);
         if (treeEpoch.current !== request || folderEpoch.current !== folder) return;
         commitListing(notebookId, updated);
-      } catch {
+      } catch (error) {
         if (treeEpoch.current !== request || folderEpoch.current !== folder) return;
+        if (isStaleError(error)) {
+          void applyDiskRef.current([{ kind: "tree", notebookId }]);
+          return;
+        }
         if (!listingStillHere(notebookId)) return;
         assignListing({ notebookId, tree: before });
       }
@@ -1015,6 +1073,214 @@ export function Shell() {
     scheduleMeta(id, { deck });
   }
 
+  function dropPageWrite(address: string, part: "body" | "meta") {
+    const pending = pendingWrites.current.get(address);
+    if (pending === undefined) return;
+    if (part === "body" && pending.bodyTimer !== undefined) window.clearTimeout(pending.bodyTimer);
+    if (part === "meta" && pending.metaTimer !== undefined) window.clearTimeout(pending.metaTimer);
+    const doc = part === "meta" ? pending.doc : undefined;
+    const patch = part === "body" ? pending.patch : undefined;
+    const bodyTimer = part === "meta" ? pending.bodyTimer : undefined;
+    const metaTimer = part === "body" ? pending.metaTimer : undefined;
+    if (doc === undefined && patch === undefined) pendingWrites.current.delete(address);
+    else pendingWrites.current.set(address, { doc, patch, bodyTimer, metaTimer });
+  }
+
+  function dropNotebookWrite(id: string) {
+    const pending = pendingNotebooks.current.get(id);
+    if (pending === undefined) return;
+    window.clearTimeout(pending.timer);
+    pendingNotebooks.current.delete(id);
+  }
+
+  function dropIntroWrite(id: string) {
+    const pending = pendingIntros.current.get(id);
+    if (pending === undefined) return;
+    window.clearTimeout(pending.timer);
+    pendingIntros.current.delete(id);
+  }
+
+  function dropLibraryWrite() {
+    const pending = pendingLibrary.current;
+    if (pending === null) return;
+    window.clearTimeout(pending.timer);
+    pendingLibrary.current = null;
+  }
+
+  // A file changed outside this window. Pending text for that file is dropped, so the next write does not put it back.
+  async function applyNotices(notices: readonly DiskNotice[]) {
+    const api = window.workspace;
+    if (!api) return;
+    const folder = folderEpoch.current;
+    const live = () => folderEpoch.current === folder;
+    let workspaceChanged = false;
+    let settingsChanged = false;
+    let assetsChanged = false;
+    let notebooksChanged = false;
+    const notebookIds = new Set<string>();
+    const introIds = new Set<string>();
+    const treeIds = new Set<string>();
+    const pageIds = new Map<string, { notebookId: string; pageId: string }>();
+    const figureIds = new Set<string>();
+    for (const notice of notices) {
+      switch (notice.kind) {
+        case "workspace":
+          workspaceChanged = true;
+          break;
+        case "settings":
+          settingsChanged = true;
+          break;
+        case "assets":
+          assetsChanged = true;
+          break;
+        case "notebooks":
+          notebooksChanged = true;
+          break;
+        case "notebook":
+          notebooksChanged = true;
+          notebookIds.add(notice.notebookId);
+          break;
+        case "intro":
+          introIds.add(notice.notebookId);
+          break;
+        case "tree":
+          treeIds.add(notice.notebookId);
+          break;
+        case "page":
+          pageIds.set(pageAddress(notice.notebookId, notice.pageId), notice);
+          break;
+        case "figure":
+          figureIds.add(pageAddress(notice.notebookId, notice.pageId));
+          break;
+        default:
+          break;
+      }
+    }
+    if (workspaceChanged) {
+      const next = await api.readWorkspace().catch(() => null);
+      if (live() && next !== null) setWorkspace(next);
+    }
+    if (settingsChanged && live()) {
+      const next = await api.readSettings().catch(() => null);
+      if (live() && next !== null && !sameJson(next, libraryRef.current)) {
+        dropLibraryWrite();
+        setLibrary(next);
+      }
+    }
+    if (assetsChanged && live()) {
+      const next = await api.listAssets().catch(() => null);
+      if (live() && next !== null) setAssets(next);
+    }
+    if (notebooksChanged && live()) {
+      const next = await api.listNotebooks().catch(() => null);
+      if (live() && next !== null) {
+        const present = new Set(next.map((notebook) => notebook.id));
+        for (const notebook of notebooksRef.current) {
+          if (!present.has(notebook.id)) dropNotebookWrite(notebook.id);
+        }
+        for (const id of notebookIds) {
+          const disk = next.find((notebook) => notebook.id === id);
+          const memory = notebooksRef.current.find((notebook) => notebook.id === id);
+          const pending = pendingNotebooks.current.get(id);
+          const changed =
+            disk === undefined ||
+            memory === undefined ||
+            disk.title !== memory.title ||
+            !sameJson(disk.numbering, memory.numbering) ||
+            (pending?.title !== undefined && pending.title !== disk.title) ||
+            (pending?.numbering !== undefined && !sameJson(pending.numbering, disk.numbering));
+          if (changed) dropNotebookWrite(id);
+        }
+        setNotebooks(next);
+        setSession((current) => {
+          let session = forgetMissingNotebooks(current, present);
+          for (const notebook of next) session = renamePage(session, notebookAddress(notebook.id), notebook.title);
+          return session;
+        });
+      }
+    }
+    const reloadTree = async (notebookId: string) => {
+      if (!live()) return;
+      const epoch = treeEpoch.current;
+      const next = await api.listTree(notebookId).catch(() => null);
+      if (!live() || next === null || treeEpoch.current !== epoch) return;
+      if (listingRef.current?.notebookId !== notebookId) return;
+      assignListing({ notebookId, tree: next.tree });
+      setSession((current) => forgetMissingPages(current, notebookId, pageIdsOf(next)));
+    };
+    for (const notebookId of treeIds) {
+      if (live()) await reloadTree(notebookId);
+    }
+    for (const notebookId of introIds) {
+      if (!live()) break;
+      const body = await api.readIntro(notebookId).catch(() => null);
+      if (!live() || body === null) continue;
+      const previous = introsRef.current.get(notebookId);
+      const pending = pendingIntros.current.get(notebookId);
+      if (pending !== undefined && !sameJson(pending.doc, body.doc)) dropIntroWrite(notebookId);
+      if (previous !== undefined && sameJson(previous, body.doc)) continue;
+      setIntros((current) => {
+        const next = new Map(current);
+        next.set(notebookId, body.doc);
+        return next;
+      });
+      if (previous !== undefined) setIntroRevision((current) => bumpRevision(current, notebookId));
+    }
+    for (const [address, target] of pageIds) {
+      if (!live()) break;
+      const read = await Promise.all([
+        api.readBody(target.notebookId, target.pageId).catch(() => null),
+        api.readMeta(target.notebookId, target.pageId).catch(() => null),
+      ]);
+      const body = read[0];
+      const meta = read[1];
+      if (!live()) break;
+      if (body === null || meta === null) {
+        await reloadTree(target.notebookId);
+        continue;
+      }
+      const pending = pendingWrites.current.get(address);
+      const previous = bodiesRef.current.get(address);
+      if (pending?.doc !== undefined && !sameJson(pending.doc, body.doc)) dropPageWrite(address, "body");
+      if (previous === undefined || !sameJson(previous, body.doc)) {
+        setBodies((current) => {
+          const next = new Map(current);
+          next.set(address, body.doc);
+          return next;
+        });
+        if (previous !== undefined) setBodyRevision((current) => bumpRevision(current, address));
+      }
+      const listing = listingRef.current;
+      if (listing?.notebookId === target.notebookId) {
+        const title = findTitle(listing.tree, target.pageId);
+        if (title !== undefined && title !== meta.title) {
+          dropPageWrite(address, "meta");
+          const tree = withTitle(listing.tree, target.pageId, meta.title);
+          if (tree !== listing.tree) assignListing({ notebookId: listing.notebookId, tree });
+          setSession((current) => renamePage(current, address, meta.title));
+        }
+      }
+      const opening = openingRef.current;
+      if (opening?.id === address) {
+        const deckChanged = !sameJson(opening.deck, meta.deck) || opening.brief !== meta.brief;
+        if (deckChanged) {
+          dropPageWrite(address, "meta");
+          setDeckRevision((current) => bumpRevision(current, address));
+        }
+        if (deckChanged || opening.updated !== meta.updated) {
+          setOpening({ id: address, brief: meta.brief, deck: meta.deck, updated: meta.updated });
+        }
+      }
+    }
+    for (const address of figureIds) {
+      if (live()) setFigureStamp((current) => bumpRevision(current, address));
+    }
+  }
+
+  applyDiskRef.current = (notices) => {
+    void applyNotices(notices);
+  };
+
   useEffect(() => {
     console.info(`[address] ${address}`);
   }, [address]);
@@ -1054,6 +1320,14 @@ export function Shell() {
     if (!api) return;
     return api.onOpenRecentRequest((index) => {
       void openRecentRef.current(index);
+    });
+  }, []);
+
+  useEffect(() => {
+    const api = window.workspace;
+    if (!api) return;
+    return api.onDisk((notices) => {
+      applyDiskRef.current(notices);
     });
   }, []);
 
@@ -1491,6 +1765,7 @@ export function Shell() {
         previewOf={previewOf}
         reveal={reveal}
         onRevealed={onRevealed}
+        introRevision={introRevision.get(notebookId) ?? 0}
         onTitle={onNotebookTitle}
         onIntro={onIntro}
         onOpenSettings={openNotebookSettings}
@@ -1500,14 +1775,14 @@ export function Shell() {
     const notebookId = location.notebookId;
     column = (
       <NotebookSettingsView
-        title={notebookSummary?.title ?? ""}
         settings={numbering}
         tree={drawn?.tree ?? []}
         onSettings={(next) => {
           applyNumbering(notebookId, next);
         }}
         onDelete={() => {
-          void deleteNotebook(notebookId);
+          const stored = notebookSummary?.title ?? "";
+          setPendingNotebook({ id: notebookId, title: stored.length === 0 ? UNTITLED_TITLE : stored });
         }}
       />
     );
@@ -1519,6 +1794,9 @@ export function Shell() {
         title={title}
         deck={pageOpening?.deck ?? ""}
         updated={pageOpening?.updated ?? ""}
+        bodyRevision={bodyRevision.get(address) ?? 0}
+        deckRevision={deckRevision.get(address) ?? 0}
+        figureStamp={figureStamp.get(address) ?? 0}
         statementNumbers={statementNumbers}
         statementTargets={statementTargets}
         pageTargets={pageTargets}
@@ -1613,6 +1891,7 @@ export function Shell() {
               label="Open pages"
               onActivate={activateTab}
               onClose={closeTab}
+              onReorder={reorderTab}
             />
             <div className={styles.end}>
               {location.kind === "page" && activeNotebookId !== null ? (

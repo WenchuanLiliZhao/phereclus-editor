@@ -312,7 +312,7 @@ function watchBox(node: HTMLElement, read: () => void) {
    The id is the pane's own, and it is the one the rule controls.
    The label names the pane. The rule may carry a name of its own.
    A named key keeps the width the reader left. A null key keeps none. When the caller does not pass a key, the pane uses its own.
-   The foot, when given, stands under the scroll. */
+   The foot, when given, stands under the scroll. The overlay, when given, is drawn over the pane and is not part of the scroll. */
 
 export type PaneProps = {
   id: string;
@@ -321,13 +321,14 @@ export type PaneProps = {
   storageKey?: string | null;
   unscrollable?: boolean;
   foot?: ReactNode;
+  overlay?: ReactNode;
   children: ReactNode;
 };
 
 /* The pane.
 
    The scroll holds the matter. The foot, when one is given, stands under the scroll.
-   The rule stands at the end and drags the width. */
+   The rule stands at the end and drags the width. The overlay, when one is given, is drawn over the pane. */
 
 export function Pane({
   id,
@@ -336,6 +337,7 @@ export function Pane({
   storageKey = "phereclus.contents-width",
   unscrollable = false,
   foot,
+  overlay,
   children,
 }: PaneProps) {
   const [node, setNode] = useState<HTMLElement | null>(null);
@@ -371,6 +373,7 @@ export function Pane({
         aria-controls={id}
         {...drag.separator}
       />
+      {overlay}
     </aside>
   );
 }

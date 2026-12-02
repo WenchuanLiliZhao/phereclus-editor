@@ -6,6 +6,7 @@
  * and `showPage` applies it. The first page in an empty window opens a tab,
  * because there is no tab to show it in. Back and forward move only the tab
  * that is active. Opening a page after back discards the pages that were ahead.
+ * A drag moves a tab along the row. The pages that tab has shown stay with it.
  *
  * An entry id is an address.
  */
@@ -106,6 +107,21 @@ export function activateTab(session: Session, tabId: string): Session {
   if (session.activeId === tabId) return session;
   if (!session.tabs.some((tab) => tab.id === tabId)) return session;
   return { tabs: session.tabs, activeId: tabId };
+}
+
+/**
+ * Move one tab to `toIndex` in the order that results.
+ * An index past either end lands on that end. The same place, or an unknown tab, leaves the session as it was.
+ */
+export function reorderTabs(session: Session, tabId: string, toIndex: number): Session {
+  const from = session.tabs.findIndex((tab) => tab.id === tabId);
+  const tab = session.tabs[from];
+  if (tab === undefined) return session;
+  const to = Math.min(session.tabs.length - 1, Math.max(0, toIndex));
+  if (to === from) return session;
+  const tabs = [...session.tabs.slice(0, from), ...session.tabs.slice(from + 1)];
+  tabs.splice(to, 0, tab);
+  return { tabs, activeId: session.activeId };
 }
 
 export function closeTab(session: Session, tabId: string): Session {

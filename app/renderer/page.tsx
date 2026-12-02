@@ -2,6 +2,8 @@
  * The current page. The opening is a sheet, and the title is a field in that
  * opening. The editor mounts for the active tab once its document is in
  * memory, and that mount keeps the document it opened with.
+ * A later body revision, deck revision, or figure stamp replaces what the
+ * mount shows when the file changes on disk.
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -70,6 +72,9 @@ export function Page({
   onRevealed,
   deck,
   updated,
+  bodyRevision,
+  deckRevision,
+  figureStamp,
   onDoc,
   onTitle,
   onDeck,
@@ -90,18 +95,24 @@ export function Page({
   onRevealed: () => void;
   deck: DeckValue;
   updated: string;
+  /** Replaces the reading when the document file changes on disk. */
+  bodyRevision: number;
+  /** Replaces the deck when its file changes on disk. */
+  deckRevision: number;
+  /** Reads figure files again when one of them changes on disk. */
+  figureStamp: number;
   onDoc: (id: string, doc: DocNode) => void;
   onTitle: (id: string, title: string) => void;
   onDeck: (id: string, deck: DeckValue) => void;
 }) {
-  const [snapshot, setSnapshot] = useState<{ id: string; doc: DocNode } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ id: string; doc: DocNode; revision: number } | null>(null);
   const [titleFocused, setTitleFocused] = useState(false);
   const [deckHold, setDeckHold] = useState<string | null>(null);
   const deckHoldRef = useRef<string | null>(null);
   const readingRef = useRef<HTMLDivElement>(null);
   const imageKey = figureNames(doc ?? null, "image").join("\n");
   const programKey = figureNames(doc ?? null, "program").join("\n");
-  const figureKey = `${notebookId}\n${pageId}\n${imageKey}\n${programKey}`;
+  const figureKey = `${notebookId}\n${pageId}\n${imageKey}\n${programKey}\n${figureStamp}`;
   const pending = imageKey !== "" || programKey !== "";
   const [figureSession, setFigureSession] = useState<{ key: string; sources: FigureSources }>({
     key: figureKey,
@@ -116,8 +127,8 @@ export function Page({
   let shown = snapshot;
   if (activeId === null || doc === undefined) {
     if (shown !== null && shown.id !== activeId) shown = null;
-  } else if (shown === null || shown.id !== activeId) {
-    shown = { id: activeId, doc };
+  } else if (shown === null || shown.id !== activeId || shown.revision !== bodyRevision) {
+    shown = { id: activeId, doc, revision: bodyRevision };
   }
   if (shown !== snapshot) setSnapshot(shown);
 
@@ -184,7 +195,7 @@ export function Page({
     showDeck && activeId !== null ? (
       <span className={styles.deck}>
       <DeckEditor
-        key={activeId}
+        key={`${activeId}:${deckRevision}`}
         value={deck}
         onChange={(next) => onDeck(activeId, next)}
         onLeave={focusReading}
@@ -239,7 +250,7 @@ export function Page({
           <div ref={readingRef} data-live-reading="">
             {openedDoc === null || activeId === null ? null : problem === null ? (
               <TiptapEditor
-                key={activeId}
+                key={`${activeId}:${bodyRevision}`}
                 doc={openedDoc}
                 onDoc={(next) => onDoc(activeId, next)}
                 statementNumbers={statementNumbers}

@@ -39,6 +39,7 @@ export function NotebookView({
   previewOf,
   reveal,
   onRevealed,
+  introRevision,
   onTitle,
   onIntro,
   onOpenSettings,
@@ -57,6 +58,8 @@ export function NotebookView({
   previewOf: PreviewOf;
   reveal: string | null;
   onRevealed: () => void;
+  /** Replaces the introduction when its file changes on disk. */
+  introRevision: number;
   onTitle: (notebookId: string, title: string) => void;
   onIntro: (notebookId: string, doc: DocNode) => void;
   onOpenSettings: (notebookId: string) => void;
@@ -100,7 +103,7 @@ export function NotebookView({
           {intro === null ? null : (
             <div ref={readingRef} data-live-reading="">
               <TiptapEditor
-                key={notebookId}
+                key={`${notebookId}:${introRevision}`}
                 doc={upgradeStatements(intro)}
                 statementNumbers={statementNumbers}
                 statementTargets={statementTargets}

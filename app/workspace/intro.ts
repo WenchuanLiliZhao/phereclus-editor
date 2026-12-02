@@ -5,8 +5,7 @@
  * document and refreshes the notebook's updated instant.
  */
 
-import { randomBytes } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   INTRO_FILE,
@@ -17,6 +16,7 @@ import {
 } from "../contract.ts";
 import { formatBody, newBody, parseBodyFile, readBodyValue } from "./body.ts";
 import { applyNotebookPatch, formatNotebook, parseNotebook } from "./notebook.ts";
+import { commitText, readNoted } from "./disk.ts";
 import { resolveNotebook } from "./notebook-store.ts";
 
 function unknownNotebook(): never {
@@ -28,9 +28,7 @@ function isEnoent(error: unknown): boolean {
 }
 
 async function writeAtomic(path: string, text: string): Promise<void> {
-  const temporary = `${path}.tmp-${randomBytes(8).toString("hex")}`;
-  await writeFile(temporary, text, "utf8");
-  await rename(temporary, path);
+  await commitText(path, text);
 }
 
 async function readNotebook(directory: string): Promise<NotebookMeta> {
@@ -45,7 +43,7 @@ async function readNotebook(directory: string): Promise<NotebookMeta> {
 export async function readIntro(root: string, notebookId: string): Promise<BodyFile> {
   const directory = await resolveNotebook(root, notebookId);
   try {
-    return parseBodyFile(await readFile(join(directory, INTRO_FILE), "utf8"));
+    return parseBodyFile(await readNoted(join(directory, INTRO_FILE)));
   } catch (error) {
     if (isEnoent(error)) return newBody();
     throw error;
