@@ -1,5 +1,6 @@
 /**
- * Paints the red disc into the icon set the macOS build uses.
+ * Paints the square mark into the icon set the macOS build uses.
+ * The drawing fills the canvas. macOS masks that square to the rounded rectangle.
  * Run from the repository root: `npx electron app/make-icon.mjs`.
  */
 

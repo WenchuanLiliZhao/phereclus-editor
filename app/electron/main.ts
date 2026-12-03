@@ -79,8 +79,15 @@ import { listAssets, resolveAsset } from "../workspace/assets.ts";
 import { forgetObserved, watchWorkspace } from "../workspace/disk.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-/** The red disc. Electron takes a bitmap, so the drawing is painted into one. */
+/** The square mark. Electron takes a bitmap, so the drawing is painted into one. */
 const markFile = join(here, "../assets/red.svg");
+/**
+ * The plate macOS 26 masks a full-bleed icon down to, measured on a 1024 canvas.
+ * The body is 824 pixels, set in 100 from each edge, and the corner radius is 213.
+ */
+const plateInset = 100;
+const plateSide = 1024 - plateInset * 2;
+const plateRadius = 213;
 
 let openedFolder: string | null = null;
 let stopWatch: (() => void) | null = null;
@@ -761,13 +768,24 @@ async function installMenu(): Promise<void> {
 }
 
 /**
- * The mark of the application, taken from the red disc.
- * The disc is painted once, with the corners outside it left clear.
+ * The mark of the application, painted for a run whose bundle icon is not this one.
+ * A packaged macOS app keeps the square in the bundle, and the system masks it.
+ * The painting used here cuts that square to the same plate, so the corners outside it are clear.
  */
+function markDocument(svg: string): string {
+  const drawing = svg.replace("<svg ", '<svg width="1024" height="1024" ');
+  const body =
+    process.platform === "darwin"
+      ? `<svg width="1024" height="1024" viewBox="0 0 1024 1024"><defs><clipPath id="plate"><rect x="${plateInset}" y="${plateInset}" width="${plateSide}" height="${plateSide}" rx="${plateRadius}"/></clipPath></defs><g clip-path="url(#plate)">${drawing}</g></svg>`
+      : drawing;
+  return `<!doctype html><html><head><style>html,body{margin:0;width:1024px;height:1024px;overflow:hidden;background:transparent}</style></head><body>${body}</body></html>`;
+}
+
 async function applicationIcon(): Promise<NativeImage | null> {
   if (!existsSync(markFile)) return null;
-  const svg = (await readFile(markFile, "utf8")).replace("<svg ", '<svg width="1024" height="1024" ');
-  const page = `<!doctype html><html><head><style>html,body{margin:0;width:1024px;height:1024px;overflow:hidden;background:transparent}</style></head><body>${svg}</body></html>`;
+  if (process.platform === "darwin" && app.isPackaged) return null;
+  const svg = await readFile(markFile, "utf8");
+  const page = markDocument(svg);
   paintingMark = true;
   try {
     const view = new BrowserWindow({
