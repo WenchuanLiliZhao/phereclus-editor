@@ -73,6 +73,7 @@ const api: WorkspaceApi = {
   rememberPage: (notebookId, pageId) => ipcRenderer.invoke(workspaceChannels.rememberPage, notebookId, pageId),
   rememberCollapsed: (notebookId, collapsed) =>
     ipcRenderer.invoke(workspaceChannels.rememberCollapsed, notebookId, collapsed),
+  rememberTabs: (tabs, active) => ipcRenderer.invoke(workspaceChannels.rememberTabs, tabs, active),
   onDisk: (listener) => {
     const onNotice = (_event: unknown, notices: unknown) => {
       if (Array.isArray(notices)) listener(notices as DiskNotice[]);

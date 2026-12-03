@@ -26,6 +26,8 @@ import {
   type NotebookSummary,
   type OpenApps,
   type PageNode,
+  type ReadingTab,
+  type WorkspaceApi,
   type WorkspaceInfo,
   type WorkspaceListing,
   type WorkspaceSettings,
@@ -113,6 +115,7 @@ import {
   type Session,
 } from "./session.ts";
 import { statementDestination } from "./open-statement.ts";
+import { rowOf, sessionOfTabs } from "./reading-tabs.ts";
 import { readWindowSession, tabCounter, writeWindowSession } from "./window-session.ts";
 import { notebookPageTargets, notebookTargets, type PageTargets, type StatementTargets } from "./targets.ts";
 import { SettingsView } from "./settings.tsx";
@@ -158,6 +161,37 @@ function collectTitles(nodes: readonly PageNode[], titles: Map<string, string>) 
     titles.set(node.id, node.title);
     collectTitles(node.children, titles);
   }
+}
+
+/** The title of each stored tab. Null means that place is no longer in the folder. */
+async function titlesOfRow(
+  api: WorkspaceApi,
+  tabs: readonly ReadingTab[],
+  notebooks: readonly NotebookSummary[],
+): Promise<readonly (string | null)[]> {
+  const trees = new Map<string, WorkspaceListing | null>();
+  for (const tab of tabs) {
+    if (tab.kind !== "page" || trees.has(tab.notebookId)) continue;
+    trees.set(tab.notebookId, await api.listTree(tab.notebookId).catch(() => null));
+  }
+  const known = new Map(notebooks.map((notebook) => [notebook.id, notebook.title]));
+  return tabs.map((tab) => {
+    switch (tab.kind) {
+      case "home":
+        return "Home";
+      case "settings":
+        return "Settings";
+      case "notebook":
+        return known.get(tab.notebookId) ?? null;
+      case "notebookSettings":
+        return known.has(tab.notebookId) ? "Settings" : null;
+      case "page": {
+        const listing = trees.get(tab.notebookId);
+        if (listing === null || listing === undefined) return null;
+        return titleInTree(listing.tree, tab.pageId);
+      }
+    }
+  });
 }
 
 function titleInTree(nodes: readonly PageNode[], id: string): string | null {
@@ -362,6 +396,8 @@ export function Shell() {
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const restoredFor = useRef<number | null>(null);
+  const tabsArmed = useRef<number | null>(null);
+  const rememberedTabs = useRef<string | null>(null);
   const rememberedPage = useRef<string | null>(null);
   const outlineTouched = useRef(false);
   const [bodies, setBodies] = useState<Map<string, DocNode>>(() => new Map());
@@ -776,8 +812,14 @@ export function Shell() {
     show({ id: notebookSettingsAddress(notebookId), title: "Settings" }, "current");
   }
 
+  function armTabs(epoch: number) {
+    if (folderEpoch.current !== epoch) return;
+    tabsArmed.current = epoch;
+  }
+
   // One folder is restored once. A session that already has tabs is kept, which is a refresh.
-  // An empty session opens the page last read, or the notebook when that page is gone, or Home.
+  // An empty session opens the stored tabs, in their order.
+  // When that record has no tabs, it opens the page last read, or the notebook when that page is gone, or Home.
   async function restoreReading(epoch: number, notebooks: readonly NotebookSummary[]) {
     if (restoredFor.current === epoch) return;
     restoredFor.current = epoch;
@@ -794,23 +836,68 @@ export function Shell() {
         rememberedPage.current = shown.id;
         void api.rememberPage(parsed.notebookId, parsed.pageId);
       }
+      armTabs(epoch);
       return;
     }
-    if (reading === null || reading.notebookId === null) return;
+    // A row the reader closed stays closed. A row that names nothing left falls through to the page.
+    if (reading !== null && reading.tabs !== null && reading.tabs.length > 0) {
+      const stored = reading.tabs;
+      const titles = await titlesOfRow(api, stored, notebooks);
+      if (folderEpoch.current !== epoch) return;
+      if (sessionRef.current.tabs.length > 0) {
+        armTabs(epoch);
+        return;
+      }
+      const restored = sessionOfTabs(stored, reading.active, (tab) => {
+        const index = stored.indexOf(tab);
+        return index < 0 ? null : (titles[index] ?? null);
+      });
+      if (restored !== null) {
+        tabIds.current = tabCounter(restored);
+        sessionRef.current = restored;
+        setSession(restored);
+        const shown = currentEntry(restored);
+        const parsed = shown === null ? null : locationOf(shown.id);
+        if (shown !== null && parsed !== null && parsed.kind === "page") rememberedPage.current = shown.id;
+        armTabs(epoch);
+        return;
+      }
+    }
+    if (reading !== null && reading.tabs !== null && reading.tabs.length === 0) {
+      armTabs(epoch);
+      return;
+    }
+    if (reading === null || reading.notebookId === null) {
+      armTabs(epoch);
+      return;
+    }
     const notebook = notebooks.find((item) => item.id === reading.notebookId);
-    if (notebook === undefined) return;
+    if (notebook === undefined) {
+      armTabs(epoch);
+      return;
+    }
     let pageTitle: string | null = null;
     if (reading.pageId !== null) {
       const listing = await api.listTree(reading.notebookId).catch(() => null);
-      if (folderEpoch.current !== epoch || sessionRef.current.tabs.length > 0) return;
+      if (folderEpoch.current !== epoch) return;
+      if (sessionRef.current.tabs.length > 0) {
+        armTabs(epoch);
+        return;
+      }
       pageTitle = listing === null ? null : titleInTree(listing.tree, reading.pageId);
     }
-    if (folderEpoch.current !== epoch || sessionRef.current.tabs.length > 0) return;
+    if (folderEpoch.current !== epoch) return;
+    if (sessionRef.current.tabs.length > 0) {
+      armTabs(epoch);
+      return;
+    }
     if (reading.pageId !== null && pageTitle !== null) {
       show({ id: pageAddress(reading.notebookId, reading.pageId), title: pageTitle }, "current");
+      armTabs(epoch);
       return;
     }
     show({ id: notebookAddress(notebook.id), title: notebook.title }, "current");
+    armTabs(epoch);
   }
 
   function onCollapsedChange(ids: readonly string[]) {
@@ -838,6 +925,8 @@ export function Shell() {
     setSession(emptySession);
     sessionRef.current = emptySession;
     rememberedPage.current = null;
+    rememberedTabs.current = null;
+    tabsArmed.current = null;
     outlineTouched.current = false;
     setCollapsedByNotebook({});
     setBodies(new Map());
@@ -1366,7 +1455,17 @@ export function Shell() {
     void window.workspace?.rememberPage(parsed.notebookId, parsed.pageId);
   }, [address]);
 
-  // A refresh keeps the tabs of this window. The store ends when the window does.
+  // The row is what a later launch opens. The write waits until this folder has been restored.
+  useEffect(() => {
+    if (tabsArmed.current !== folderEpoch.current) return;
+    const row = rowOf(session);
+    const key = JSON.stringify(row);
+    if (rememberedTabs.current === key) return;
+    rememberedTabs.current = key;
+    void window.workspace?.rememberTabs(row.tabs, row.active);
+  }, [session]);
+
+  // A refresh keeps the tabs of this window, including the pages each tab has shown.
   useEffect(() => {
     try {
       writeWindowSession(window.sessionStorage, session);

@@ -1,28 +1,42 @@
 /**
- * The page last read in a workspace, and the rows closed in each notebook.
+ * The page last read in a workspace, the tabs open there, and the rows closed in each notebook.
  * The file is `reading.json` in the application's own data directory, not in a workspace.
  * A key is the absolute path of a workspace. The window never receives that path.
  * A launch that is held does not read or write the file.
  * A damaged file is no record. It does not affect `shell.json`.
  * A path that is no longer a directory is left out when the file is written.
+ * Writes are taken one at a time, so a page and a row of tabs cannot erase each other.
  */
 
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ENTITY_ID_PATTERN } from "../../src/grammar/mentions.ts";
-import type { ReadingPlace } from "../contract.ts";
+import type { ReadingPlace, ReadingTab } from "../contract.ts";
 
 const READING_FILE = "reading.json";
 
 export type { ReadingPlace };
 
-const emptyPlace: ReadingPlace = { notebookId: null, pageId: null, collapsed: {} };
+const emptyPlace: ReadingPlace = { notebookId: null, pageId: null, collapsed: {}, tabs: null, active: 0 };
 
 type StoredPlace = {
   notebookId?: string;
   pageId?: string;
   collapsed: Record<string, string[]>;
+  tabs?: ReadingTab[];
+  active?: number;
 };
+
+let pending: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(work: () => Promise<T>): Promise<T> {
+  const run = pending.then(work, work);
+  pending = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -49,6 +63,51 @@ function idsOf(value: unknown): string[] {
   return ids;
 }
 
+function tabOf(value: unknown): ReadingTab | null {
+  if (!isRecord(value)) return null;
+  if (value.kind === "home" || value.kind === "settings") return { kind: value.kind };
+  if (value.kind === "notebook" && acceptedId(value.notebookId)) {
+    return { kind: "notebook", notebookId: value.notebookId };
+  }
+  if (value.kind === "notebookSettings" && acceptedId(value.notebookId)) {
+    return { kind: "notebookSettings", notebookId: value.notebookId };
+  }
+  if (value.kind === "page" && acceptedId(value.notebookId) && acceptedId(value.pageId)) {
+    return { kind: "page", notebookId: value.notebookId, pageId: value.pageId };
+  }
+  return null;
+}
+
+function keptRow(items: readonly unknown[], active: number): { tabs: ReadingTab[]; active: number } {
+  const stated = Number.isInteger(active) && active >= 0 ? active : 0;
+  const tabs: ReadingTab[] = [];
+  let chosen = -1;
+  let before = -1;
+  let after = -1;
+  for (let index = 0; index < items.length; index += 1) {
+    const tab = tabOf(items[index]);
+    if (tab === null) continue;
+    const kept = tabs.length;
+    tabs.push(tab);
+    if (index === stated) chosen = kept;
+    else if (index < stated) before = kept;
+    else if (after < 0) after = kept;
+  }
+  if (tabs.length === 0) return { tabs, active: 0 };
+  const next = chosen >= 0 ? chosen : before >= 0 ? before : after;
+  return { tabs, active: next < 0 ? 0 : next };
+}
+
+function tabsOf(value: unknown): { tabs: readonly ReadingTab[] | null; active: number } {
+  if (!isRecord(value) || !Object.prototype.hasOwnProperty.call(value, "tabs") || !Array.isArray(value.tabs)) {
+    return { tabs: null, active: 0 };
+  }
+  const stated = typeof value.active === "number" ? value.active : 0;
+  const row = keptRow(value.tabs, stated);
+  if (value.tabs.length > 0 && row.tabs.length === 0) return { tabs: null, active: 0 };
+  return row;
+}
+
 function placeOf(value: unknown): ReadingPlace {
   if (!isRecord(value)) return emptyPlace;
   const notebookId = acceptedId(value.notebookId) ? value.notebookId : null;
@@ -60,7 +119,8 @@ function placeOf(value: unknown): ReadingPlace {
       collapsed[key] = idsOf(list);
     }
   }
-  return { notebookId, pageId, collapsed };
+  const row = tabsOf(value);
+  return { notebookId, pageId, collapsed, tabs: row.tabs, active: row.active };
 }
 
 async function readFilePlaces(dataDir: string): Promise<Map<string, ReadingPlace>> {
@@ -87,6 +147,10 @@ function storedPlace(place: ReadingPlace): StoredPlace {
   const stored: StoredPlace = { collapsed };
   if (place.notebookId !== null) stored.notebookId = place.notebookId;
   if (place.pageId !== null) stored.pageId = place.pageId;
+  if (place.tabs !== null) {
+    stored.tabs = place.tabs.map((tab) => ({ ...tab }));
+    stored.active = place.active;
+  }
   return stored;
 }
 
@@ -125,14 +189,22 @@ export async function rememberPage(
   held: boolean,
 ): Promise<void> {
   if (held || !acceptedId(notebookId) || !acceptedId(pageId)) return;
-  const places = await readFilePlaces(dataDir);
-  if (await isDirectory(root)) {
-    const current = places.get(root) ?? emptyPlace;
-    places.set(root, { notebookId, pageId, collapsed: current.collapsed });
-  } else {
-    places.delete(root);
-  }
-  await writeFilePlaces(dataDir, places);
+  await enqueue(async () => {
+    const places = await readFilePlaces(dataDir);
+    if (await isDirectory(root)) {
+      const current = places.get(root) ?? emptyPlace;
+      places.set(root, {
+        notebookId,
+        pageId,
+        collapsed: current.collapsed,
+        tabs: current.tabs,
+        active: current.active,
+      });
+    } else {
+      places.delete(root);
+    }
+    await writeFilePlaces(dataDir, places);
+  });
 }
 
 /**
@@ -148,16 +220,55 @@ export async function rememberCollapsed(
   held: boolean,
 ): Promise<void> {
   if (held || !acceptedId(notebookId)) return;
-  const places = await readFilePlaces(dataDir);
-  if (await isDirectory(root)) {
+  await enqueue(async () => {
+    const places = await readFilePlaces(dataDir);
+    if (await isDirectory(root)) {
+      const current = places.get(root) ?? emptyPlace;
+      places.set(root, {
+        notebookId: current.notebookId,
+        pageId: current.pageId,
+        collapsed: { ...current.collapsed, [notebookId]: idsOf(collapsed) },
+        tabs: current.tabs,
+        active: current.active,
+      });
+    } else {
+      places.delete(root);
+    }
+    await writeFilePlaces(dataDir, places);
+  });
+}
+
+/**
+ * Replaces the open tabs of `root`, and leaves the closed rows as they are.
+ * When the tab in front is a page, that page becomes the page last read. Any other tab leaves the page as it was.
+ * A held launch writes nothing. A tab outside the grammar is left out.
+ * A path that is no longer a directory is dropped from the file.
+ */
+export async function rememberTabs(
+  dataDir: string,
+  root: string,
+  tabs: readonly unknown[],
+  active: number,
+  held: boolean,
+): Promise<void> {
+  if (held) return;
+  await enqueue(async () => {
+    const places = await readFilePlaces(dataDir);
+    if (!(await isDirectory(root))) {
+      places.delete(root);
+      await writeFilePlaces(dataDir, places);
+      return;
+    }
     const current = places.get(root) ?? emptyPlace;
+    const row = keptRow(tabs, active);
+    const shown = row.tabs[row.active];
     places.set(root, {
-      notebookId: current.notebookId,
-      pageId: current.pageId,
-      collapsed: { ...current.collapsed, [notebookId]: idsOf(collapsed) },
+      notebookId: shown?.kind === "page" ? shown.notebookId : current.notebookId,
+      pageId: shown?.kind === "page" ? shown.pageId : current.pageId,
+      collapsed: current.collapsed,
+      tabs: row.tabs,
+      active: row.active,
     });
-  } else {
-    places.delete(root);
-  }
-  await writeFilePlaces(dataDir, places);
+    await writeFilePlaces(dataDir, places);
+  });
 }

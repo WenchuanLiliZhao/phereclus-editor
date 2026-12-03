@@ -8,6 +8,6 @@ The design system lives in its own repository. This application does not import 
 
 `npm run app` starts the development build. It opens the mk-library workspace and does not remember the page last read.
 
-`npm run pack` builds the macOS application for Apple silicon. The archive is written under `release/`. A launch of that application remembers the last workspace, the page last read, and the rows closed in each notebook.
+`npm run pack` builds the macOS application for Apple silicon. The archive is written under `release/`. A launch of that application remembers the last workspace, the tabs that were open and their order, the page last read, and the rows closed in each notebook.
 
 The license is the MIT License, in `LICENSE`.

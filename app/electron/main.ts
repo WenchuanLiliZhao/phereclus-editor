@@ -73,7 +73,7 @@ import {
   writeBody,
 } from "../workspace/node-store.ts";
 import { detectOpenApps, knownOpenApp, openInApp, openPlatform, currentOpenApp } from "./open-apps.ts";
-import { readReading, rememberCollapsed, rememberPage } from "./reading.ts";
+import { readReading, rememberCollapsed, rememberPage, rememberTabs } from "./reading.ts";
 import { readOpenApp, readRecentWorkspaces, readRememberedWorkspace, rememberOpenApp, rememberWorkspace } from "./remembered.ts";
 import { listAssets, resolveAsset } from "../workspace/assets.ts";
 import { forgetObserved, watchWorkspace } from "../workspace/disk.ts";
@@ -316,6 +316,12 @@ ipcMain.handle(workspaceChannels.rememberCollapsed, async (_event, notebook: unk
   if (openedFolder === null || typeof notebook !== "string" || !Array.isArray(collapsed)) return;
   const ids = collapsed.filter((item): item is string => typeof item === "string");
   await rememberCollapsed(app.getPath("userData"), openedFolder, notebook, ids, readingHeld);
+});
+
+ipcMain.handle(workspaceChannels.rememberTabs, async (_event, tabs: unknown, active: unknown) => {
+  if (openedFolder === null || !Array.isArray(tabs)) return;
+  const index = typeof active === "number" && Number.isInteger(active) && active >= 0 ? active : 0;
+  await rememberTabs(app.getPath("userData"), openedFolder, tabs, index, readingHeld);
 });
 
 // The parent is chosen here, so the window never receives a path.

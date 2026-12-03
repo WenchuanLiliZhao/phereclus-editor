@@ -96,13 +96,28 @@ export type SidebarItem = {
 };
 
 /**
- * The page last read in the open folder, and the rows closed in each notebook.
+ * One tab a later launch opens. The kind is the place that tab shows.
+ * Home and the window settings name no notebook. A notebook, its settings, and a page do.
+ */
+export type ReadingTab =
+  | { kind: "home" }
+  | { kind: "settings" }
+  | { kind: "notebook"; notebookId: string }
+  | { kind: "notebookSettings"; notebookId: string }
+  | { kind: "page"; notebookId: string; pageId: string };
+
+/**
+ * The page last read in the open folder, the tabs open there, and the rows closed in each notebook.
  * `collapsed` maps a notebook id to the page ids that are closed. A missing notebook is open.
+ * `tabs` is null when this record was written before tabs were stored. An empty list is a row the reader closed.
+ * `active` is the index of the tab in front. It is ignored when `tabs` is null or empty.
  */
 export type ReadingPlace = {
   notebookId: string | null;
   pageId: string | null;
   collapsed: Readonly<Record<string, readonly string[]>>;
+  tabs: readonly ReadingTab[] | null;
+  active: number;
 };
 
 /** The sidebar file of a notebook. */
@@ -276,10 +291,11 @@ export type CreateWorkspaceResult =
  * `readIntro` yields an empty document when the notebook has no introduction file.
  * `onDisk` reports a change on disk that the editor did not just write.
  * The function it returns removes the listener. A write that finds the file already changed rejects with `Stale file.`
- * `readReading` is the page last read in the open folder, and the rows closed in each notebook.
+ * `readReading` is the page last read in the open folder, the tabs open there, and the rows closed in each notebook.
  * It is null when no folder is open, and when this launch was named by `PHERECLUS_WORKSPACE`.
- * `rememberPage` records that page and leaves the closed rows. `rememberCollapsed` replaces the closed rows of one notebook.
- * Neither receives a path. A launch named by `PHERECLUS_WORKSPACE` does not write them.
+ * `rememberPage` records that page and leaves the closed rows and the tabs. `rememberCollapsed` replaces the closed rows of one notebook.
+ * `rememberTabs` replaces the open tabs and their order. When the tab in front is a page, that page becomes the page last read.
+ * None of the three receives a path. A launch named by `PHERECLUS_WORKSPACE` does not write them.
  */
 export type WorkspaceApi = {
   readWorkspace(): Promise<WorkspaceInfo | null>;
@@ -327,6 +343,7 @@ export type WorkspaceApi = {
   readReading(): Promise<ReadingPlace | null>;
   rememberPage(notebookId: string, pageId: string): Promise<void>;
   rememberCollapsed(notebookId: string, collapsed: readonly string[]): Promise<void>;
+  rememberTabs(tabs: readonly ReadingTab[], active: number): Promise<void>;
 };
 
 /** A program compiled for a sandboxed frame. The source is not included. */
@@ -368,6 +385,7 @@ export const workspaceChannels = {
   readReading: "workspace:read-reading",
   rememberPage: "workspace:remember-page",
   rememberCollapsed: "workspace:remember-collapsed",
+  rememberTabs: "workspace:remember-tabs",
 } as const;
 
 /** Messages the shell sends to the window. They are not requests the window invokes. */

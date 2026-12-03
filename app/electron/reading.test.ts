@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { readReading, rememberCollapsed, rememberPage } from "./reading.ts";
+import { readReading, rememberCollapsed, rememberPage, rememberTabs } from "./reading.ts";
 
 const notebookId = "fieldN0tebook0aaaaaaa";
 const pageId = "draftPage0yyyyyyyyyyy";
@@ -30,9 +30,21 @@ describe("reading place", () => {
     const data = await scratch();
     const workspace = join(await scratch(), "notes");
     await mkdir(workspace);
-    expect(await readReading(data, workspace, false)).toEqual({ notebookId: null, pageId: null, collapsed: {} });
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId: null,
+      pageId: null,
+      collapsed: {},
+      tabs: null,
+      active: 0,
+    });
     await writeFile(join(data, "reading.json"), "{", "utf8");
-    expect(await readReading(data, workspace, false)).toEqual({ notebookId: null, pageId: null, collapsed: {} });
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId: null,
+      pageId: null,
+      collapsed: {},
+      tabs: null,
+      active: 0,
+    });
   });
 
   test("a held launch does not read or write", async () => {
@@ -44,6 +56,7 @@ describe("reading place", () => {
     expect(await readReading(data, workspace, true)).toBeNull();
     await rememberPage(data, workspace, notebookId, pageId, true);
     await rememberCollapsed(data, workspace, notebookId, [parentId], true);
+    await rememberTabs(data, workspace, [{ kind: "home" }], 0, true);
     expect(await readFile(join(data, "reading.json"), "utf8")).toBe(before);
   });
 
@@ -58,12 +71,16 @@ describe("reading place", () => {
       notebookId,
       pageId,
       collapsed: { [notebookId]: [parentId] },
+      tabs: null,
+      active: 0,
     });
     await rememberCollapsed(data, workspace, "not-an-id", [parentId], false);
     expect(await readReading(data, workspace, false)).toEqual({
       notebookId,
       pageId,
       collapsed: { [notebookId]: [parentId] },
+      tabs: null,
+      active: 0,
     });
   });
 
@@ -86,6 +103,8 @@ describe("reading place", () => {
       notebookId,
       pageId: null,
       collapsed: { [notebookId]: [parentId] },
+      tabs: null,
+      active: 0,
     });
   });
 
@@ -102,6 +121,83 @@ describe("reading place", () => {
     const parsed: unknown = JSON.parse(await readFile(join(data, "reading.json"), "utf8"));
     expect(parsed).toEqual({
       [kept]: { notebookId: otherNotebook, pageId, collapsed: { [otherNotebook]: [] } },
+    });
+  });
+
+  test("the tabs keep their order, and the page in front is the page last read", async () => {
+    const data = await scratch();
+    const workspace = join(await scratch(), "notes");
+    await mkdir(workspace);
+    await rememberCollapsed(data, workspace, notebookId, [parentId], false);
+    await rememberTabs(
+      data,
+      workspace,
+      [
+        { kind: "home" },
+        { kind: "page", notebookId, pageId },
+        { kind: "page", notebookId: "short", pageId },
+        { kind: "notebook", notebookId: otherNotebook },
+      ],
+      1,
+      false,
+    );
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId,
+      pageId,
+      collapsed: { [notebookId]: [parentId] },
+      tabs: [
+        { kind: "home" },
+        { kind: "page", notebookId, pageId },
+        { kind: "notebook", notebookId: otherNotebook },
+      ],
+      active: 1,
+    });
+    await rememberTabs(data, workspace, [{ kind: "settings" }, { kind: "home" }], 0, false);
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId,
+      pageId,
+      collapsed: { [notebookId]: [parentId] },
+      tabs: [{ kind: "settings" }, { kind: "home" }],
+      active: 0,
+    });
+    await rememberPage(data, workspace, otherNotebook, pageId, false);
+    expect((await readReading(data, workspace, false))?.tabs).toEqual([{ kind: "settings" }, { kind: "home" }]);
+  });
+
+  test("a row that was closed stays closed, and a record without tabs still names the page", async () => {
+    const data = await scratch();
+    const workspace = join(await scratch(), "notes");
+    await mkdir(workspace);
+    await writeFile(
+      join(data, "reading.json"),
+      `${JSON.stringify({ [workspace]: { notebookId, pageId, collapsed: {}, tabs: [], active: 4 } })}\n`,
+      "utf8",
+    );
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId,
+      pageId,
+      collapsed: {},
+      tabs: [],
+      active: 0,
+    });
+    await writeFile(
+      join(data, "reading.json"),
+      `${JSON.stringify({
+        [workspace]: {
+          notebookId,
+          pageId,
+          collapsed: {},
+          tabs: [{ kind: "away" }, { kind: "page", notebookId: "short", pageId }],
+        },
+      })}\n`,
+      "utf8",
+    );
+    expect(await readReading(data, workspace, false)).toEqual({
+      notebookId,
+      pageId,
+      collapsed: {},
+      tabs: null,
+      active: 0,
     });
   });
 
