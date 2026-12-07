@@ -134,6 +134,31 @@ function fontRoot(): string {
    The type scale reads the middle of the math face as the ascent of its x.
    That ascent is the face's x-height, and the ex is that height of the em. */
 
+/* Alpha.
+
+   TeX Gyre Bonum draws italic alpha with the same single-story form as italic a.
+   The four alphas are the New Computer Modern outlines, scaled by the ratio of
+   the x-heights, 485/431, and shifted so the left edge sits at 80. The advance
+   is that right edge plus a side bearing of 70. The skew is New Computer Modern's,
+   scaled by the same ratio, so an accent stays on the rising stroke. Italic a
+   is left as it is. The records are height, depth, width, and skew. */
+
+const alphaFit: Record<number, [number, number, number, { sk: number }]> = {
+  0x03b1: [0.497, 0.012, 0.814, { sk: 0.035 }],
+  0x1d6c2: [0.509, 0.009, 0.962, { sk: 0.017 }],
+  0x1d6fc: [0.497, 0.012, 0.781, { sk: 0.081 }],
+  0x1d736: [0.509, 0.009, 0.89, { sk: 0.066 }],
+};
+
+function fitAlpha(font: object): void {
+  const chars = (font as { variant?: { normal?: { chars?: Record<number, unknown> } } }).variant?.normal?.chars;
+  if (!chars) return;
+  for (const point of Object.keys(alphaFit)) {
+    const code = Number(point);
+    chars[code] = alphaFit[code];
+  }
+}
+
 function formulaEx(em: number): number {
   const height = chtml?.font.params.x_height;
   if (typeof height !== "number" || !(height > 0)) return em / 2;
@@ -172,6 +197,7 @@ function engine(): NonNullable<typeof html> {
     linebreaks: { inline: true, width: "100%", lineleading: 0.2 },
   });
   installFaces(chtml);
+  fitAlpha(chtml.font);
   /* The handler list accepts a document only when it is an instance of the
      window's Document. A test document is not, so the document is built from
      the handler directly. The same call is what the list would make. */

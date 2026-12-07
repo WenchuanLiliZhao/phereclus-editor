@@ -12,10 +12,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Connect, Plugin } from "vite";
 
-const fontDir = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "node_modules/@mathjax/mathjax-bonum-font/chtml/woff2",
-);
+const here = dirname(fileURLToPath(import.meta.url));
+
+const fontDir = join(here, "node_modules/@mathjax/mathjax-bonum-font/chtml/woff2");
+
+/* Italic alpha.
+
+   TeX Gyre Bonum draws italic alpha as the same single-story form as italic a.
+   This one file holds the New Computer Modern alphas, fitted to Bonum's x-height.
+   The other faces stay the published ones. */
+
+const alphaFace = join(here, "src/engines/tiptap/math/bonum/mjx-gb-n.woff2");
+
+function faceFile(name: string): string {
+  if (name === "mjx-gb-n.woff2") return alphaFace;
+  return join(fontDir, name);
+}
 
 const mount = "/mathjax-bonum";
 
@@ -34,7 +46,7 @@ function serve(req: Connect.IncomingMessage, res: ServerResponse, next: Connect.
     next();
     return;
   }
-  const file = join(fontDir, name);
+  const file = faceFile(name);
   if (!existsSync(file)) {
     next();
     return;
@@ -56,7 +68,7 @@ export function mathjaxFonts(): Plugin {
         this.emitFile({
           type: "asset",
           fileName: `mathjax-bonum/${name}`,
-          source: readFileSync(join(fontDir, name)),
+          source: readFileSync(faceFile(name)),
         });
       }
     },

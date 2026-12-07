@@ -37,12 +37,14 @@
     "@tiptap/pm": "^3.33.1",
     "@tiptap/react": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",
+    "esbuild": "^0.21.5",
     "katex": "^0.16.47",
     "lowlight": "^3.3.0",
     "lucide-react": "^1.72.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.1"
+    "react-router": "^8.5.1",
+    "sass": "^1.108.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
@@ -52,7 +54,6 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^45.3.1",
     "happy-dom": "^21.0.4",
-    "sass": "^1.108.2",
     "typescript": "~5.6.2",
     "vite": "^5.4.11",
     "vitest": "^2.1.9",
@@ -62,6 +63,10 @@
     "appId": "app.phereclus.editor",
     "productName": "Phereclus Editor",
     "asar": true,
+    "asarUnpack": [
+      "**/node_modules/esbuild/**/*",
+      "**/node_modules/@esbuild/**/*"
+    ],
     "directories": {
       "output": "release"
     },

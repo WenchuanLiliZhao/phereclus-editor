@@ -5,7 +5,7 @@ A person creates a workspace and edits the nodes that workspace holds. `modules.
 | Command | Effect |
 | --- | --- |
 | `npm run dev` | Vite dev server, the harness |
-| `npm run app` | Electron product, opening `../../../mklib/repo/mk-library` from this directory |
+| `npm run app` | Electron product, opening `../../../mklib/repo/mk-library/phereclus-ws` from this directory |
 | `npm run build` | `tsc -b && vite build` |
 | `npm test` | Vitest |
 
